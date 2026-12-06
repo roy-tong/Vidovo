@@ -1,0 +1,11 @@
+{
+  "schema": "uep.perf-001-optimized/1",
+  "status": "PASS_SHORT_SAMPLE_WITH_LONG_SAMPLE_BLOCKER",
+  "job_id": "job_bdc1080301d54876",
+  "elapsed_seconds": 113.035,
+  "decoder_open_calls_repeated_frame": 1,
+  "decoder_open_calls_five_sample_scan": 1,
+  "frame_rgb_consistency": "PASS",
+  "long_sample_extrapolation": "NOT_CLAIMED",
+  "ten_minute_cold_hot_benchmark": "BLOCKED_NO_AUTHORIZED_LONG_SAMPLE"
+}

@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import opentimelineio as otio
+
+from uep.media import EquirectangularSphericalStream
+from uep.project import UEPProject, _write_json, model_sha256
+from uep.spatial import VirtualCamera
+from uep.stream_render import render_stream_shot, validate_stream_render
+from uep.timeline import UEP_METADATA_KEY, build_timeline
+from uep.validation import _load_recipe_for_shot, _path_from_uri
+
+_ADAPTERS = {"resolve": "otio_json", "premiere": "fcp_xml", "final-cut": "fcpx_xml"}
+
+
+def _time_ns(value) -> int:
+    return round(value.to_seconds() * 1_000_000_000)
+
+
+def _write_readback_report(project: UEPProject, target: str, report: dict) -> None:
+    path = project.path / "receipts" / f"readback_{target}.json"
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
+def readback_timeline(project: UEPProject, target: str, input_path: Path, apply: bool = False) -> dict:
+    timeline = otio.adapters.read_from_file(str(input_path), adapter_name=_ADAPTERS[target])
+    baseline = project.shots()
+    by_id = {shot.shot_id: shot for shot in baseline}
+    representations = project.representations()
+    by_url = {
+        representations[shot.representation_id].uri: shot
+        for shot in baseline
+        if shot.representation_id in representations
+    }
+    operations = []
+    conflicts = []
+    matched = []
+    seen = set()
+    video_tracks = [track for track in timeline.tracks if track.kind == otio.schema.TrackKind.Video]
+    if len(video_tracks) > 1:
+        report = {
+            "schema": "uep.readback-report/1",
+            "project_id": project.manifest.project_id,
+            "target_application": target,
+            "source": str(input_path),
+            "status": "CONFLICT",
+            "operations": [],
+            "conflicts": [{"type": "UNSUPPORTED_TRACKS", "count": len(video_tracks)}],
+            "applied": False,
+        }
+        _write_readback_report(project, target, report)
+        if apply:
+            raise ValueError("UNSUPPORTED_TRACKS: additional tracks are outside the current readback contract")
+        return report
+    for index, clip in enumerate(timeline.find_clips()):
+        metadata = clip.metadata.get(UEP_METADATA_KEY, {})
+        shot = by_id.get(metadata.get("shot_id") or clip.name)
+        if shot is None:
+            shot = by_url.get(getattr(clip.media_reference, "target_url", None))
+        if shot is None:
+            conflicts.append({"type": "UNMAPPED_CLIP", "clip_name": clip.name, "index": index})
+            continue
+        if shot.shot_id in seen:
+            conflicts.append({"type": "DUPLICATE_SHOT_ID", "shot_id": shot.shot_id, "index": index})
+            continue
+        seen.add(shot.shot_id)
+        expected_url = representations[shot.representation_id].uri
+        actual_url = getattr(clip.media_reference, "target_url", expected_url)
+        if actual_url != expected_url:
+            conflicts.append(
+                {
+                    "type": "MEDIA_BINDING_CHANGED",
+                    "shot_id": shot.shot_id,
+                    "expected": expected_url,
+                    "actual": actual_url,
+                }
+            )
+            continue
+        baseline_index = baseline.index(shot)
+        if baseline_index != index:
+            operations.append(
+                {
+                    "type": "REORDERED",
+                    "shot_id": shot.shot_id,
+                    "from_index": baseline_index,
+                    "to_index": index,
+                }
+            )
+        start_ns = _time_ns(clip.source_range.start_time)
+        duration_ns = _time_ns(clip.source_range.duration)
+        old_duration_ns = shot.source_range_ns[1] - shot.source_range_ns[0]
+        if start_ns != shot.handle_before_ns or duration_ns != old_duration_ns:
+            source_start_ns = shot.source_range_ns[0] + start_ns - shot.handle_before_ns
+            source_end_ns = source_start_ns + duration_ns
+            handle_after_ns = representations[shot.representation_id].duration_ns - start_ns - duration_ns
+            if source_start_ns < 0 or source_end_ns <= source_start_ns or handle_after_ns < 0:
+                conflicts.append({"type": "INVALID_TRIM", "shot_id": shot.shot_id, "index": index})
+                continue
+            shot = shot.model_copy(
+                update={
+                    "source_range_ns": (source_start_ns, source_end_ns),
+                    "handle_before_ns": start_ns,
+                    "handle_after_ns": handle_after_ns,
+                }
+            )
+            operations.append(
+                {
+                    "type": "TRIMMED",
+                    "shot_id": shot.shot_id,
+                    "source_range_ns": [source_start_ns, source_end_ns],
+                    "handle_before_ns": start_ns,
+                    "handle_after_ns": handle_after_ns,
+                }
+            )
+        matched.append(shot)
+    for shot in baseline:
+        if shot.shot_id not in seen:
+            operations.append({"type": "DELETED", "shot_id": shot.shot_id})
+    report = {
+        "schema": "uep.readback-report/1",
+        "project_id": project.manifest.project_id,
+        "target_application": target,
+        "source": str(input_path),
+        "status": "CONFLICT" if conflicts else "PASS",
+        "operations": operations,
+        "conflicts": conflicts,
+        "applied": False,
+    }
+    _write_readback_report(project, target, report)
+    if conflicts and apply:
+        raise ValueError(f"readback contains unmapped or invalid clips: {conflicts}")
+    if apply:
+        _write_json(
+            project.path / "bindings" / "shot_media_map.json",
+            {
+                "schema": "uep.shot-media-map/1",
+                "shots": [shot.model_dump(mode="json", by_alias=True) for shot in matched],
+            },
+        )
+        with (project.path / "operations" / "edit_operations.jsonl").open("a", encoding="utf-8") as stream:
+            for operation in operations:
+                stream.write(json.dumps(operation) + "\n")
+        build_timeline(project)
+        report["applied"] = True
+        _write_readback_report(project, target, report)
+    return report
+
+
+def reframe_project_shot(project: UEPProject, shot_id: str, camera: VirtualCamera) -> dict:
+    shot = next((value for value in project.shots() if value.shot_id == shot_id), None)
+    if shot is None:
+        raise KeyError(f"unknown shot: {shot_id}")
+    recipe = _load_recipe_for_shot(project, shot.render_recipe_sha256)
+    if recipe is None:
+        raise ValueError(f"render recipe not found for {shot_id}")
+    assets = {asset.asset_id: asset for asset in project.assets()}
+    source = _path_from_uri(assets[shot.asset_id].uri)
+    camera_id = f"{camera.camera_id}_{shot_id}"
+    reframed_camera = camera.model_copy(update={"camera_id": camera_id})
+    project.save_virtual_camera(reframed_camera)
+    updated_recipe = recipe.model_copy(
+        update={
+            "recipe_id": f"recipe_{shot_id}_reframe",
+            "camera_id": camera_id,
+            "virtual_camera_sha256": model_sha256(reframed_camera),
+            "source_range_ns": shot.source_range_ns,
+            "handle_before_ns": shot.handle_before_ns,
+            "handle_after_ns": shot.handle_after_ns,
+        }
+    )
+    project.save_render_recipe(updated_recipe)
+    representation = project.representations()[shot.representation_id]
+    output = _path_from_uri(representation.uri)
+    with EquirectangularSphericalStream(source) as stream:
+        result = render_stream_shot(stream, reframed_camera, updated_recipe, output)
+        quality = validate_stream_render(stream, reframed_camera, updated_recipe, output)
+    representations_path = project.path / "assets" / "representations.json"
+    registry = json.loads(representations_path.read_text(encoding="utf-8"))
+    for item in registry["representations"]:
+        if item["representation_id"] == shot.representation_id:
+            item["sha256"] = result.sha256
+            item["render_recipe_sha256"] = updated_recipe.content_sha256()
+    _write_json(representations_path, registry)
+    updated_shot = shot.model_copy(
+        update={
+            "virtual_camera_id": camera_id,
+            "render_recipe_sha256": updated_recipe.content_sha256(),
+        }
+    )
+    _write_json(
+        project.path / "bindings" / "shot_media_map.json",
+        {
+            "schema": "uep.shot-media-map/1",
+            "shots": [
+                (updated_shot if value.shot_id == shot_id else value).model_dump(mode="json", by_alias=True)
+                for value in project.shots()
+            ],
+        },
+    )
+    build_timeline(project)
+    return {
+        "shot_id": shot_id,
+        "camera_id": camera_id,
+        "recipe_id": updated_recipe.recipe_id,
+        "output": str(output),
+        "sha256": result.sha256,
+        "quality": quality,
+    }
+
+
+def three_way_merge_shots(baseline, local, remote) -> dict:
+    baseline_by_id = {shot.shot_id: shot for shot in baseline}
+    local_by_id = {shot.shot_id: shot for shot in local}
+    remote_by_id = {shot.shot_id: shot for shot in remote}
+    selected = {}
+    for shot_id in sorted(set(baseline_by_id) | set(local_by_id) | set(remote_by_id)):
+        base = baseline_by_id.get(shot_id)
+        local_shot = local_by_id.get(shot_id)
+        remote_shot = remote_by_id.get(shot_id)
+        local_changed = local_shot != base
+        remote_changed = remote_shot != base
+        if local_changed and remote_changed:
+            if local_shot == remote_shot:
+                selected[shot_id] = local_shot
+            elif local_shot is None or remote_shot is None:
+                raise ValueError(f"DELETE_VS_MODIFY: {shot_id}")
+            else:
+                raise ValueError(f"CONFLICTING_SHOT_EDIT: {shot_id}")
+        elif local_changed:
+            selected[shot_id] = local_shot
+        elif remote_changed:
+            selected[shot_id] = remote_shot
+        else:
+            selected[shot_id] = base
+    baseline_order = [shot.shot_id for shot in baseline]
+    local_order = [shot.shot_id for shot in local]
+    remote_order = [shot.shot_id for shot in remote]
+    local_order_changed = local_order != baseline_order
+    remote_order_changed = remote_order != baseline_order
+    if local_order_changed and remote_order_changed and local_order != remote_order:
+        raise ValueError("CONFLICTING_SHOT_ORDER")
+    order = remote_order if remote_order_changed else local_order
+    ordered_ids = [shot_id for shot_id in order if selected.get(shot_id) is not None]
+    ordered_ids.extend(sorted(set(selected) - set(ordered_ids)))
+    shots = [selected[shot_id] for shot_id in ordered_ids if selected[shot_id] is not None]
+    return {"status": "PASS", "shots": shots}

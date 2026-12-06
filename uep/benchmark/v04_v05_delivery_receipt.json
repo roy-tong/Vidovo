@@ -1,0 +1,109 @@
+{
+  "schema": "uep.v04-v05-delivery-receipt/1",
+  "receipt_date": "2026-12-06",
+  "status": "LOCAL_MVP_PASS",
+  "scope": "V0.4 real DJI/Insta360 selected-shot rendering and V0.5 local asynchronous Runtime, CLI, MCP and project-local Codex Skill",
+  "v04": {
+    "status": "PASS",
+    "receipt": "artifacts/v04/reel-receipt.json",
+    "independent_shots": [
+      {
+        "brand": "dji",
+        "output": "artifacts/v04/dji/clip_candidate_0001.mp4",
+        "frame_count": 10,
+        "video_duration_ns": 400000000,
+        "av_duration_delta_ns": 0
+      },
+      {
+        "brand": "insta360",
+        "output": "artifacts/v04/insta360/clip_candidate_0001.mp4",
+        "frame_count": 15,
+        "video_duration_ns": 600000000,
+        "av_duration_delta_ns": 0
+      }
+    ],
+    "highlight_reel": {
+      "output": "artifacts/v04/highlight-reel.mp4",
+      "shot_count": 2,
+      "duration_ns": 1000000000,
+      "audio_duration_ns": 1040000000,
+      "av_duration_delta_ns": 40000000,
+      "av_sync_tolerance_ns": 40000000,
+      "target_duration_ns": 180000000000,
+      "target_duration_handling": "Only 1.000s of selected content was available; no repeated or padded shots were added."
+    },
+    "review_report": "artifacts/v04/review.html",
+    "review_report_browser_check": "PASS"
+  },
+  "v05": {
+    "status": "LOCAL_MVP_PASS",
+    "cli_reference_job": {
+      "job_id": "job_543c1b89d53d4e81",
+      "status": "DELIVERED",
+      "workspace": "artifacts/runtime/job_543c1b89d53d4e81",
+      "delivery_receipt": "artifacts/runtime/job_543c1b89d53d4e81/delivery.json"
+    },
+    "mcp": {
+      "status": "PASS",
+      "transport": "stdio",
+      "entrypoint": ".venv312/bin/360agent mcp",
+      "sdk_version": "1.12.1",
+      "job_id": "job_1b1530e9072b4c50",
+      "job_status": "DELIVERED",
+      "progress": 1.0,
+      "shot_count": 2,
+      "reel_duration_ns": 1000000000,
+      "av_duration_delta_ns": 21333333,
+      "elapsed_seconds": 442.952,
+      "highlight_reel": "artifacts/runtime/job_1b1530e9072b4c50/highlight_reel.mp4",
+      "review_report": "artifacts/runtime/job_1b1530e9072b4c50/review.html",
+      "delivery_receipt": "artifacts/runtime/job_1b1530e9072b4c50/delivery.json",
+      "e2e_receipt": "artifacts/runtime/mcp_e2e_receipt.json",
+      "verified_tools": [
+        "inspect_media",
+        "submit_edit_job",
+        "get_job",
+        "get_artifact",
+        "review_candidates",
+        "cancel_job"
+      ],
+      "cancelled_job_id": "job_ff5fa55d4a124c51",
+      "review_scope": "Candidate decisions were persisted. No automatic re-render after review was implemented or claimed."
+    },
+    "codex_skill": {
+      "status": "PROJECT_LOCAL_INSTALL_PASS",
+      "path": "artifacts/codex-skills/360-editing/SKILL.md",
+      "repeatable_install": "PASS",
+      "global_codex_registration": "NOT_VERIFIED"
+    }
+  },
+  "fixes_verified_in_this_stage": [
+    "MCP stdio module entrypoint now starts the server.",
+    "MCP tool annotations register on mcp 1.12.1 and dictionary results use structured content.",
+    "Running jobs expose CANCELLED immediately after a cooperative cancellation request.",
+    "The agent package declares the MCP SDK dependency and Python >=3.10."
+  ],
+  "tests": {
+    "uep": {
+      "passed": 55,
+      "failed": 0
+    },
+    "agent360": {
+      "passed": 14,
+      "failed": 0
+    },
+    "mcp_real_raw_e2e": "PASS"
+  },
+  "not_completed_or_unverified": [
+    "VLM semantic judgments and human-annotated per-event recall thresholds",
+    "Model-based subject association, complex occlusion recovery and trajectory aesthetic quality",
+    "Automatic re-render or targeted ShotPlan revision after candidate review",
+    "Premiere/Resolve G4 host validation, project readback and round-trip merging",
+    "Production GPU performance and hardware compatibility certification",
+    "Global Codex Skill registration and natural-language host end-to-end validation"
+  ],
+  "distribution_constraints": [
+    "The locally verified Homebrew FFmpeg build is GPL; replace it with an LGPL build before distribution.",
+    "INSV Studio is GPL-3.0-or-later; backend and redistribution licensing require a separate release decision."
+  ]
+}

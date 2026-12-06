@@ -1,0 +1,108 @@
+{
+  "schema": "uep.raw-vertical-slice-gate/1",
+  "receipt_date": "2026-12-05",
+  "status": "PASS",
+  "scope": "One authorized public sample per brand on macOS Apple Silicon; not a general firmware or recording-mode compatibility claim",
+  "samples": [
+    {
+      "brand": "dji",
+      "backend": "OpenOSV 0.6.5 with Metal",
+      "source_sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+      "streams": "2x HEVC 3840x3840 at 25fps plus AAC",
+      "imu_samples": 23308,
+      "sphere_output": "artifacts/raw-workflow/dji/sphere-1440.mp4",
+      "dynamic_output": "artifacts/raw-workflow/dji/uep-dynamic-1080p.mp4",
+      "frames": 50,
+      "mean_absolute_error": 1.6517671360596708,
+      "av_duration_delta_ns": 16000000,
+      "first_run": {
+        "sphere_wall_time_ns": 9935676333,
+        "uep_render_wall_time_ns": 11115166375,
+        "uep_frames_per_second": 4.498358217332577
+      },
+      "cached_repeat": {
+        "sphere_wall_time_ns": 576750,
+        "render_cached": true
+      }
+    },
+    {
+      "brand": "insta360",
+      "backend": "INSV Studio 0.0.4",
+      "source_sha256": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7",
+      "streams": "2x HEVC 3840x3840 at 25fps plus AAC",
+      "imu_samples": 24816,
+      "sphere_output": "artifacts/raw-workflow/insta360/sphere-1440.mp4",
+      "dynamic_output": "artifacts/raw-workflow/insta360/uep-dynamic-1080p.mp4",
+      "frames": 50,
+      "mean_absolute_error": 1.9333182227366255,
+      "av_duration_delta_ns": 0,
+      "first_run": {
+        "sphere_wall_time_ns": 65928995041,
+        "uep_render_wall_time_ns": 12328963333,
+        "uep_frames_per_second": 4.055491013276744
+      },
+      "cached_repeat": {
+        "sphere_wall_time_ns": 246500,
+        "render_cached": true
+      }
+    }
+  ],
+  "mixed_directory": {
+    "command": "360agent process-raw samples/camera_raw artifacts/raw-workflow --frame-count 50",
+    "asset_count": 2,
+    "brands": ["dji", "insta360"],
+    "source_files_unchanged": true,
+    "status": "PASS",
+    "receipt": "artifacts/raw-workflow/mixed-receipt.json"
+  },
+  "discovery_baseline": {
+    "sample_interval_ns": 200000000,
+    "planned_temporal_coverage": 1.0,
+    "dji": {
+      "observations": 10,
+      "candidates": 1,
+      "source_range_ns": [1400000000, 1800000000],
+      "status": "UNVERIFIED",
+      "receipt": "artifacts/discovery/dji/candidate_pool.json"
+    },
+    "insta360": {
+      "observations": 10,
+      "candidates": 1,
+      "source_range_ns": [1400000000, 2000000000],
+      "status": "UNVERIFIED",
+      "receipt": "artifacts/discovery/insta360/candidate_pool.json"
+    },
+    "selected_highlights": [],
+    "selection_status": "NOT_STARTED",
+    "semantics": "Low-cost multi-direction visual change only; not an AI event classification or recall claim",
+    "joint_sensor_baseline": {
+      "dji": {
+        "motion_candidates": 26,
+        "joint_candidates": 14,
+        "receipt": "artifacts/discovery/dji/joint_candidates.json",
+        "clock_status": "ESTIMATED"
+      },
+      "insta360": {
+        "motion_candidates": 5,
+        "joint_candidates": 5,
+        "receipt": "artifacts/discovery/insta360/joint_candidates.json",
+        "clock_status": "UNCHECKED"
+      }
+    }
+  },
+  "tests": {
+    "uep": 42,
+    "agent360": 9,
+    "openosv_total": 684,
+    "openosv_passed": 677,
+    "openosv_failed": 7,
+    "openosv_failure_receipt": "uep/benchmark/openosv_test_receipt.json"
+  },
+  "limits": [
+    "One public sample per brand; all statements are limited to these files and recording modes.",
+    "Insta360 clock alignment remains UNCHECKED; DJI tick mapping is ESTIMATED.",
+    "The Homebrew FFmpeg build is GPL and is for local research only; release packaging needs an LGPL build.",
+    "INSV Studio is GPL-3.0-or-later and requires a source offer when distributed.",
+    "No AI highlight recall, subject tracking, motion intent, MCP or NLE host verification has been claimed."
+  ]
+}

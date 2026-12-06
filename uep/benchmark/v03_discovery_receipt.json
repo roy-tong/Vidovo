@@ -1,0 +1,66 @@
+{
+  "schema": "uep.v03-discovery-receipt/1",
+  "receipt_date": "2026-12-06",
+  "scope": "Initial deterministic discovery, tracking, joint recall, review and follow-camera baseline",
+  "candidate_pools": {
+    "dji": {
+      "visual_candidates": 1,
+      "motion_candidates": 26,
+      "joint_candidates": 14,
+      "subject_tracks": 12,
+      "identity_switches": 11,
+      "selected_highlights": 1,
+      "selection_status": "COMPLETE"
+    },
+    "insta360": {
+      "visual_candidates": 1,
+      "motion_candidates": 5,
+      "joint_candidates": 5,
+      "subject_tracks": 14,
+      "identity_switches": 13,
+      "selected_highlights": 0,
+      "selection_status": "NOT_STARTED"
+    }
+  },
+  "tracking": {
+    "status": "UNVERIFIED",
+    "cross_seam_fixture": "PASS",
+    "prediction_markers": "DETECTION and PREDICTION are separate",
+    "interpretation": "Color targets are a baseline only. Identity switching on real footage remains high and requires model-based association."
+  },
+  "follow_render": {
+    "dji": {
+      "camera_id": "vcam_follow_subject_01",
+      "output": "artifacts/discovery/dji/follow-1080p.mp4",
+      "frames": 50,
+      "mean_absolute_error": 1.6399017811213994,
+      "av_duration_delta_ns": 16000000,
+      "status": "UNVERIFIED"
+    },
+    "insta360": {
+      "camera_id": "vcam_follow_subject_01",
+      "output": "artifacts/discovery/insta360/follow-1080p.mp4",
+      "frames": 50,
+      "mean_absolute_error": 1.9809796703532239,
+      "av_duration_delta_ns": 0,
+      "status": "UNVERIFIED"
+    }
+  },
+  "vlm": {
+    "status": "UNAVAILABLE",
+    "reason": "No VLM provider is configured. No semantic result was simulated.",
+    "budget_and_cloud_consent_tests": "PASS"
+  },
+  "tests": {
+    "uep": 51,
+    "agent360": 9,
+    "failures": 0
+  },
+  "not_completed": [
+    "Human-annotated event dataset and per-event recall thresholds",
+    "Model-based subject detection and identity association",
+    "VLM event semantics and photography judgment",
+    "Trajectory quality and subject visibility evaluation",
+    "Full V0.4 selected-highlight reel and Agent/MCP integration"
+  ]
+}

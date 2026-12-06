@@ -1,0 +1,101 @@
+{
+  "schema": "uep.v10-v11-delivery-receipt/1",
+  "receipt_date": "2026-12-06",
+  "software_version": "1.1.0",
+  "uep_package_schema_version": "0.1.0",
+  "status": "ENGINEERING_RC_PASS_EXTERNAL_RELEASE_GATES_PENDING",
+  "v10": {
+    "engineering_status": "PASS",
+    "commercial_release_status": "NOT_COMPLETE",
+    "source_installation": {
+      "status": "PASS",
+      "method": "Fresh Python 3.12 virtual environment with pip editable installs for uep[test] and 360-agent[test]",
+      "agent360_version": "1.1.0",
+      "uep_version": "1.1.0",
+      "resolved_versions": {
+        "mcp": "1.30.0",
+        "pydantic": "2.14.4"
+      },
+      "cli_entrypoints": "PASS"
+    },
+    "doctor": {
+      "status": "READY_FOR_LOCAL_VALIDATION",
+      "python": "3.12.14",
+      "runtime_directory_writable": true,
+      "effective_ffmpeg_path_reported": true,
+      "privacy": "LOCAL_RUNTIME_NO_SOURCE_UPLOAD",
+      "distribution": "REVIEW_REQUIRED"
+    },
+    "runtime_contracts": {
+      "aspect_ratio_16_9_and_9_16": "PASS",
+      "individual_clip_and_reel_switches": "PASS",
+      "empty_delivery_rejected": "PASS",
+      "cooperative_analysis_render_and_disk_budgets": "PASS",
+      "cooperative_cancellation": "PASS"
+    },
+    "documentation": "README.md",
+    "external_gates_not_completed": [
+      "Closed and expanded creator testing, workflow completion, retention and willingness-to-pay evaluation",
+      "Production hardware performance certification",
+      "FFmpeg and INSV Studio distribution licensing decision",
+      "Global Codex registration and natural-language host validation"
+    ]
+  },
+  "v11": {
+    "engineering_status": "PASS",
+    "host_verification": "UNCHECKED",
+    "real_raw_job": {
+      "job_id": "job_bb029bb3cc284f3e",
+      "status": "DELIVERED",
+      "elapsed_seconds": 555.938,
+      "shot_count": 2,
+      "reel_requested": false,
+      "workspace": "artifacts/v11/runtime/job_bb029bb3cc284f3e",
+      "uep_project": "artifacts/v11/runtime/job_bb029bb3cc284f3e/project.uep",
+      "premiere_xml": "artifacts/v11/runtime/job_bb029bb3cc284f3e/exports/timeline_premiere.xml",
+      "resolve_otio": "artifacts/v11/runtime/job_bb029bb3cc284f3e/exports/timeline_resolve.otio",
+      "proof_bundle": "artifacts/v11/runtime/job_bb029bb3cc284f3e/project.uep/receipts/proof_bundle.json",
+      "delivery_receipt": "artifacts/v11/runtime/job_bb029bb3cc284f3e/delivery.json"
+    },
+    "real_roundtrip": {
+      "status": "PASS_WITH_HOST_UNCHECKED",
+      "receipt": "artifacts/v11/roundtrip-receipt.json",
+      "resolve_readback": "PASS",
+      "premiere_reorder_and_trim_readback": "PASS_APPLIED",
+      "reframed_shot": "shot_insta360_candidate_0001",
+      "reframe_mean_absolute_error": 1.786668327760631,
+      "reframe_av_duration_delta_ns": 0,
+      "untouched_shot": "shot_dji_candidate_0001",
+      "untouched_shot_binding_and_media_hash_preserved": true,
+      "schema_integrity_after_reframe": "PASS",
+      "structural_roundtrip_after_reframe": "PASS",
+      "host_verification_after_reframe": "UNCHECKED"
+    },
+    "mcp_tools": [
+      "readback_project",
+      "reframe_shot"
+    ],
+    "scope": "Baseline Shot ID mapping, deletion, reorder, trim, conflict reporting and single-shot reframe. Arbitrary new clips and unrestricted three-way merge are not supported.",
+    "host_gate_reason": "No supported Premiere, DaVinci Resolve or Final Cut host application was detected or invoked."
+  },
+  "tests": {
+    "development_environment": {
+      "uep_passed": 60,
+      "agent360_passed": 25,
+      "failed": 0
+    },
+    "fresh_install_environment": {
+      "uep_passed": 60,
+      "agent360_passed": 25,
+      "failed": 0
+    },
+    "third_party_warnings": "OTIO adapter deprecation warnings only; no test failures."
+  },
+  "unchanged_unverified_capabilities": [
+    "VLM semantic judgments and human-annotated event recall",
+    "Model-based subject association and complex occlusion recovery",
+    "Automatic candidate-review re-render and arbitrary narrative revision",
+    "Native NLE host G4 operations",
+    "Unrestricted NLE round-trip or three-way merge"
+  ]
+}

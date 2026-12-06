@@ -1,0 +1,434 @@
+{
+  "$defs": {
+    "EventNode": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_type": {
+          "title": "Event Type",
+          "type": "string"
+        },
+        "source_range_ns": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Source Range Ns",
+          "type": "array"
+        },
+        "subject_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Subject Ids",
+          "type": "array"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "status": {
+          "default": "UNKNOWN",
+          "enum": [
+            "OBSERVED",
+            "INFERRED",
+            "UNKNOWN",
+            "CONFLICTED",
+            "HUMAN_VERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "event_id",
+        "event_type",
+        "source_range_ns"
+      ],
+      "title": "EventNode",
+      "type": "object"
+    },
+    "ObjectNode": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "object_type": {
+          "default": "UNKNOWN",
+          "title": "Object Type",
+          "type": "string"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/ObjectTrack"
+          },
+          "title": "Tracks",
+          "type": "array"
+        },
+        "status": {
+          "default": "UNKNOWN",
+          "enum": [
+            "OBSERVED",
+            "INFERRED",
+            "UNKNOWN",
+            "CONFLICTED",
+            "HUMAN_VERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "object_id"
+      ],
+      "title": "ObjectNode",
+      "type": "object"
+    },
+    "ObjectTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "track_id": {
+          "title": "Track Id",
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "minItems": 1,
+          "title": "Observations",
+          "type": "array"
+        },
+        "association_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Association Confidence"
+        }
+      },
+      "required": [
+        "track_id",
+        "observations"
+      ],
+      "title": "ObjectTrack",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "observation_id": {
+          "title": "Observation Id",
+          "type": "string"
+        },
+        "media_time_ns": {
+          "minimum": 0,
+          "title": "Media Time Ns",
+          "type": "integer"
+        },
+        "direction_xyz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Direction Xyz",
+          "type": "array"
+        },
+        "angular_radius_rad": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Angular Radius Rad",
+          "type": "number"
+        },
+        "observation_type": {
+          "enum": [
+            "DETECTION",
+            "PREDICTION"
+          ],
+          "title": "Observation Type",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OBSERVED",
+            "INFERRED",
+            "UNKNOWN",
+            "CONFLICTED",
+            "HUMAN_VERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "observation_id",
+        "media_time_ns",
+        "direction_xyz",
+        "observation_type",
+        "status",
+        "provenance"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "model_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Version"
+        },
+        "analysis_recipe_version": {
+          "title": "Analysis Recipe Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "analysis_recipe_version"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "SpatialRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "relation_id": {
+          "title": "Relation Id",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "target_id": {
+          "title": "Target Id",
+          "type": "string"
+        },
+        "relation_type": {
+          "title": "Relation Type",
+          "type": "string"
+        },
+        "status": {
+          "default": "UNKNOWN",
+          "enum": [
+            "OBSERVED",
+            "INFERRED",
+            "UNKNOWN",
+            "CONFLICTED",
+            "HUMAN_VERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "relation_id",
+        "source_id",
+        "target_id",
+        "relation_type"
+      ],
+      "title": "SpatialRelation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "org.ovolab.vidovo.spatial-graph/1",
+      "default": "org.ovolab.vidovo.spatial-graph/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "graph_id": {
+      "title": "Graph Id",
+      "type": "string"
+    },
+    "graph_revision": {
+      "minimum": 1,
+      "title": "Graph Revision",
+      "type": "integer"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "source_asset_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Asset Hash",
+      "type": "string"
+    },
+    "time_map_version": {
+      "title": "Time Map Version",
+      "type": "string"
+    },
+    "calibration_version": {
+      "title": "Calibration Version",
+      "type": "string"
+    },
+    "analysis_recipe_version": {
+      "title": "Analysis Recipe Version",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "parent_revision": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Revision"
+    },
+    "objects": {
+      "items": {
+        "$ref": "#/$defs/ObjectNode"
+      },
+      "title": "Objects",
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/EventNode"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "relations": {
+      "items": {
+        "$ref": "#/$defs/SpatialRelation"
+      },
+      "title": "Relations",
+      "type": "array"
+    },
+    "status": {
+      "default": "UNKNOWN",
+      "enum": [
+        "OBSERVED",
+        "INFERRED",
+        "UNKNOWN",
+        "CONFLICTED",
+        "HUMAN_VERIFIED"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "graph_id",
+    "graph_revision",
+    "asset_id",
+    "source_asset_hash",
+    "time_map_version",
+    "calibration_version",
+    "analysis_recipe_version",
+    "created_at"
+  ],
+  "title": "SpatialGraph",
+  "type": "object"
+}

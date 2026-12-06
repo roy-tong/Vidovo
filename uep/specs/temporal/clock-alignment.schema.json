@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "ClockAnchor": {
+      "properties": {
+        "sensor_tick": {
+          "title": "Sensor Tick",
+          "type": "integer"
+        },
+        "media_time_ns": {
+          "title": "Media Time Ns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sensor_tick",
+        "media_time_ns"
+      ],
+      "title": "ClockAnchor",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "uep.clock-alignment/1",
+      "default": "uep.clock-alignment/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source_clock": {
+      "title": "Source Clock",
+      "type": "string"
+    },
+    "target_clock": {
+      "default": "media_time",
+      "title": "Target Clock",
+      "type": "string"
+    },
+    "model": {
+      "const": "affine",
+      "default": "affine",
+      "title": "Model",
+      "type": "string"
+    },
+    "alpha": {
+      "default": 1.0,
+      "title": "Alpha",
+      "type": "number"
+    },
+    "beta_ns": {
+      "default": 0,
+      "title": "Beta Ns",
+      "type": "integer"
+    },
+    "anchors": {
+      "items": {
+        "$ref": "#/$defs/ClockAnchor"
+      },
+      "title": "Anchors",
+      "type": "array"
+    },
+    "residual_p95_ns": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Residual P95 Ns"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "status": {
+      "default": "UNCHECKED",
+      "enum": [
+        "UNCHECKED",
+        "ESTIMATED",
+        "VERIFIED",
+        "FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_clock"
+  ],
+  "title": "ClockAlignment",
+  "type": "object"
+}

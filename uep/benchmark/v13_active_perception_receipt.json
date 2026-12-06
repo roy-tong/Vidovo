@@ -1,0 +1,33 @@
+{
+  "schema": "uep.v13-active-perception-receipt/1",
+  "status": "IMPLEMENTATION_PASS_REAL_VLM_AND_GOLD_SET_BLOCKED",
+  "sensor_evidence": "uep/benchmark/v13_sensor_receipt.json",
+  "imu": {
+    "insta360": "1000 Hz; gyro and accl available",
+    "dji": "1000 Hz; gyro and accl missing, DEGRADED with zero derived motion candidates",
+    "semantic_events": "NOT_CLAIMED"
+  },
+  "audio": "Real decoding passed; candidates remain unverified",
+  "candidate_fusion": "Source signals and source candidate IDs preserved",
+  "perception": "Replaceable detector and cross-view association implemented",
+  "active_perception": {
+    "stop": "PASS",
+    "request_more": "PASS",
+    "abstain": "PASS",
+    "marginal_improvement_and_budget_stops": "PASS"
+  },
+  "cloud_consent": {
+    "asset_scope": "PASS",
+    "frames_audio_original_video_scope": "PASS",
+    "revocation": "PASS",
+    "default_original_video": false
+  },
+  "benchmarks": "A-E perception and separate shot-planning evaluators implemented; same-model-version check passed",
+  "cost": "VLM call/token budget and per-source-hour ledger implemented",
+  "blocked_external_gates": {
+    "ACTIVE-001": "No real VLM provider or task authorization is configured",
+    "EVAL-002": "No human Gold Set or fixed-real-VLM A-E run",
+    "COST-001": "No real provider token or monetary measurements"
+  },
+  "evidence": "docs/vidovo-external-blockers.md"
+}

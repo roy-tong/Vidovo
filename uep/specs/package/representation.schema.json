@@ -1,0 +1,88 @@
+{
+  "properties": {
+    "schema": {
+      "const": "uep.representation/1",
+      "default": "uep.representation/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "representation_id": {
+      "title": "Representation Id",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "original",
+        "proxy",
+        "spherical",
+        "rendered_shot"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "uri": {
+      "title": "Uri",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "duration_ns": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Ns",
+      "type": "integer"
+    },
+    "width": {
+      "exclusiveMinimum": 0,
+      "title": "Width",
+      "type": "integer"
+    },
+    "height": {
+      "exclusiveMinimum": 0,
+      "title": "Height",
+      "type": "integer"
+    },
+    "frame_rate_num": {
+      "default": 30,
+      "exclusiveMinimum": 0,
+      "title": "Frame Rate Num",
+      "type": "integer"
+    },
+    "frame_rate_den": {
+      "default": 1,
+      "exclusiveMinimum": 0,
+      "title": "Frame Rate Den",
+      "type": "integer"
+    },
+    "render_recipe_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Render Recipe Sha256"
+    }
+  },
+  "required": [
+    "representation_id",
+    "asset_id",
+    "kind",
+    "uri",
+    "sha256",
+    "duration_ns",
+    "width",
+    "height"
+  ],
+  "title": "Representation",
+  "type": "object"
+}

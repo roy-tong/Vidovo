@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "GateResults": {
+      "properties": {
+        "schema_integrity": {
+          "$ref": "#/$defs/GateStatus",
+          "default": "UNCHECKED"
+        },
+        "structural_roundtrip": {
+          "$ref": "#/$defs/GateStatus",
+          "default": "UNCHECKED"
+        },
+        "visual_parity": {
+          "$ref": "#/$defs/GateStatus",
+          "default": "UNCHECKED"
+        },
+        "host_verification": {
+          "$ref": "#/$defs/GateStatus",
+          "default": "UNCHECKED"
+        }
+      },
+      "title": "GateResults",
+      "type": "object"
+    },
+    "GateStatus": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNCHECKED",
+        "EXPIRED"
+      ],
+      "title": "GateStatus",
+      "type": "string"
+    },
+    "SemanticMapping": {
+      "properties": {
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "mapping": {
+          "enum": [
+            "EXACT",
+            "APPROXIMATED",
+            "BAKED",
+            "PRESERVED_ONLY",
+            "UNSUPPORTED"
+          ],
+          "title": "Mapping",
+          "type": "string"
+        },
+        "max_frame_error": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Frame Error"
+        }
+      },
+      "required": [
+        "object_id",
+        "feature",
+        "mapping"
+      ],
+      "title": "SemanticMapping",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "uep.translation-receipt/1",
+      "default": "uep.translation-receipt/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "target_application": {
+      "title": "Target Application",
+      "type": "string"
+    },
+    "target_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Version"
+    },
+    "delivery_level": {
+      "enum": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "title": "Delivery Level",
+      "type": "string"
+    },
+    "semantics": {
+      "items": {
+        "$ref": "#/$defs/SemanticMapping"
+      },
+      "title": "Semantics",
+      "type": "array"
+    },
+    "gates": {
+      "$ref": "#/$defs/GateResults"
+    },
+    "overall": {
+      "default": "PARTIAL",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ],
+      "title": "Overall",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "target_application",
+    "delivery_level"
+  ],
+  "title": "TranslationReceipt",
+  "type": "object"
+}

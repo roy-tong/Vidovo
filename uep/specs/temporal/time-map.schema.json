@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TimeMap",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "uep.time-map/1",
+      "default": "uep.time-map/1"
+    },
+    "video": {
+      "$ref": "clock-alignment.schema.json"
+    },
+    "audio": {
+      "anyOf": [
+        {"$ref": "clock-alignment.schema.json"},
+        {"type": "null"}
+      ],
+      "default": null
+    },
+    "imu": {
+      "anyOf": [
+        {"$ref": "clock-alignment.schema.json"},
+        {"type": "null"}
+      ],
+      "default": null
+    },
+    "status": {
+      "enum": ["UNCHECKED", "ESTIMATED", "VERIFIED", "FAILED"],
+      "default": "UNCHECKED"
+    }
+  },
+  "required": ["video"],
+  "additionalProperties": false
+}

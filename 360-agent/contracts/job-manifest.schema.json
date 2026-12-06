@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uri"
+        },
+        "status": {
+          "default": "PENDING",
+          "enum": [
+            "PENDING",
+            "AVAILABLE",
+            "FAILED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "kind"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "OutputTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect_ratio": {
+          "default": "16:9",
+          "title": "Aspect Ratio",
+          "type": "string"
+        },
+        "individual_clips": {
+          "default": true,
+          "title": "Individual Clips",
+          "type": "boolean"
+        },
+        "highlight_reel": {
+          "default": true,
+          "title": "Highlight Reel",
+          "type": "boolean"
+        },
+        "target_duration_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Duration Seconds"
+        },
+        "format": {
+          "const": "mp4",
+          "default": "mp4",
+          "title": "Format",
+          "type": "string"
+        },
+        "include_uep": {
+          "default": false,
+          "title": "Include Uep",
+          "type": "boolean"
+        }
+      },
+      "title": "OutputTarget",
+      "type": "object"
+    },
+    "ResourceBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_analysis_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Analysis Seconds"
+        },
+        "max_render_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Render Seconds"
+        },
+        "max_model_calls": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Model Calls"
+        },
+        "max_disk_bytes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Disk Bytes"
+        }
+      },
+      "title": "ResourceBudget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "agent360.job-manifest/1",
+      "default": "agent360.job-manifest/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "source_directory": {
+      "title": "Source Directory",
+      "type": "string"
+    },
+    "task": {
+      "title": "Task",
+      "type": "string"
+    },
+    "preferences": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Preferences",
+      "type": "object"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputTarget"
+    },
+    "budget": {
+      "$ref": "#/$defs/ResourceBudget"
+    },
+    "stage_refs": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Stage Refs",
+      "type": "object"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "receipt_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Receipt Refs",
+      "type": "array"
+    },
+    "status": {
+      "default": "QUEUED",
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "PARTIAL",
+        "BLOCKED",
+        "FAILED",
+        "CANCELLED",
+        "DELIVERED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    }
+  },
+  "required": [
+    "job_id",
+    "source_directory",
+    "task"
+  ],
+  "title": "JobManifest",
+  "type": "object"
+}

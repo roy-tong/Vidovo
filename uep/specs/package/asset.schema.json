@@ -1,0 +1,35 @@
+{
+  "properties": {
+    "schema": {
+      "const": "uep.asset/1",
+      "default": "uep.asset/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "uri": {
+      "title": "Uri",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "media_type": {
+      "title": "Media Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "asset_id",
+    "uri",
+    "sha256",
+    "media_type"
+  ],
+  "title": "Asset",
+  "type": "object"
+}

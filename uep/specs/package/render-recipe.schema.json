@@ -1,0 +1,146 @@
+{
+  "properties": {
+    "schema": {
+      "const": "uep.render-recipe/1",
+      "default": "uep.render-recipe/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "recipe_id": {
+      "title": "Recipe Id",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "asset_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Asset Sha256",
+      "type": "string"
+    },
+    "camera_id": {
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "virtual_camera_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Virtual Camera Sha256",
+      "type": "string"
+    },
+    "calibration_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Calibration Sha256"
+    },
+    "source_range_ns": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Source Range Ns",
+      "type": "array"
+    },
+    "handle_before_ns": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Handle Before Ns",
+      "type": "integer"
+    },
+    "handle_after_ns": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Handle After Ns",
+      "type": "integer"
+    },
+    "stitch": {
+      "additionalProperties": true,
+      "title": "Stitch",
+      "type": "object"
+    },
+    "stabilization": {
+      "additionalProperties": true,
+      "title": "Stabilization",
+      "type": "object"
+    },
+    "color": {
+      "additionalProperties": true,
+      "title": "Color",
+      "type": "object"
+    },
+    "output_width": {
+      "exclusiveMinimum": 0,
+      "title": "Output Width",
+      "type": "integer"
+    },
+    "output_height": {
+      "exclusiveMinimum": 0,
+      "title": "Output Height",
+      "type": "integer"
+    },
+    "frame_rate_num": {
+      "exclusiveMinimum": 0,
+      "title": "Frame Rate Num",
+      "type": "integer"
+    },
+    "frame_rate_den": {
+      "exclusiveMinimum": 0,
+      "title": "Frame Rate Den",
+      "type": "integer"
+    },
+    "codec": {
+      "default": "libx264",
+      "title": "Codec",
+      "type": "string"
+    },
+    "pixel_format": {
+      "default": "yuv420p",
+      "title": "Pixel Format",
+      "type": "string"
+    },
+    "backend": {
+      "title": "Backend",
+      "type": "string"
+    },
+    "backend_version": {
+      "title": "Backend Version",
+      "type": "string"
+    },
+    "source_revisions": {
+      "title": "Opaque Source Revision References",
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "default": {}
+    }
+  },
+  "required": [
+    "recipe_id",
+    "asset_id",
+    "asset_sha256",
+    "camera_id",
+    "virtual_camera_sha256",
+    "source_range_ns",
+    "output_width",
+    "output_height",
+    "frame_rate_num",
+    "frame_rate_den",
+    "backend",
+    "backend_version"
+  ],
+  "title": "RenderRecipe",
+  "type": "object"
+}

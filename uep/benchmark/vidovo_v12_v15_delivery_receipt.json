@@ -1,0 +1,89 @@
+{
+  "schema": "vidovo.v12-v15-delivery-receipt/1",
+  "software_version": "1.5.0",
+  "uep_package_schema_version": "0.1.0",
+  "status": "DEVELOPMENT_COMPLETE_EXTERNAL_GATES_BLOCKED",
+  "work_items": {
+    "BASE-001": "Done",
+    "TIME-001": "Done",
+    "COORD-001": "Done",
+    "GEO-001A": "Done",
+    "GEO-001B": "Done",
+    "EVAL-001": "Blocked",
+    "GRAPH-001": "Done",
+    "GRAPH-003": "Done",
+    "GRAPH-002": "Done",
+    "VIEW-001": "Done",
+    "DISC-001": "Done",
+    "PERF-001": "Blocked",
+    "BRAND-001": "Done",
+    "SIG-003": "Done",
+    "SIG-001": "Done",
+    "SIG-002": "Done",
+    "PERCEPT-001": "Done",
+    "ACTIVE-001": "Blocked",
+    "ACTIVE-002": "Done",
+    "EVAL-002": "Blocked",
+    "COST-001": "Blocked",
+    "PLAN-001": "Done",
+    "ENGINE-001": "Done",
+    "PLAN-002": "Done",
+    "DISC-002": "Done",
+    "DISC-003": "Blocked",
+    "RENDER-001": "Done",
+    "QA-001": "Done",
+    "CRITIC-001": "Done",
+    "EVAL-003": "Blocked",
+    "PERF-002": "Blocked",
+    "GPU-001": "Blocked",
+    "PROOF-001": "Done",
+    "NLE-001": "Blocked",
+    "ROUND-002": "Done",
+    "AGENT-001": "Blocked",
+    "REL-001": "Blocked",
+    "USER-001": "Todo",
+    "USER-002": "Todo",
+    "REL-002": "Todo",
+    "DATA-001": "Todo",
+    "DATA-002": "Todo"
+  },
+  "work_item_counts": {
+    "done": 25,
+    "blocked": 12,
+    "todo": 5
+  },
+  "versions": {
+    "V1.2": "uep/benchmark/v12_spatial_foundation_receipt.json",
+    "V1.3": "uep/benchmark/v13_active_perception_receipt.json",
+    "V1.4": "uep/benchmark/v14_shot_planning_receipt.json",
+    "V1.5": "uep/benchmark/v15_production_receipt.json"
+  },
+  "tests": {
+    "development": {
+      "uep_passed": 98,
+      "agent360_passed": 55,
+      "failed": 0
+    },
+    "fresh_install": {
+      "uep_passed": 98,
+      "agent360_passed": 55,
+      "failed": 0
+    }
+  },
+  "real_evidence": {
+    "baseline_job": "job_55949162d9534131",
+    "discovery_job": "job_bdc1080301d54876",
+    "production_job": "job_ec1cb0aa6e514421",
+    "visual_parity": "PASS",
+    "host_verification": "UNCHECKED"
+  },
+  "external_blockers": "docs/vidovo-external-blockers.md",
+  "not_claimed": [
+    "Real VLM semantic quality or cost",
+    "Human Gold Set recall or shot MOS",
+    "Ten-minute or one-hour production performance",
+    "Premiere or Resolve host G4",
+    "Global Codex natural-language acceptance",
+    "Commercial distribution or V2.0 user validation"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "properties": {
+    "schema": {
+      "const": "uep.shot-binding/1",
+      "default": "uep.shot-binding/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "shot_id": {
+      "title": "Shot Id",
+      "type": "string"
+    },
+    "clip_instance_id": {
+      "title": "Clip Instance Id",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "representation_id": {
+      "title": "Representation Id",
+      "type": "string"
+    },
+    "virtual_camera_id": {
+      "title": "Virtual Camera Id",
+      "type": "string"
+    },
+    "render_recipe_sha256": {
+      "title": "Render Recipe Sha256",
+      "type": "string"
+    },
+    "source_range_ns": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Source Range Ns",
+      "type": "array"
+    },
+    "handle_before_ns": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Handle Before Ns",
+      "type": "integer"
+    },
+    "handle_after_ns": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Handle After Ns",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "shot_id",
+    "clip_instance_id",
+    "asset_id",
+    "representation_id",
+    "virtual_camera_id",
+    "render_recipe_sha256",
+    "source_range_ns"
+  ],
+  "title": "ShotBinding",
+  "type": "object"
+}

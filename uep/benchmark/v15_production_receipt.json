@@ -1,0 +1,42 @@
+{
+  "schema": "uep.v15-production-receipt/1",
+  "status": "IMPLEMENTATION_PASS_PRODUCTION_EXTERNAL_GATES_BLOCKED",
+  "real_job": {
+    "job_id": "job_ec1cb0aa6e514421",
+    "status": "DELIVERED",
+    "shot_count": 2,
+    "workspace": "artifacts/v15/runtime/job_ec1cb0aa6e514421",
+    "schema_integrity": "PASS",
+    "structural_roundtrip": "PASS",
+    "visual_parity": "PASS",
+    "host_verification": "UNCHECKED",
+    "dji": "10 frames; zero unexpected black frames; A/V delta 0",
+    "insta360": "15 frames; zero unexpected black frames; A/V delta 0"
+  },
+  "segmentation": "Parallel segments, checkpoints, cancellation and resume without recomputation passed",
+  "roundtrip": {
+    "delete": "PASS",
+    "reorder_and_trim": "PASS",
+    "additional_track_conflict": "UNSUPPORTED_TRACKS",
+    "media_binding_conflict": "MEDIA_BINDING_CHANGED",
+    "renamed_clip_relink": "PASS",
+    "limited_three_way_merge": "Different-shot changes merge; same-shot, delete-vs-modify and order conflicts stop"
+  },
+  "installation": {
+    "fresh_environment": "PASS",
+    "vidovo_entrypoint": "1.5.0",
+    "360agent_entrypoint": "1.5.0",
+    "uep_entrypoint": "1.5.0",
+    "resolved_mcp": "1.30.0",
+    "resolved_pydantic": "2.14.4"
+  },
+  "backend_benchmark": "uep/benchmark/v15_backend_receipt.json",
+  "blocked_external_gates": {
+    "PERF-002": "No authorized one-hour source benchmark",
+    "GPU-001": "No measured GPU or vendor Studio comparison",
+    "NLE-001": "No Premiere or Resolve host application detected",
+    "AGENT-001": "No global Codex registration or natural-language host run",
+    "REL-001": "Distribution licensing and standalone package audit are not complete"
+  },
+  "evidence": "docs/vidovo-external-blockers.md"
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "uep.v13-sensor-receipt/1",
+  "brands": {
+    "insta360": {
+      "clock_status": "UNCHECKED",
+      "normalization": {
+        "schema": "uep.imu-normalization-report/1",
+        "sample_rate_hz": 1000.0,
+        "gyro_unit": "rad/s",
+        "accl_unit": "m/s^2",
+        "coordinate_frame": "sensor",
+        "missing_gyro": 0,
+        "missing_accl": 0,
+        "status": "AVAILABLE"
+      },
+      "motion_candidate_count": 24815,
+      "audio_status": "AVAILABLE",
+      "audio_candidate_count": 0,
+      "sample_count": 24816
+    },
+    "dji": {
+      "clock_status": "ESTIMATED",
+      "normalization": {
+        "schema": "uep.imu-normalization-report/1",
+        "sample_rate_hz": 1000.0,
+        "gyro_unit": "rad/s",
+        "accl_unit": "m/s^2",
+        "coordinate_frame": "sensor",
+        "missing_gyro": 23308,
+        "missing_accl": 23308,
+        "status": "DEGRADED"
+      },
+      "motion_candidate_count": 0,
+      "audio_status": "AVAILABLE",
+      "audio_candidate_count": 0,
+      "sample_count": 23308
+    }
+  },
+  "semantic_status": "UNVERIFIED"
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "uep.geo-001b-receipt/1",
+  "status": "PASS",
+  "equivalent_pixel_tolerance": 2,
+  "erp_width": 64,
+  "angular_error_rad": 0.0,
+  "angular_error_pixels": 0.0,
+  "detection_count": 1,
+  "opposite_direction_dedup": "PASS",
+  "tests": "6 passed with viewpoints"
+}

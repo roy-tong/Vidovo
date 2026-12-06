@@ -1,0 +1,79 @@
+{
+  "schema": "uep.v02-runtime-receipt/1",
+  "receipt_date": "2026-12-05",
+  "scope": "V0.1 contracts and V0.2 generic equirectangular MP4 execution framework",
+  "results": {
+    "job_manifest": "PASS",
+    "backend_capability_matrix": "PASS",
+    "media_stream_sensor_stream_spherical_stream": "PASS_FOR_EQUIRECTANGULAR_MP4",
+    "real_video_pts_and_seeking": "PASS",
+    "dynamic_stream_render": "PASS",
+    "audio_preservation": "PASS",
+    "internal_diagnostic_cli": "PASS",
+    "performance_baseline": "PASS_SYNTHETIC_ONLY",
+    "raw_dji_spike": "BLOCKED_MISSING_SAMPLE_AND_INTEGRATION",
+    "raw_insta360_spike": "BLOCKED_MISSING_SAMPLE_SDK_AND_SUPPORTED_HOST",
+    "mac_insv_product_decision": "OPEN_REQUIRED_BEFORE_V1_0",
+    "gpu_performance": "UNCHECKED",
+    "hdr_and_wide_gamut": "UNCHECKED",
+    "ai_discovery": "NOT_STARTED"
+  },
+  "tests": {
+    "uep": 30,
+    "agent360": 8,
+    "failures": 0,
+    "accelerate_1080p_warning_regression": "PASS"
+  },
+  "vertical_slice": {
+    "input": "artifacts/v02/spherical-input.mp4",
+    "input_type": "continuous synthetic equirectangular MP4 with AAC audio; not camera RAW",
+    "outputs": [
+      {
+        "camera": "front 0 degrees",
+        "path": "artifacts/v02/front-1080p.mp4",
+        "frames": 60,
+        "width": 1920,
+        "height": 1080,
+        "mean_absolute_error": 1.4416804376714678,
+        "av_duration_delta_ns": 0
+      },
+      {
+        "camera": "side-back 135 degrees",
+        "path": "artifacts/v02/side-back-1080p.mp4",
+        "frames": 60,
+        "width": 1920,
+        "height": 1080,
+        "mean_absolute_error": 1.4737314064643348,
+        "av_duration_delta_ns": 0
+      },
+      {
+        "camera": "seam 170 to 190 degrees",
+        "path": "artifacts/v02/seam-1080p.mp4",
+        "frames": 60,
+        "width": 1920,
+        "height": 1080,
+        "mean_absolute_error": 1.461752829218107,
+        "av_duration_delta_ns": 0
+      }
+    ],
+    "generic_mp4_gate": "PASS",
+    "raw_vertical_slice_gate": "BLOCKED"
+  },
+  "performance_baseline": {
+    "report": "artifacts/v02/benchmark-1080p.benchmark.json",
+    "platform": "Darwin arm64, Python 3.9.6, CPU reference",
+    "source_frames": 60,
+    "output_frames": 60,
+    "output": "1920x1080 at 30fps",
+    "decode_frames_per_second": 2204.5416350100613,
+    "render_frames_per_second": 4.795008172852879,
+    "real_time_factor": 0.15983360576176261,
+    "render_wall_time_ns": 12513013083,
+    "cache_hit": true,
+    "cache_wall_time_ns": 571875,
+    "peak_memory": "UNCHECKED",
+    "interpretation": "Single short synthetic sample only; no GPU, camera RAW, production throughput or long-video claim."
+  },
+  "overall": "PARTIAL",
+  "next_gate": "Run MED-001 through MED-006 with authorized DJI OSV+LRF and Insta360 X5 INSV samples, then repeat this vertical slice on each RAW backend."
+}

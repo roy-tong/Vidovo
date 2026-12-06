@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uep"
+version = "1.5.0"
+description = "Universal Editing Protocol runtime"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy>=1.24,<3",
+  "OpenTimelineIO>=0.18,<0.19",
+  "otio-fcp-adapter>=1.0,<2",
+  "otio-fcpx-xml-adapter>=1.0,<2",
+  "Pillow>=10,<13",
+  "pydantic>=2.10,<3",
+  "typer>=0.12,<1",
+  "jsonschema>=4.18,<5",
+  "imageio-ffmpeg>=0.5,<1",
+  "av>=12,<17",
+  "telemetry-parser>=0.4,<0.5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+uep = "uep.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

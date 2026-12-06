@@ -1,0 +1,50 @@
+{
+  "properties": {
+    "schema": {
+      "const": "uep.project/1",
+      "default": "uep.project/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "uep_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Uep Version",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "timeline": {
+      "default": "timelines/main.otio",
+      "title": "Timeline",
+      "type": "string"
+    },
+    "package_mode": {
+      "default": "reference",
+      "enum": [
+        "reference",
+        "portable",
+        "archive"
+      ],
+      "title": "Package Mode",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "name",
+    "created_at"
+  ],
+  "title": "ProjectManifest",
+  "type": "object"
+}

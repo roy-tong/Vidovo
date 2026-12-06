@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "VirtualCameraKeyframe": {
+      "properties": {
+        "media_time_ns": {
+          "title": "Media Time Ns",
+          "type": "integer"
+        },
+        "quaternion_wxyz": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Quaternion Wxyz",
+          "type": "array"
+        },
+        "hfov_rad": {
+          "exclusiveMaximum": 3.141592653589793,
+          "exclusiveMinimum": 0,
+          "title": "Hfov Rad",
+          "type": "number"
+        }
+      },
+      "required": [
+        "media_time_ns",
+        "quaternion_wxyz",
+        "hfov_rad"
+      ],
+      "title": "VirtualCameraKeyframe",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "uep.virtual-camera/1",
+      "default": "uep.virtual-camera/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "camera_id": {
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "reference_frame": {
+      "default": "stabilized_sphere",
+      "title": "Reference Frame",
+      "type": "string"
+    },
+    "projection": {
+      "const": "rectilinear",
+      "default": "rectilinear",
+      "title": "Projection",
+      "type": "string"
+    },
+    "aspect_ratio": {
+      "default": [
+        16,
+        9
+      ],
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Aspect Ratio",
+      "type": "array"
+    },
+    "orientation_convention": {
+      "const": "parent_from_child",
+      "default": "parent_from_child",
+      "title": "Orientation Convention",
+      "type": "string"
+    },
+    "keyframes": {
+      "items": {
+        "$ref": "#/$defs/VirtualCameraKeyframe"
+      },
+      "title": "Keyframes",
+      "type": "array"
+    },
+    "orientation_interpolation": {
+      "const": "slerp",
+      "default": "slerp",
+      "title": "Orientation Interpolation",
+      "type": "string"
+    },
+    "fov_interpolation": {
+      "const": "linear",
+      "default": "linear",
+      "title": "Fov Interpolation",
+      "type": "string"
+    },
+    "stabilization_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stabilization Ref"
+    }
+  },
+  "required": [
+    "camera_id",
+    "keyframes"
+  ],
+  "title": "VirtualCamera",
+  "type": "object"
+}

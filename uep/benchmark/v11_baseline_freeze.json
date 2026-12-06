@@ -1,0 +1,34 @@
+{
+  "schema": "uep.v11-baseline-freeze/1",
+  "baseline_id": "v11-job_55949162d9534131",
+  "status": "FROZEN",
+  "software_version": "1.1.0",
+  "job_id": "job_55949162d9534131",
+  "tests_at_freeze": {
+    "uep_passed": 60,
+    "agent360_passed": 25,
+    "failed": 0
+  },
+  "delivery": {
+    "status": "PASS",
+    "shot_count": 2,
+    "workspace": "artifacts/v12/baseline/job_55949162d9534131",
+    "uep_project": "artifacts/v12/baseline/job_55949162d9534131/project.uep",
+    "schema_integrity": "PASS",
+    "structural_roundtrip": "PASS",
+    "visual_parity": "UNCHECKED",
+    "host_verification": "UNCHECKED"
+  },
+  "source_hashes": {
+    "dji_osv": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+    "insta360_insv": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7"
+  },
+  "dependency_versions": {
+    "python": "3.12.14",
+    "mcp_development": "1.12.1",
+    "pydantic_development": "2.12.5",
+    "openosv": "54b326a43c642fdcfe3e9c44e13d602513559935",
+    "insv_studio": "0.0.4"
+  },
+  "known_issues": "docs/vidovo-v11-known-issues.md"
+}

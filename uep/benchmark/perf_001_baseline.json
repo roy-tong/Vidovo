@@ -1,0 +1,10 @@
+{
+  "schema": "uep.perf-001-baseline/1",
+  "status": "MEASURED_SHORT_SAMPLE_ONLY",
+  "job_id": "job_55949162d9534131",
+  "elapsed_seconds": 138.541,
+  "sample_scope": "50 spherical frames per brand plus MP4 and UEP/NLE delivery",
+  "decoder_open_calls_repeated_frame": 2,
+  "decoder_open_calls_five_sample_scan": 5,
+  "ten_minute_cold_hot_benchmark": "BLOCKED_NO_AUTHORIZED_LONG_SAMPLE"
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "uep.spatial-conventions/1",
+  "handedness": "right",
+  "optical_axes": {
+    "x": "right",
+    "y": "up",
+    "z": "forward"
+  },
+  "quaternion_order": "WXYZ",
+  "quaternion_convention": "Hamilton",
+  "orientation_truth": "unit quaternion",
+  "vector_convention": "column vector",
+  "transform_name": "parent_from_child",
+  "distance_unit": "meter",
+  "internal_angle_unit": "radian",
+  "display_angle_unit": "degree",
+  "frame_ids": "explicit",
+  "orientation_interpolation": "SLERP with quaternion sign continuity",
+  "handedness_conversion": "adapter boundary",
+  "equirectangular_longitude": "atan2(x, z)",
+  "equirectangular_latitude": "asin(y)",
+  "virtual_camera_limit": "changes viewing direction and projection, never creates new physical parallax"
+}

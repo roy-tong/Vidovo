@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "CandidateScores": {
+      "properties": {
+        "highlight": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Highlight"
+        },
+        "composition": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Composition"
+        },
+        "motion_quality": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Motion Quality"
+        },
+        "technical_quality": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Technical Quality"
+        }
+      },
+      "title": "CandidateScores",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "uep.shot-candidate/1",
+      "default": "uep.shot-candidate/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "candidate_id": {
+      "title": "Candidate Id",
+      "type": "string"
+    },
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "source_range_ns": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Source Range Ns",
+      "type": "array"
+    },
+    "event": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Event",
+      "type": "object"
+    },
+    "subjects": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Subjects",
+      "type": "array"
+    },
+    "viewpoint": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Viewpoint",
+      "type": "object"
+    },
+    "motion": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Motion",
+      "type": "object"
+    },
+    "narrative_role": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Narrative Role"
+    },
+    "scores": {
+      "$ref": "#/$defs/CandidateScores"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "status": {
+      "default": "UNVERIFIED",
+      "enum": [
+        "UNVERIFIED",
+        "VERIFIED",
+        "SELECTED",
+        "REJECTED"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_id",
+    "asset_id",
+    "source_range_ns",
+    "event",
+    "viewpoint",
+    "motion"
+  ],
+  "title": "ShotCandidate",
+  "type": "object"
+}

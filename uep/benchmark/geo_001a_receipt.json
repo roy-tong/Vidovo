@@ -1,0 +1,7 @@
+{
+  "schema": "uep.geo-001a-receipt/1",
+  "status": "PASS",
+  "direction_cases": 7,
+  "max_allowed_error_rad": 1e-06,
+  "tests": "17 passed with spatial conventions"
+}

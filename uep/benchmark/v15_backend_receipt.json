@@ -1,0 +1,43 @@
+{
+  "schema": "uep.reprojection-benchmark/1",
+  "methods": {
+    "cpu_reference": {
+      "frame_count": 50,
+      "elapsed_seconds": 12.179207125,
+      "mean_absolute_error": 1.6139005701303155,
+      "status": "MEASURED",
+      "fps": 4.105357556270315
+    },
+    "cpu_reference_dji": {
+      "frame_count": 50,
+      "elapsed_seconds": 12.179207125,
+      "mean_absolute_error": 1.6139005701303155,
+      "status": "MEASURED",
+      "fps": 4.105357556270315
+    },
+    "cpu_reference_insta360": {
+      "frame_count": 50,
+      "elapsed_seconds": 12.990377042,
+      "mean_absolute_error": 1.9333182227366255,
+      "status": "MEASURED",
+      "fps": 3.8490029841583406
+    },
+    "gpu": {
+      "status": "UNCHECKED"
+    },
+    "vendor_studio": {
+      "status": "UNCHECKED"
+    }
+  },
+  "comparisons": {
+    "cpu_reference_dji_vs_cpu": {
+      "speedup": 1.0,
+      "mean_absolute_error": 1.6139005701303155
+    },
+    "cpu_reference_insta360_vs_cpu": {
+      "speedup": 0.9375560913761504,
+      "mean_absolute_error": 1.9333182227366255
+    }
+  },
+  "status": "MEASURED"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "uep.temporal-conventions/1",
+  "canonical_media_time": "signed int64 nanoseconds",
+  "nanoseconds_note": "Quantization precision, not a claim of sensor accuracy.",
+  "source_video_time": "pts_ticks plus original rational time base",
+  "sensor_time": "integer ticks plus original time base",
+  "frame_rate": "rational numerator and denominator",
+  "timeline_time": "OpenTimelineIO RationalTime",
+  "audio_time": "integer sample position plus sample rate",
+  "ns_quantization": "nearest integer, ties to even",
+  "clock_model": "media_time_ns = round(alpha * sensor_tick + beta_ns)",
+  "default_clock_status": "UNCHECKED",
+  "drop_frame_timecode": "numbering convention only; separate from VFR and missing frames"
+}

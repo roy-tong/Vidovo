@@ -1,0 +1,31 @@
+{
+  "schema": "uep.v14-shot-planning-receipt/1",
+  "status": "IMPLEMENTATION_PASS_HUMAN_PLANNING_BENCHMARK_BLOCKED",
+  "shot_plan": {
+    "owner": "Vidovo Extension",
+    "schema": "org.ovolab.vidovo.shot-plan/2",
+    "supported_actions": ["Static", "Follow", "Reveal"],
+    "graph_revision_reuse": "PASS",
+    "configurable_handles": "PASS"
+  },
+  "spatial_engine": "Deterministic WXYZ/FOV trajectory compilation passed",
+  "viewpoint_candidates": "Three unselected plans per subject with recommendation reasons",
+  "review": "Selection, rejection and targeted plan revision without graph rebuild passed",
+  "mcp": {
+    "workflow": "plan_shots -> review_shot_plans -> render_selected_shots",
+    "official_client_test": "PASS",
+    "unselected_render_count": 0,
+    "selected_render_quality": "PASS"
+  },
+  "render_recipe": "Graph revision, plan revision, trajectory hash, source hash and handle ranges included",
+  "quality": {
+    "deterministic_validator": "Decode, frame count, PTS, FPS, A/V sync, black frames and hashes passed",
+    "advanced_critic": "Sharpness and angular-speed fixtures passed"
+  },
+  "benchmarks": "Independent planning evaluator reports MOS and pairwise preference",
+  "blocked_external_gates": {
+    "EVAL-003": "No human blind MOS, pairwise preference or Gold Set planning run",
+    "DISC-003": "No real-user time-to-target, trust or return-to-source study"
+  },
+  "evidence": "docs/vidovo-external-blockers.md"
+}

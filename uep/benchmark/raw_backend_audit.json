@@ -1,0 +1,50 @@
+{
+  "schema": "uep.raw-backend-audit/1",
+  "audit_date": "2026-12-05",
+  "backends": [
+    {
+      "backend": "OpenOSV",
+      "version": "0.6.5",
+      "commit": "54b326a43c642fdcfe3e9c44e13d602513559935",
+      "license": "Apache-2.0",
+      "integration": "subprocess, locally built macOS ARM64 with Metal and OpenCL",
+      "verification": "PASS with public DJI OSV sample",
+      "distribution_limit": "The current Homebrew FFmpeg 9.1 reports a GPL build. Do not redistribute this experimental build as an Apache-2.0 product. A separate LGPL FFmpeg build is required for release."
+    },
+    {
+      "backend": "INSV Studio",
+      "version": "0.0.4",
+      "commit": "f653f787e7893326efa408c07aaedab9937001ad",
+      "license": "GPL-3.0-or-later",
+      "integration": "unmodified standalone subprocess; no GPL code linked into UEP",
+      "verification": "PASS with public Insta360 X5 INSV sample",
+      "distribution_limit": "Any bundled distribution must include the corresponding source offer and license notices."
+    },
+    {
+      "backend": "insv-stitch",
+      "version": "722b9c7915fc372cdeb73ca25c931cec00f36e13",
+      "license": "MIT",
+      "integration": "evaluated but not used in the passing vertical slice",
+      "verification": "Python 3.12 and calibration sidecar constraints documented"
+    },
+    {
+      "backend": "raw360-formats",
+      "version": "4dfecaad219e2f72b98d884cac596d2f31717448",
+      "license": "MIT",
+      "integration": "format research only",
+      "verification": "Repository contains no redistributable real camera footage"
+    }
+  ],
+  "samples": {
+    "dji": {
+      "source": "Bennetts BikeSocial public download",
+      "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+      "rights": "Local interoperability research only; no training or redistribution rights inferred"
+    },
+    "insta360": {
+      "source": "Bennetts BikeSocial public download",
+      "sha256": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7",
+      "rights": "Local interoperability research only; no training or redistribution rights inferred"
+    }
+  }
+}

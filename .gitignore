@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments and runtime state
+.venv/
+.venv312/
+.agent-runtime/
+
+# Generated delivery and release artifacts
+artifacts/
+
+# Third-party backends and proprietary tooling
+third_party/
+
+# Original footage, private media and sample projects
+samples/
+
+# OS/editor noise
+.DS_Store
+*.log

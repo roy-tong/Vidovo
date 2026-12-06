@@ -1,0 +1,40 @@
+{
+  "schema": "uep.v12-spatial-foundation-receipt/1",
+  "status": "IMPLEMENTATION_PASS_EXTERNAL_GATES_BLOCKED",
+  "baseline": "uep/benchmark/v11_baseline_freeze.json",
+  "time_map": "6 tests passed; affine residual gate and optional audio/IMU mappings implemented",
+  "coordinate_frame_graph": "10 spatial/reprojection tests passed; y=up conflict corrected",
+  "geometry": {
+    "math_receipt": "uep/benchmark/geo_001a_receipt.json",
+    "detection_receipt": "uep/benchmark/geo_001b_receipt.json",
+    "math_max_error_rad": 1e-6,
+    "detection_angular_error_rad": 0.0,
+    "detection_equivalent_pixel_error": 0.0
+  },
+  "spatial_graph": {
+    "owner": "Vidovo Extension",
+    "namespace": "org.ovolab.vidovo",
+    "uep_core_business_imports": 0,
+    "object_lifecycle_revision_merge_split": "PASS",
+    "opaque_extension_persistence_and_reuse": "PASS"
+  },
+  "discovery": {
+    "receipt": "uep/benchmark/v12_discovery_receipt.json",
+    "job_id": "job_bdc1080301d54876",
+    "elapsed_seconds": 113.035,
+    "selected_highlights": 0,
+    "dual_brand_graph_pool_viewport": "PASS"
+  },
+  "performance": {
+    "baseline": "uep/benchmark/perf_001_baseline.json",
+    "optimized": "uep/benchmark/perf_001_optimized.json",
+    "repeated_frame_decoder_opens": "2 -> 1",
+    "five_sample_scan_decoder_opens": "5 -> 1",
+    "frame_consistency": "PASS"
+  },
+  "blocked_external_gates": {
+    "EVAL-001": "Two independent human reviewers and a real-world Gold Set are not available",
+    "PERF-001": "Authorized 10-minute source and cold/hot benchmark are not available"
+  },
+  "evidence": "docs/vidovo-external-blockers.md"
+}

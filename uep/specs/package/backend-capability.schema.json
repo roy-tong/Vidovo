@@ -1,0 +1,141 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "backend_id": {
+      "title": "Backend Id",
+      "type": "string"
+    },
+    "backend_version": {
+      "title": "Backend Version",
+      "type": "string"
+    },
+    "supported_source_formats": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Source Formats",
+      "type": "array"
+    },
+    "supported_camera_models": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Camera Models",
+      "type": "array"
+    },
+    "supported_firmware": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Firmware",
+      "type": "array"
+    },
+    "supported_platforms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Platforms",
+      "type": "array"
+    },
+    "supported_gpu": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supported Gpu",
+      "type": "array"
+    },
+    "platform_status": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED"
+        ],
+        "type": "string"
+      },
+      "title": "Platform Status",
+      "type": "object"
+    },
+    "decode_capabilities": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED",
+          "NOT_REQUIRED"
+        ],
+        "type": "string"
+      },
+      "title": "Decode Capabilities",
+      "type": "object"
+    },
+    "stitch_capabilities": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED",
+          "NOT_REQUIRED"
+        ],
+        "type": "string"
+      },
+      "title": "Stitch Capabilities",
+      "type": "object"
+    },
+    "imu_capabilities": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED",
+          "NOT_REQUIRED"
+        ],
+        "type": "string"
+      },
+      "title": "Imu Capabilities",
+      "type": "object"
+    },
+    "stabilization_capabilities": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED",
+          "NOT_REQUIRED"
+        ],
+        "type": "string"
+      },
+      "title": "Stabilization Capabilities",
+      "type": "object"
+    },
+    "color_capabilities": {
+      "additionalProperties": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "UNCHECKED",
+          "NOT_REQUIRED"
+        ],
+        "type": "string"
+      },
+      "title": "Color Capabilities",
+      "type": "object"
+    }
+  },
+  "required": [
+    "backend_id",
+    "backend_version",
+    "supported_source_formats",
+    "supported_camera_models",
+    "supported_platforms",
+    "supported_gpu",
+    "platform_status",
+    "decode_capabilities",
+    "stitch_capabilities",
+    "imu_capabilities",
+    "stabilization_capabilities",
+    "color_capabilities"
+  ],
+  "title": "BackendCapability",
+  "type": "object"
+}

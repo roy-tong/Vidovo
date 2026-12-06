@@ -1,0 +1,106 @@
+{
+  "schema": "uep.p0-audit/1",
+  "audit_date": "2026-12-05",
+  "environment": {
+    "platform": "macOS 27.2.1 arm64",
+    "python": "3.9.6",
+    "opentimelineio": "0.18.1",
+    "ffmpeg": "7.1 via imageio-ffmpeg 0.6.0",
+    "system_ffmpeg": "NOT_INSTALLED",
+    "supported_nle_hosts_detected": [],
+    "video_fusion_app_present": true,
+    "video_fusion_identity_and_version": "UNCHECKED"
+  },
+  "workspace_samples": {
+    "declared_sha256_verified": 6,
+    "declared_sha256_total": 6,
+    "source_files_modified": false,
+    "real_insta360_insv": "MISSING",
+    "real_dji_osv": "MISSING",
+    "vendor_studio_reference_renders": "MISSING"
+  },
+  "third_party_candidates": [
+    {
+      "project": "Insta360 Media SDK",
+      "repository": "https://github.com/Insta360Develop/Desktop-MediaSDK-Cpp",
+      "observed_head": "43025d8d27eb4c896163d0185a64629d1ce0eea8",
+      "integration": "NOT_INTEGRATED",
+      "license": "UNVERIFIED",
+      "apple_silicon": "UNCHECKED",
+      "real_sample_test": "UNCHECKED"
+    },
+    {
+      "project": "OpenOSV",
+      "repository": "https://github.com/Kemerd/OpenOSV",
+      "observed_head": "54b326a43c642fdcfe3e9c44e13d602513559935",
+      "integration": "NOT_INTEGRATED",
+      "license": "UNVERIFIED",
+      "apple_silicon": "UNCHECKED",
+      "real_sample_test": "UNCHECKED"
+    },
+    {
+      "project": "osvcut",
+      "repository": "https://github.com/ezshrimps/osvcut",
+      "observed_head": "140ced89dbd785fbcf6f1a339e6c78a59e8fa164",
+      "integration": "NOT_INTEGRATED",
+      "license": "UNVERIFIED",
+      "apple_silicon": "UNCHECKED",
+      "real_sample_test": "UNCHECKED"
+    },
+    {
+      "project": "raw360-formats",
+      "repository": "https://github.com/freeKC/raw360-formats",
+      "observed_head": "4dfecaad219e2f72b98d884cac596d2f31717448",
+      "integration": "NOT_INTEGRATED",
+      "license": "UNVERIFIED",
+      "apple_silicon": "UNCHECKED",
+      "real_sample_test": "UNCHECKED"
+    },
+    {
+      "project": "telemetry-parser",
+      "repository": "https://github.com/AdrianEddy/telemetry-parser",
+      "observed_head": "0c14d5e45c7514f08167375989d0814d0e7a2bd2",
+      "integration": "NOT_INTEGRATED",
+      "license": "UNVERIFIED",
+      "apple_silicon": "UNCHECKED",
+      "real_sample_test": "UNCHECKED"
+    },
+    {
+      "project": "OpenTimelineIO",
+      "repository": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO",
+      "observed_head": "802d79bf2d924c846d37e131fca35e8b2d0b270e",
+      "integration": "INSTALLED_RELEASE_0_18_1_NOT_REMOTE_HEAD",
+      "license": "Apache-2.0",
+      "real_sample_test": "PASS_WITH_EXISTING_FCPXML_AND_NEW_OTIO"
+    },
+    {
+      "project": "DaVinci-Resolve-DRP-Toolkit",
+      "repository": "local:third_party/DaVinci-Resolve-DRP-Toolkit",
+      "integration": "EXISTING_LOCAL_TOOL_NOT_LINKED",
+      "license": "GPL-3.0 verified from local LICENSE",
+      "host_test": "UNCHECKED"
+    }
+  ],
+  "results": {
+    "synthetic_g1": "PASS",
+    "synthetic_g2": "PASS_FOR_OTIO_FCP7_FCPXML",
+    "synthetic_g3": "PASS",
+    "host_g4": "UNCHECKED",
+    "dynamic_mp4_frames": 120,
+    "repeat_render_cache": "PASS",
+    "uep_tests": 21,
+    "agent_tests": 4,
+    "proof_bundle": "artifacts/uep/synthetic-demo.uep/receipts/proof_bundle.json"
+  },
+  "p0_dual_brand_gate": "BLOCKED_MISSING_REAL_MEDIA_SDK_INTEGRATION_AND_HOSTS",
+  "unverified_capabilities": [
+    "Insta360 INSV parsing",
+    "DJI OSV parsing",
+    "IMU extraction and clock drift",
+    "vendor stitching and stabilization quality",
+    "GPU backend and performance",
+    "AI discovery viewpoints and motion",
+    "Premiere Resolve Final Cut host verification",
+    "NLE round-trip editing and relink"
+  ]
+}

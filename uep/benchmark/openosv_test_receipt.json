@@ -1,0 +1,51 @@
+{
+  "schema": "uep.openosv-test-receipt/1",
+  "commit": "54b326a43c642fdcfe3e9c44e13d602513559935",
+  "build": "macos-homebrew, ARM64, Metal and OpenCL",
+  "total_tests": 684,
+  "passed": 677,
+  "failed": 7,
+  "additional_cli_subset": {
+    "tests": 5,
+    "passed": 5,
+    "scope": "look, LUT, usage and version"
+  },
+  "failures": [
+    {
+      "test": 74,
+      "category": "LICENSE",
+      "reason": "Homebrew FFmpeg is a GPL build, so the upstream LGPL assertion correctly fails. Release packaging must use a separate LGPL build."
+    },
+    {
+      "test": 420,
+      "category": "PATH_COMPATIBILITY",
+      "reason": "The decode-replay test invokes the workspace path without handling the space in 'AI 工作台'."
+    },
+    {
+      "test": 605,
+      "category": "CUSTOM_PACKAGE",
+      "reason": "The custom system-FFmpeg build does not embed renamed OpenOSV libraries."
+    },
+    {
+      "test": 608,
+      "category": "CUSTOM_PACKAGE",
+      "reason": "The loaded bundle does not resolve FFmpeg from the upstream bundle layout."
+    },
+    {
+      "test": 647,
+      "category": "PLATFORM_GOLDEN",
+      "reason": "Golden descriptors expect CUDA; this Metal build correctly reports Metal."
+    },
+    {
+      "test": 676,
+      "category": "PLATFORM_GOLDEN",
+      "reason": "VEGAS golden descriptors expect CUDA; this Metal build correctly reports Metal."
+    },
+    {
+      "test": 684,
+      "category": "PLATFORM_GOLDEN",
+      "reason": "Resolve golden descriptors expect CUDA; this Metal build correctly reports Metal."
+    }
+  ],
+  "interpretation": "The remaining failures are explicit license, workspace-path, custom-packaging and platform-fixture issues. They are not hidden and are not evidence that the real DJI vertical slice failed."
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoordinateFrameGraph",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "uep.coordinate-frame-graph/1",
+      "default": "uep.coordinate-frame-graph/1"
+    },
+    "handedness": {"const": "right"},
+    "optical_axes": {
+      "type": "object",
+      "properties": {
+        "x": {"const": "right"},
+        "y": {"const": "up"},
+        "z": {"const": "forward"}
+      },
+      "required": ["x", "y", "z"]
+    },
+    "quaternion_order": {"const": "WXYZ"},
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "frame_id": {"type": "string", "minLength": 1},
+          "role": {
+            "enum": ["sensor", "body", "camera_optical", "horizon", "reference", "erp", "viewport"]
+          }
+        },
+        "required": ["frame_id", "role"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["handedness", "optical_axes", "quaternion_order", "frames"],
+  "additionalProperties": false
+}

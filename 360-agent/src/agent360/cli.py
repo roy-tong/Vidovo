@@ -1,0 +1,267 @@
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+import typer
+
+from agent360 import __version__
+from uep.backends import (
+    probe_insv_studio,
+    probe_openosv,
+    render_insv_dynamic,
+    render_insv_sphere_frame,
+    render_openosv_sphere,
+)
+from uep.cli import inspect_path
+from uep.diagnostics import benchmark_stream, probe_media, render_clip, render_frame
+from uep.discovery import write_candidate_pool
+from uep.ingest import write_asset_registry
+from uep.media import EquirectangularSphericalStream
+from uep.raw_workflow import process_raw_directory
+from uep.review import review_candidates
+from agent360.runtime import create_job_service
+from agent360.jobs import OutputTarget
+
+app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
+
+
+@app.command("inspect")
+def inspect_command(path: Path = typer.Argument(..., exists=True)) -> None:
+    typer.echo(json.dumps(inspect_path(path), indent=2, ensure_ascii=False))
+
+
+def _job_service():
+    return create_job_service(Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime")))
+
+
+@app.command("edit")
+def edit_command(
+    source: Path = typer.Argument(..., exists=True),
+    task: str = typer.Option("找出所有精彩片段"),
+    target_duration_seconds: int = typer.Option(180, min=1),
+    aspect_ratio: str = typer.Option("16:9", "--aspect-ratio"),
+    individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
+    highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
+    include_uep: bool = typer.Option(False, "--uep"),
+) -> None:
+    service = _job_service()
+    output = OutputTarget(
+        aspect_ratio=aspect_ratio,
+        individual_clips=individual_clips,
+        highlight_reel=highlight_reel,
+        target_duration_seconds=target_duration_seconds,
+        include_uep=include_uep,
+    )
+    job = service.submit(str(source), task, output=output)
+    typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
+    while True:
+        current = service.get_job(job.job_id)
+        if current.status in ("DELIVERED", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED"):
+            break
+        time.sleep(0.5)
+    typer.echo(current.model_dump_json(by_alias=True, indent=2))
+    if current.status in ("FAILED", "BLOCKED"):
+        raise typer.Exit(code=1)
+
+
+@app.command("job")
+def job_command(job_id: str) -> None:
+    typer.echo(_job_service().get_job(job_id).model_dump_json(by_alias=True, indent=2))
+
+
+@app.command("cancel")
+def cancel_command(job_id: str) -> None:
+    typer.echo(_job_service().cancel_job(job_id).model_dump_json(by_alias=True, indent=2))
+
+
+@app.command("artifact")
+def artifact_command(job_id: str, artifact_id: str) -> None:
+    typer.echo(_job_service().get_artifact(job_id, artifact_id).model_dump_json(by_alias=True, indent=2))
+
+
+@app.command("mcp")
+def mcp_command() -> None:
+    from agent360.mcp_server import run
+
+    run()
+
+
+@app.command("install-skill")
+def install_skill_command(
+    host: str = typer.Argument("codex"),
+    destination: Path = typer.Option(Path(".codex/skills"), "--destination"),
+) -> None:
+    from agent360.skill_installer import install_codex_skill
+
+    if host != "codex":
+        raise typer.BadParameter("only the codex skill installer is currently supported")
+    path = install_codex_skill(destination)
+    typer.echo(json.dumps({"skill": str(path), "host": host}, ensure_ascii=False))
+
+
+@app.command("version")
+def version_command() -> None:
+    typer.echo(__version__)
+
+
+@app.command("doctor")
+def doctor_command() -> None:
+    from agent360.diagnostics import doctor_report
+
+    report = doctor_report(Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime")))
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+    if report["status"] == "BLOCKED":
+        raise typer.Exit(code=1)
+
+
+@app.command("capabilities")
+def capabilities_command() -> None:
+    typer.echo(
+        json.dumps(
+            {
+                "inspect": "AVAILABLE",
+                "shot_candidate_contract": "AVAILABLE",
+                "job_manifest": "AVAILABLE",
+                "source_ingestion": "AVAILABLE",
+                "raw_backend_wrapper": "AVAILABLE",
+                "equirectangular_media_stream": "AVAILABLE",
+                "dynamic_stream_render": "AVAILABLE",
+                "benchmark": "AVAILABLE",
+                "dji_osv": "AVAILABLE_VIA_OPENOSV_ON_MACOS_ARM64",
+                "insta360_insv": "AVAILABLE_VIA_INSV_STUDIO_ON_MACOS_ARM64",
+                "discover": "BASIC_VISUAL_CHANGE_AVAILABLE",
+                "viewpoints": "STATIC_FOLLOW_AVAILABLE",
+                "motion": "FOLLOW_AVAILABLE",
+                "rough_cut": "AVAILABLE",
+                "job_service": "AVAILABLE",
+                "mcp": "AVAILABLE",
+                "uep_delivery": "PREMIERE_AND_RESOLVE_AVAILABLE",
+                "readback": "LIMITED_BASELINE_READBACK_AVAILABLE",
+                "reframe": "SHOT_REFRAME_AVAILABLE",
+            },
+            indent=2,
+        )
+    )
+
+
+@app.command("ingest")
+def ingest_command(
+    directory: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Option(None),
+) -> None:
+    registry = write_asset_registry(directory, output)
+    typer.echo(registry.read_text(encoding="utf-8"))
+
+
+@app.command("probe")
+def probe_command(source: Path = typer.Argument(..., exists=True)) -> None:
+    suffix = source.suffix.lower()
+    if suffix == ".insv":
+        report = probe_insv_studio(source)
+    elif suffix == ".osv":
+        report = probe_openosv(source)
+    else:
+        report = probe_media(source)
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("discover")
+def discover_command(
+    source: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Argument(...),
+    sample_interval_ms: int = typer.Option(200, min=1),
+) -> None:
+    with EquirectangularSphericalStream(source) as stream:
+        report = write_candidate_pool(stream, source.stem, output, sample_interval_ms * 1_000_000)
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("review")
+def review_command(
+    pool: Path = typer.Argument(..., exists=True),
+    select: list[str] = typer.Option([], "--select"),
+    reject: list[str] = typer.Option([], "--reject"),
+) -> None:
+    decisions = {candidate_id: "SELECTED" for candidate_id in select}
+    decisions.update({candidate_id: "REJECTED" for candidate_id in reject})
+    report = review_candidates(pool, decisions)
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("process-raw")
+def process_raw_command(
+    directory: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Argument(...),
+    frame_count: int = typer.Option(50, min=1),
+) -> None:
+    report = process_raw_directory(directory, output, frame_count)
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+    if report["status"] == "FAIL":
+        raise typer.Exit(code=1)
+
+
+@app.command("render-frame")
+def render_frame_command(
+    source: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Argument(...),
+    media_time_ns: int = typer.Option(0, min=0),
+    width: int = typer.Option(1920, min=2),
+    height: int = typer.Option(1080, min=2),
+    yaw_degrees: float = typer.Option(0),
+    pitch_degrees: float = typer.Option(0),
+    fov_degrees: float = typer.Option(90, min=1, max=179),
+) -> None:
+    report = render_frame(
+        source,
+        output,
+        media_time_ns,
+        width,
+        height,
+        yaw_degrees,
+        pitch_degrees,
+        fov_degrees,
+    )
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("render-clip")
+def render_clip_command(
+    source: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Argument(...),
+    start_ns: int = typer.Option(0, min=0),
+    duration_ns: int = typer.Option(2_000_000_000, min=1),
+    fps: int = typer.Option(30, min=1),
+    width: int = typer.Option(1920, min=2),
+    height: int = typer.Option(1080, min=2),
+    start_yaw_degrees: float = typer.Option(0),
+    end_yaw_degrees: float = typer.Option(90),
+) -> None:
+    report = render_clip(
+        source,
+        output,
+        start_ns,
+        duration_ns,
+        width,
+        height,
+        fps,
+        start_yaw_degrees,
+        end_yaw_degrees,
+    )
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("benchmark")
+def benchmark_command(
+    source: Path = typer.Argument(..., exists=True),
+    output: Path = typer.Argument(...),
+    fps: int = typer.Option(30, min=1),
+    width: int = typer.Option(1920, min=2),
+    height: int = typer.Option(1080, min=2),
+) -> None:
+    report = benchmark_stream(source, output, width, height, fps)
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+    if report["quality"]["status"] == "FAIL":
+        raise typer.Exit(code=1)

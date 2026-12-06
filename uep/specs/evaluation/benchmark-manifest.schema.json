@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BenchmarkManifest",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "uep.benchmark-manifest/1"},
+    "asset_id": {"type": "string"},
+    "source_kind": {"enum": ["SYNTHETIC_FIXTURE", "REAL_WORLD_GOLD"]},
+    "events": {"type": "array", "items": {"type": "object"}},
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "subject_id": {"type": "string"},
+          "reviewer": {"type": "string"},
+          "observations": {"type": "array", "items": {"type": "object"}}
+        },
+        "required": ["subject_id", "reviewer", "observations"],
+        "additionalProperties": false
+      }
+    },
+    "views": {"type": "array", "items": {"type": "object"}},
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "shot_id": {"type": "string"},
+          "intent": {"enum": ["Static", "Follow", "Reveal"]},
+          "mos": {"type": "integer", "minimum": 1, "maximum": 5},
+          "reviewer": {"type": "string"}
+        },
+        "required": ["shot_id", "intent", "mos", "reviewer"],
+        "additionalProperties": false
+      }
+    },
+    "independent_reviewers": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+    "adjudication_status": {"enum": ["UNREVIEWED", "RESOLVED"]}
+  },
+  "required": [
+    "asset_id",
+    "source_kind",
+    "events",
+    "subjects",
+    "views",
+    "shots",
+    "independent_reviewers",
+    "adjudication_status"
+  ],
+  "additionalProperties": false
+}
