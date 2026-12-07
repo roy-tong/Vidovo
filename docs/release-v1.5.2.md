@@ -52,7 +52,7 @@ v1.5.2 是工程候选，不是商业发布。它把 v1.5.0 的两套剪辑链�
 
 - 开发工作区命令：`PYTHONPATH="$PWD/uep/src" .venv312/bin/python -m pytest uep`；`PYTHONPATH="$PWD/uep/src:$PWD/360-agent/src" .venv312/bin/python -m pytest 360-agent`。
 - 非 editable 环境命令：`env -u PYTHONPATH artifacts/v152-install/venv/bin/python -m pytest uep`；同一 Python 运行 `360-agent` 测试。
-- wheel：`uep-1.5.2-py3-none-any.whl` SHA-256 `f91c91471139b7a48cb3b2ba072c413e6b60a056ff1c31686cdf1e76a29dcb6d`；`vidovo-1.5.2-py3-none-any.whl` SHA-256 `29d50ab23c144a9eabb9ed02952727b555689d318b413baf720ac6b8c642aea1`。sdist 同样通过 `twine check`。
+- 本地 macOS 构建的 wheel 通过 `twine check`：`uep-1.5.2-py3-none-any.whl` SHA-256 `f91c91471139b7a48cb3b2ba072c413e6b60a056ff1c31686cdf1e76a29dcb6d`；`vidovo-1.5.2-py3-none-any.whl` SHA-256 `29d50ab23c144a9eabb9ed02952727b555689d318b413baf720ac6b8c642aea1`。GitHub Release 的 CI 构建资产 SHA-256：`uep` `083c6426a521b8d99e393f0bdc8b6769e21dc53e35a9b408b9cf3e994475eae0`，`vidovo` `785cfb1e786ec12a5ef5a23048ef9117c8cd8e6b8fcd3e563a57fb44005f2bcd`。
 - 非 editable 安装后 `360agent version` 返回 `1.5.2`，`doctor` 返回 `READY_FOR_LOCAL_VALIDATION`；`static/index.html`、`resources/360-editing/SKILL.md`、`references/follow-shot.md` 均从安装包读取并可安装。
 
 ### 2. 真实完整素材端到端
