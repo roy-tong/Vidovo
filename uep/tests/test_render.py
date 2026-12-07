@@ -7,6 +7,7 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 
+from uep.encoding import default_video_codec
 from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.render import render_shot
 from uep.spatial import VirtualCamera, VirtualCameraKeyframe
@@ -47,7 +48,7 @@ def _recipe(camera, asset_sha256):
         output_height=64,
         frame_rate_num=2,
         frame_rate_den=1,
-        codec="h264_videotoolbox",
+        codec=default_video_codec(),
         backend="cpu-reference",
         backend_version="0.1.0",
     )
