@@ -13,7 +13,7 @@ def test_release_version():
     result = runner.invoke(app, ["version"])
 
     assert result.exit_code == 0
-    assert result.stdout.strip() == "1.5.0"
+    assert result.stdout.strip() == "1.5.1"
 
 
 def test_agent_inspect_delegates_to_uep(tmp_path):
@@ -46,8 +46,8 @@ def test_doctor_reports_local_release_readiness_without_claiming_host_validation
     assert report["schema"] == "agent360.doctor-report/1"
     assert report["product"]["name"] == "OVO Lab · Vidovo"
     assert report["python"]["status"] == "PASS"
-    assert report["dependencies"]["agent360"] == "1.5.0"
-    assert report["dependencies"]["uep"] == "1.5.0"
+    assert report["dependencies"]["agent360"] == "1.5.1"
+    assert report["dependencies"]["uep"] == "1.5.1"
     assert report["runtime_directory"]["writable"] is True
     assert report["media_backends"]["ffmpeg"]
     assert report["host_verification"] == "UNCHECKED"
