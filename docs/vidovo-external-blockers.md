@@ -26,7 +26,7 @@
 
 ## Task 1–11 本地执行补记（2026-12-06）
 
-AGENT-001A、DISC-003A、DISC-003B 仅本地研发 Done。当前可合并证据索引为 `docs/evidence/professional-discovery/README.md`；此前干净非 editable 修复前基线为 UEP 98 + Agent 89 = 187 项通过，包资源/doctor 修复与隐私事实已汇总到 `docs/evidence/professional-discovery/validation-summary.json`；兼容性修复阶段的回归为 UEP 124 + Agent 127 = 251 项通过，见 `docs/evidence/professional-discovery/final-compatibility-validation.json`；此前的修复前与中间阶段计数保留为历史基线，最终 v1.5.1 全量与安装回执见 `docs/release-v1.5.1.md`。真实 23.4 秒 DJI 运行的归一化相对路径、哈希和实测值见 `docs/evidence/professional-discovery/short-dji-run.json`；原始日志和回执仍保留在 `artifacts/performance/short-dji-runtime-2/`，仅作本地支持证据。这些结果不解除下表任何外部 Gate。
+AGENT-001A、DISC-003A、DISC-003B 仅本地研发 Done。当前可合并证据索引为 `docs/evidence/professional-discovery/README.md`；此前干净非 editable 修复前基线为 UEP 98 + Agent 89 = 187 项通过，包资源/doctor 修复与隐私事实已汇总到 `docs/evidence/professional-discovery/validation-summary.json`；兼容性修复阶段的回归为 UEP 124 + Agent 127 = 251 项通过，见 `docs/evidence/professional-discovery/final-compatibility-validation.json`；此前的修复前与中间阶段计数保留为历史基线，最终 v1.5.1 全量与安装回执见 `docs/release-v1.5.2.md`。真实 23.4 秒 DJI 运行的归一化相对路径、哈希和实测值见 `docs/evidence/professional-discovery/short-dji-run.json`；原始日志和回执仍保留在 `artifacts/performance/short-dji-runtime-2/`，仅作本地支持证据。这些结果不解除下表任何外部 Gate。
 
 | 外部 Gate / 阻塞 | 当前状态与解除条件 | 回执路径 |
 |---|---|---|

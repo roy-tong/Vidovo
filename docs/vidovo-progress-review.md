@@ -174,4 +174,4 @@ EVAL-001、ACTIVE-001、EVAL-002、COST-001、EVAL-003、DISC-003、PERF-001、P
 
 两次运行均为 `full_source_coverage=true`、`source_unchanged=true`、`h264_videotoolbox`，并生成 UEP、Proof Bundle、Premiere XML、Resolve OTIO 和 Review HTML。`editorial_qa` 与 `host_verification` 仍为 `UNCHECKED`。Reel 只有 2.4s / 2.2s 可用内容，未用补帧或重复镜头凑到 6s。这是 23–24 秒真实素材证据，不能外推为 10 分钟或 1 小时长素材能力。
 
-最终源码回归（2026-12-07）：**UEP 229 passed、Agent 306 passed**。全新非 editable wheel 环境：**UEP 229 passed、Agent 306 passed**。wheel 哈希、真实素材 Job 与四层 Gate 见 `docs/release-v1.5.1.md` 的发布回执，不沿用合并前计数。
+最终源码回归（2026-12-07）：**UEP 229 passed、Agent 306 passed**。全新非 editable wheel 环境：**UEP 229 passed、Agent 306 passed**。wheel 哈希、真实素材 Job 与四层 Gate 见 `docs/release-v1.5.2.md` 的发布回执，不沿用合并前计数。

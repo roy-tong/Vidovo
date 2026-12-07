@@ -4,6 +4,7 @@ v1.5.2 是工程候选，不是商业发布。它把 v1.5.0 的两套剪辑链�
 
 ## 本版本
 
+- 继承 v1.5.1 的 PyPI 打包：发行名 `vidovo`，`uep` 与 `vidovo` 同版本；tag 必须指向 `main`，由 `.github/workflows/release.yml` 构建并发布。
 - 默认 `edit` 使用完整 RAW、分段分析、checkpoint、Spatial Graph、ShotPlanV2、确定性轨迹和 UEP 统一交付，不再固定 50 帧或默认全选候选。
 - Technical QA、Visual Parity、Perceptual QA、Editorial QA 分离；MP4 Visual Parity 来自源视频重投影与实际输出抽帧 MAE。
 - 候选审核变更有版本：旧工程与 Reel 保留，新版本只复用未变化 Shot，只重渲新选或修改 Shot。
@@ -50,9 +51,9 @@ v1.5.2 是工程候选，不是商业发布。它把 v1.5.0 的两套剪辑链�
 | 全新非 editable wheel 环境（Python 3.12.14） | 229 passed | 306 passed | PASS |
 
 - 开发工作区命令：`PYTHONPATH="$PWD/uep/src" .venv312/bin/python -m pytest uep`；`PYTHONPATH="$PWD/uep/src:$PWD/360-agent/src" .venv312/bin/python -m pytest 360-agent`。
-- 非 editable 环境命令：`env -u PYTHONPATH artifacts/v151-install/noneditable-venv/bin/python -m pytest uep`；同一 Python 运行 `360-agent` 测试。
-- wheel：`uep-1.5.1-py3-none-any.whl` SHA-256 `70d44c6d74aeb85424a51e6ddc93ed701fc58996679634b2735635f6fb760711`；`agent360-1.5.1-py3-none-any.whl` SHA-256 `4865b65a5e4d2b1eb0479496ba319681895c03328845ae7437039dbd837c1253`。
-- 非 editable 安装后 `360agent version` 返回 `1.5.1`，`doctor` 返回 `READY_FOR_LOCAL_VALIDATION`；`static/index.html`、`resources/360-editing/SKILL.md`、`references/follow-shot.md` 均从安装包读取并可安装。
+- 非 editable 环境命令：`env -u PYTHONPATH artifacts/v152-install/venv/bin/python -m pytest uep`；同一 Python 运行 `360-agent` 测试。
+- wheel：`uep-1.5.2-py3-none-any.whl` SHA-256 `f91c91471139b7a48cb3b2ba072c413e6b60a056ff1c31686cdf1e76a29dcb6d`；`vidovo-1.5.2-py3-none-any.whl` SHA-256 `29d50ab23c144a9eabb9ed02952727b555689d318b413baf720ac6b8c642aea1`。sdist 同样通过 `twine check`。
+- 非 editable 安装后 `360agent version` 返回 `1.5.2`，`doctor` 返回 `READY_FOR_LOCAL_VALIDATION`；`static/index.html`、`resources/360-editing/SKILL.md`、`references/follow-shot.md` 均从安装包读取并可安装。
 
 ### 2. 真实完整素材端到端
 

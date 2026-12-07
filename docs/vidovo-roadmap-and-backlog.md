@@ -261,6 +261,6 @@ Graph 必须等 TIME/COORD 约定；Shot 标注 Schema 可先定义，Shot 实�
 | REL-001/002 | wheel、全新环境、诊断、受控 LGPL 构建 | Blocked；分发模式、法务、升级回滚和正式批准未完成 |
 | USER-001/002、DATA-001 | 预注册协议与不可替代规则 | Blocked/Not released；真实参与者为 0 |
 
-最终本地回归：**UEP 229 passed、Agent 306 passed**（开发工作区与全新非 editable wheel 环境均通过）；真实 DJI 585 帧、Insta360 X5 611 帧完整素材独立交付，四层 Gate 与 wheel 哈希见 `docs/release-v1.5.1.md`。
+最终本地回归：**UEP 229 passed、Agent 306 passed**（开发工作区与全新非 editable wheel 环境均通过）；真实 DJI 585 帧、Insta360 X5 611 帧完整素材独立交付，四层 Gate 与 wheel 哈希见 `docs/release-v1.5.2.md`。
 
 架构冻结边界不变；任何“本地测试通过”“真实 Codex trial 通过”或“文件级 NLE 回读通过”都不替代真实宿主、长素材、Gold/MOS、法务和商业 Gate。

@@ -486,7 +486,7 @@ Expected: 全部 PASS；默认仅本地，审核实际改变交付。
 - Modify: `360-agent/pyproject.toml`
 - Modify: `uep/src/uep/__init__.py`
 - Modify: `uep/pyproject.toml`
-- Create: `docs/release-v1.5.1.md`
+- Create: `docs/release-v1.5.2.md`
 - Modify: `docs/vidovo-external-blockers.md`
 - Modify: `docs/vidovo-roadmap-and-backlog.md`
 

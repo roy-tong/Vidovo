@@ -35,6 +35,6 @@
 
 - UEP 全量：229 passed（修复审查阻断项与新增 Proof/INSV 门槛测试后，仅既有 OTIO warnings）。
 - 真实完整素材：DJI 585 帧与 Insta360 X5 611 帧分别独立交付，均 full_source_coverage、source_unchanged，Technical / Visual Parity / Perceptual PASS；Editorial 与宿主仍 UNCHECKED。
-- Agent 全量：306 passed；全新非 editable wheel 环境 306 passed。wheel 哈希、真实双品牌完整素材与最终安装回执见 `docs/release-v1.5.1.md`；本文件不提前声明未完成项。
+- Agent 全量：306 passed；全新非 editable wheel 环境 306 passed。wheel 哈希、真实双品牌完整素材与最终安装回执见 `docs/release-v1.5.2.md`；本文件不提前声明未完成项。
 - 独立合并审查发现的 libx264 Reel 硬编码、固定 INSV 25fps、Sphere 缓存无自身哈希、云端提交状态伪造、整段解码 QA、凭据脱敏缺口、RAW 多资产覆盖和回读无回滚均已修复并有针对性测试。
 - 原始媒体、虚拟环境、FFmpeg 二进制与原始 transcript 不进入 Git；`docs/evidence/` 只保留净化摘要与本合并说明。

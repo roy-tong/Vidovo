@@ -1,6 +1,6 @@
 # OVO Lab · Vidovo
 
-Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.5.1 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
+Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.5.2 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [X @elliwoodtong](https://x.com/elliwoodtong) · [OVO Discord](https://discord.gg/UqrM8MCXb)
