@@ -13,7 +13,14 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 
 ## 安装
 
-PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。首次 PyPI 发布在 trusted publisher 配置完成后启用；当前也可以从源码安装。
+PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
+
+```bash
+pip install vidovo==1.5.1
+vidovo --version
+```
+
+也可以从源码安装。
 
 要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon，第三方 DJI/Insta360 后端需保留在项目的 `third_party` 目录中。
 
