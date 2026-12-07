@@ -1,9 +1,11 @@
 import asyncio
 import json
 import os
+import shutil
 from fractions import Fraction
 from pathlib import Path
 
+import pytest
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
@@ -16,11 +18,20 @@ from uep.spatial import VirtualCamera, VirtualCameraKeyframe
 from uep.synthetic import create_synthetic_video
 
 
+pytestmark = pytest.mark.skipif(
+    not Path("samples/camera_raw").is_dir(),
+    reason="local camera sample is required for the stdio MCP integration test",
+)
+
+
 def _server_parameters(runtime: Path) -> StdioServerParameters:
     env = os.environ.copy()
     env["AGENT360_RUNTIME_DIR"] = str(runtime)
+    command = shutil.which("360agent")
+    if command is None:
+        raise RuntimeError("360agent is not installed on PATH")
     return StdioServerParameters(
-        command=".venv312/bin/360agent",
+        command=command,
         args=["mcp"],
         env=env,
     )
