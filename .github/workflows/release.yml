@@ -1,0 +1,114 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, for example v1.5.1"
+        required: true
+        default: "v1.5.1"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Require tag on main and matching package versions
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          git fetch origin main:refs/remotes/origin/main
+          TARGET="$(git rev-list -n 1 "$TAG")"
+          git merge-base --is-ancestor "$TARGET" origin/main
+          UEP_VER="$(python3 -c "import sys; sys.path.insert(0,'uep/src'); import uep; print(uep.__version__)")"
+          VID_VER="$(python3 -c "import sys; sys.path.insert(0,'360-agent/src'); import agent360; print(agent360.__version__)")"
+          test "$TAG" = "v$UEP_VER"
+          test "$UEP_VER" = "$VID_VER"
+          echo "release guard: $TAG -> $TARGET on origin/main, version $UEP_VER"
+      - name: Install and run both test suites
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e './uep[test]' -e './360-agent[test]'
+          python -m pytest uep/tests
+          python -m pytest 360-agent/tests
+      - name: Build and inspect both distributions
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build uep --outdir dist/uep
+          python -m build 360-agent --outdir dist/vidovo
+          python -m twine check dist/uep/* dist/vidovo/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uep-dist
+          path: dist/uep/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vidovo-dist
+          path: dist/vidovo/*
+          if-no-files-found: error
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-dist"
+          merge-multiple: true
+          path: dist
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" --title "Vidovo ${TAG#v}" --generate-notes dist/*
+          fi
+
+  publish-uep:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: pypi-uep
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: uep-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          skip-existing: true
+
+  publish-vidovo:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: pypi-vidovo
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vidovo-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          skip-existing: true

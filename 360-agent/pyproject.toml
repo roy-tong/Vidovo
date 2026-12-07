@@ -3,12 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent360"
-version = "1.5.0"
-description = "AI Native Virtual Cinematography Agent contracts and workflows"
+name = "vidovo"
+version = "1.5.1"
+description = "AI spatial cinematography and editing runtime with UEP, Spatial Graph, MCP and NLE interoperability"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "uep>=1.5.0,<2",
+  "uep>=1.5.1,<2",
   "mcp>=1.12.1,<2",
   "pydantic>=2.10,<3",
   "typer>=0.12,<1",
@@ -20,6 +21,10 @@ test = ["pytest>=8,<9"]
 [project.scripts]
 360agent = "agent360.cli:app"
 vidovo = "agent360.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/roy-tong/Vidovo"
+Documentation = "https://github.com/roy-tong/Vidovo/blob/main/docs/vidovo-architecture-decisions.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

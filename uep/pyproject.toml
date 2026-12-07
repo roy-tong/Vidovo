@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uep"
-version = "1.5.0"
+version = "1.5.1"
 description = "Universal Editing Protocol runtime"
+readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
   "numpy>=1.24,<3",
@@ -26,6 +27,10 @@ test = ["pytest>=8,<9"]
 
 [project.scripts]
 uep = "uep.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/roy-tong/Vidovo"
+Documentation = "https://github.com/roy-tong/Vidovo/blob/main/docs/vidovo-architecture-decisions.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
