@@ -5,6 +5,7 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
+import pytest
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
@@ -15,6 +16,12 @@ from uep.editing import build_shot_plan, render_shot
 from uep.project_delivery import create_project_from_shots
 from uep.spatial import VirtualCamera, VirtualCameraKeyframe
 from uep.synthetic import create_synthetic_video
+
+
+pytestmark = pytest.mark.skipif(
+    not Path("samples/camera_raw").is_dir(),
+    reason="local camera sample is required for the stdio MCP integration test",
+)
 
 
 def _server_parameters(runtime: Path) -> StdioServerParameters:

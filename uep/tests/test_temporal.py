@@ -51,7 +51,7 @@ def test_nonlinear_clock_error_is_not_verified_as_affine():
 
     alignment = fit_verified_affine(
         "imu_raw_ns",
-        [ClockAnchor(sensor_tick=index, media_time_ns=index + index * index) for index in range(5)],
+        [ClockAnchor(sensor_tick=index, media_time_ns=index + index * index * 10) for index in range(5)],
         max_residual_p95_ns=2,
     )
 

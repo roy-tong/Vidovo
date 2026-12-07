@@ -2,6 +2,9 @@
 
 Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.5.1 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
+
+[OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [X @elliwoodtong](https://x.com/elliwoodtong) · [OVO Discord](https://discord.gg/UqrM8MCXb)
+
 产品统一使用 **OVO Lab · Vidovo**；`360agent`、`agent360`、`360-editing` 和 `360-agent/` 暂作为兼容技术标识保留，不改变两个代码仓库的单向依赖关系。
 
 - [架构决策与 V1.2 冻结边界](docs/vidovo-architecture-decisions.md)
@@ -13,7 +16,14 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 
 ## 安装
 
-要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon。源码安装时第三方 DJI/Insta360 后端可保留在项目 `third_party`；wheel/非 editable 安装不在项目根目录，必须用 `OSVTOOL_CLI` 与 `INSV_STUDIO_CLI` 指向实际可执行文件。`vidovo doctor` 会报告解析结果，而不是静态声称后端可用。
+PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
+
+```bash
+pip install vidovo==1.5.2
+vidovo --version
+```
+
+也可以从源码安装。要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon。源码安装时第三方 DJI/Insta360 后端可保留在项目 `third_party`；wheel/非 editable 安装不在项目根目录，必须用 `OSVTOOL_CLI` 与 `INSV_STUDIO_CLI` 指向实际可执行文件。`vidovo doctor` 会报告解析结果，而不是静态声称后端可用。
 
 ```bash
 python3.12 -m venv .venv
