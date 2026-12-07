@@ -4,11 +4,13 @@ import json
 import math
 import platform
 import time
+from fractions import Fraction
 from pathlib import Path
 
 import av
 from PIL import Image
 
+from uep.encoding import default_video_codec
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.reproject import render_perspective
@@ -39,7 +41,8 @@ def _camera(
     )
 
 
-def _recipe(source: Path, camera: VirtualCamera, start_ns: int, end_ns: int, width: int, height: int, frame_rate: int) -> RenderRecipe:
+def _recipe(source: Path, camera: VirtualCamera, start_ns: int, end_ns: int, width: int, height: int, frame_rate) -> RenderRecipe:
+    rate = Fraction(str(frame_rate)).limit_denominator(1001)
     return RenderRecipe(
         recipe_id="recipe_diagnostic_001",
         asset_id="asset_diagnostic_001",
@@ -49,8 +52,9 @@ def _recipe(source: Path, camera: VirtualCamera, start_ns: int, end_ns: int, wid
         source_range_ns=(start_ns, end_ns),
         output_width=width,
         output_height=height,
-        frame_rate_num=frame_rate,
-        frame_rate_den=1,
+        frame_rate_num=rate.numerator,
+        frame_rate_den=rate.denominator,
+        codec=default_video_codec(),
         backend="cpu-stream-reference",
         backend_version="0.1.0",
     )

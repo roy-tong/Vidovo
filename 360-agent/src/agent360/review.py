@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agent360.spatial.planning import ShotCandidatePlan
+from agent360.spatial.planning import ShotCandidatePlan, ShotPlanV2
 
 
 def apply_shot_decisions(candidates: list[ShotCandidatePlan], decisions: dict) -> list[ShotCandidatePlan]:
@@ -8,6 +8,9 @@ def apply_shot_decisions(candidates: list[ShotCandidatePlan], decisions: dict) -
     unknown = set(decisions) - by_id
     if unknown:
         raise ValueError(f"unknown shot candidates: {sorted(unknown)}")
+    invalid = set(decisions.values()) - {"SELECTED", "REJECTED", "UNVERIFIED"}
+    if invalid:
+        raise ValueError(f"unsupported shot decisions: {sorted(invalid)}")
     return [
         candidate.model_copy(
             update={
@@ -36,9 +39,13 @@ def modify_shot_candidate(candidates: list[ShotCandidatePlan], shot_id: str, cha
             result.append(candidate)
             continue
         found = True
-        plan = candidate.plan.model_copy(
-            update={**changes, "plan_revision": candidate.plan.plan_revision + 1}
+        plan_data = candidate.plan.model_dump(by_alias=True)
+        plan_data.update(changes)
+        plan_data["plan_revision"] = candidate.plan.plan_revision + 1
+        plan_data["display_name"] = (
+            f"{plan_data['camera_action']} · {plan_data['target_subject']}"
         )
+        plan = ShotPlanV2.model_validate(plan_data)
         result.append(candidate.model_copy(update={"plan": plan, "selected": False}))
     if not found:
         raise ValueError(f"unknown shot candidate: {shot_id}")

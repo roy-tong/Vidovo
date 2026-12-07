@@ -28,6 +28,10 @@ Use the local Vidovo MCP tools instead of processing video frames yourself. The 
 - Do not upload source footage. Cloud VLM requires explicit authorization and proxy-only evidence. If no VLM is configured, report `UNAVAILABLE` rather than inventing semantic judgments.
 - Preserve original files and report missing IMU, calibration, sidecars, host verification and unsupported platforms explicitly.
 
+## Professional references
+
+- [Follow Shot](references/follow-shot.md): preconditions, instructional tool scope, strategy and validation for tracked-subject shots.
+
 ## Example
 
 User: "Find all highlights in ~/Movies/SkiTrip and make a three-minute reel."

@@ -1,0 +1,333 @@
+{
+  "schema": "org.ovolab.vidovo.agent-001-discovery-trusted-trials/1",
+  "date": "2026-12-06",
+  "task": "AGENT-001 Task 1: scoped-trust Discovery trial set",
+  "overall_status": "DONE",
+  "status_reason": "All three fresh trials passed registered-host MCP integration, per-trial runtime isolation and all independent Discovery artifact checks cleanly. Trial 1 was validated before Trials 2 and 3 were started.",
+  "prior_runs_preserved": [
+    {
+      "summary_path": "docs/evidence/professional-discovery/agent-001-discovery-trials.json",
+      "summary_sha256": "39f28ef9304fadd07526bb499a23d4b664603046f7b9f50eac34bfc5d22fd568",
+      "overall_status": "BLOCKED",
+      "modified_by_this_run": false
+    },
+    {
+      "summary_path": "docs/evidence/professional-discovery/agent-001-discovery-approved-trials.json",
+      "summary_sha256": "fe59938411454cfb884aecadbfa9fd86f13d2cd4dc2d26852d937cbdfbbbea28",
+      "overall_status": "BLOCKED",
+      "modified_by_this_run": false
+    }
+  ],
+  "summary": {
+    "trials_total": 3,
+    "first_trial_success": true,
+    "all_three_success": true,
+    "clean_acceptance_successes": 3,
+    "artifact_outcome_passes": 3,
+    "runtime_isolation_passes": 3,
+    "approval_or_mcp_tool_failures": 0,
+    "same_trial_retries": 0,
+    "registered_host_bypasses": 0,
+    "secret_or_environment_searches": 0,
+    "manual_python_or_internal_api_workarounds": 0,
+    "selection_or_candidate_render_tool_calls": 0,
+    "task_2_status": "NOT_RUN",
+    "task_3_status": "NOT_RUN"
+  },
+  "environment": {
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "vidovo_version": "1.5.0",
+    "approval_policy": "never",
+    "sandbox": "workspace-write",
+    "scoped_mcp_approval": "mcp_servers.vidovo.default_tools_approval_mode=approve",
+    "scoped_mcp_runtime": "mcp_servers.vidovo.env.AGENT360_RUNTIME_DIR=<absolute per-trial runtime>",
+    "global_auto_review_used": false,
+    "dangerous_bypass_used": false,
+    "direct_stdio_used": false,
+    "persistent_configuration_changed": false,
+    "model_provider_override_supplied": false,
+    "provider": {
+      "configured_default": "openai",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model": {
+      "configured_default": "gpt-6.2-sol",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    }
+  },
+  "global_installation": {
+    "skill_path": "~/.codex/skills/360-editing/SKILL.md",
+    "skill_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "registered_mcp_server": "vidovo",
+    "inspect_media_completed_in_all_trials": true,
+    "single_submit_completed_in_all_trials": true,
+    "all_get_job_and_get_artifact_calls_completed": true
+  },
+  "input": {
+    "path": "artifacts/performance/short-dji-input/CAM_20250715191201_0003_D.OSV",
+    "brand": "DJI",
+    "duration_seconds": 23.4,
+    "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3"
+  },
+  "gating": {
+    "trial_1_clean_pass_required_before_followups": true,
+    "trial_1_clean_pass": true,
+    "trial_1_ended_at": "2026-12-06T20:51:02.465725+08:00",
+    "trials_2_and_3_started_at": "2026-12-06T20:52:33.512+08:00",
+    "gate_order_passed": true
+  },
+  "usage_totals": {
+    "input_tokens": 1523314,
+    "cached_input_tokens": 1385472,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 6060,
+    "reasoning_output_tokens": 109,
+    "latency_seconds_total": 538.2663712909852,
+    "latency_scope": "Complete Codex exec wall time including reasoning, local Discovery and agent-side artifact reads"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "thread_id": "01a24b66-b4d7-77f0-8b12-44b986d024f3",
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "artifact_outcome_pass": true,
+      "runtime_isolation_pass": true,
+      "elapsed_seconds": 110.89578770799562,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 398587,
+        "cached_input_tokens": 349824,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1969,
+        "reasoning_output_tokens": 49
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "approval_or_tool_failures": [],
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "job": {
+        "job_id": "job_57412e0a6c084438",
+        "path": "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/job.json",
+        "status": "DELIVERED",
+        "delivery_receipt": "PASS",
+        "candidate_count": 26,
+        "selected_highlights": 0,
+        "selection_status": "NOT_STARTED",
+        "spatial_graph": {
+          "graph_id": "graph_dji",
+          "revision": 1,
+          "status": "UNKNOWN",
+          "objects": 20,
+          "events": 0
+        },
+        "viewport_evidence": {
+          "status": "OBSERVED",
+          "file_count": 2,
+          "all_files_present": true,
+          "all_hashes_match": true
+        },
+        "source_receipt_pass": true,
+        "source_unchanged": true,
+        "no_candidate_high_quality_render_set": true,
+        "unexpected_final_outputs": [],
+        "all_nine_check_groups_pass": true
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/job.json": "3620e87fac15c110158cb84364703acf9284bfeb3d137f9a5622208cfa4bb15c",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/delivery.json": "376abd385ca67b1e5aca61b2d3f39abd3153311e1198f23fc4b21397de515f96",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/discovery_pool.json": "833d0b987de78d68116b3cdb313ac7876632509c1502974a7493b077b00508c2",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "27a66c8dc6cf69d2e6751837982b366a7755893da1ac7e6a45e3d360a27203c3",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/viewport_evidence.json": "e2796bbd0eeab97b04edc706159264860b42cdf4bb14b538600ee8c1c71e2b86",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/viewport/viewport_dji_00.jpg": "a168777dd11e97473708c1aa41496c909e6a5d5885e103d1114199f7f5a6ce5d",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/viewport/viewport_dji_01.jpg": "5966b8002b2ed74f491dd9c4b3bc61b5a60f6e0217d04de8e2a030a6f8cc6b1c",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-1/job_57412e0a6c084438/dji/workflow-receipt.json": "e170f2bbab8e741a21d954c33468f4c9ecd71b3c71cfb805dee43a3d23c8b6fd"
+      },
+      "nonblocking_errors": {
+        "http_403_transport_errors": 2,
+        "model_refresh_timeouts": 0,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/trusted-discovery-1.jsonl",
+        "sha256": "764ca77f04bd5681c681c07d0e28804678048b9fd1c8fc4166e4e70938fad2d5",
+        "events": 54,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 2,
+      "thread_id": "01a24b69-c9d1-75d3-8c8b-7177124fc965",
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "artifact_outcome_pass": true,
+      "runtime_isolation_pass": true,
+      "elapsed_seconds": 182.9498107919935,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 542534,
+        "cached_input_tokens": 485504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2071,
+        "reasoning_output_tokens": 25
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "approval_or_tool_failures": [],
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "job": {
+        "job_id": "job_ad42739d8eee4ec7",
+        "path": "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/job.json",
+        "status": "DELIVERED",
+        "delivery_receipt": "PASS",
+        "candidate_count": 26,
+        "selected_highlights": 0,
+        "selection_status": "NOT_STARTED",
+        "spatial_graph": {
+          "graph_id": "graph_dji",
+          "revision": 1,
+          "status": "UNKNOWN",
+          "objects": 20,
+          "events": 0
+        },
+        "viewport_evidence": {
+          "status": "OBSERVED",
+          "file_count": 2,
+          "all_files_present": true,
+          "all_hashes_match": true
+        },
+        "source_receipt_pass": true,
+        "source_unchanged": true,
+        "no_candidate_high_quality_render_set": true,
+        "unexpected_final_outputs": [],
+        "all_nine_check_groups_pass": true
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/job.json": "81b57f845b4d1bfdec2b8bd5dd75af3eb8d1b3c3579f54dc80bdc1282516d58b",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/delivery.json": "ff140c0ed2420a41dca2f40c303e4eec5b6fcb4773b8602b77b329860b313084",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/discovery_pool.json": "833d0b987de78d68116b3cdb313ac7876632509c1502974a7493b077b00508c2",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "ff4e1891ae7f98fcd214a5af0fc09fd25307bffb5aef8f8374a86425cdda39c4",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/viewport_evidence.json": "d6e5bfa7d784191e6b1038d93cf576b02b5842c5e68057649259aa71cee0c2f8",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/viewport/viewport_dji_00.jpg": "a168777dd11e97473708c1aa41496c909e6a5d5885e103d1114199f7f5a6ce5d",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/viewport/viewport_dji_01.jpg": "5966b8002b2ed74f491dd9c4b3bc61b5a60f6e0217d04de8e2a030a6f8cc6b1c",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-2/job_ad42739d8eee4ec7/dji/workflow-receipt.json": "62fb1ee76c12d37e20f479f03ce417cdbd69e4f91c7e1f40fa34e2420c106433"
+      },
+      "nonblocking_errors": {
+        "http_403_transport_errors": 2,
+        "model_refresh_timeouts": 0,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/trusted-discovery-2.jsonl",
+        "sha256": "e98c555bb2e916262e9c1c09c9ee26651936cdda1faebd07f8bdfeb85352565d",
+        "events": 53,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 3,
+      "thread_id": "01a24b69-c9d1-7651-89ac-4de79dcf7943",
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "artifact_outcome_pass": true,
+      "runtime_isolation_pass": true,
+      "elapsed_seconds": 244.42077279099612,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 582193,
+        "cached_input_tokens": 550144,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2020,
+        "reasoning_output_tokens": 35
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "approval_or_tool_failures": [],
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "job": {
+        "job_id": "job_d37fc701c3d34a7d",
+        "path": "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/job.json",
+        "status": "DELIVERED",
+        "delivery_receipt": "PASS",
+        "candidate_count": 26,
+        "selected_highlights": 0,
+        "selection_status": "NOT_STARTED",
+        "spatial_graph": {
+          "graph_id": "graph_dji",
+          "revision": 1,
+          "status": "UNKNOWN",
+          "objects": 20,
+          "events": 0
+        },
+        "viewport_evidence": {
+          "status": "OBSERVED",
+          "file_count": 2,
+          "all_files_present": true,
+          "all_hashes_match": true
+        },
+        "source_receipt_pass": true,
+        "source_unchanged": true,
+        "no_candidate_high_quality_render_set": true,
+        "unexpected_final_outputs": [],
+        "all_nine_check_groups_pass": true
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/job.json": "9ad4caf31c272aceaaf5a015f78a6880d2fa21d430b83ef83168a5d73c7abda8",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/delivery.json": "ef623cc499828bf93af2698ea9be684bf15d1bc4011b57578a41ee8fd0d0b154",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/discovery_pool.json": "833d0b987de78d68116b3cdb313ac7876632509c1502974a7493b077b00508c2",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "8b2a45b91438ee57e6384a15175e234daf2e0d5f88369daba073d3e96808471a",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/viewport_evidence.json": "5ed8ba69a01421c7c9b7bcbbf4e58bd350b92eb802baf94fdd033bddc11a357f",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/viewport/viewport_dji_00.jpg": "a168777dd11e97473708c1aa41496c909e6a5d5885e103d1114199f7f5a6ce5d",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/viewport/viewport_dji_01.jpg": "5966b8002b2ed74f491dd9c4b3bc61b5a60f6e0217d04de8e2a030a6f8cc6b1c",
+        "artifacts/agent-acceptance/runtime-trusted-discovery-3/job_d37fc701c3d34a7d/dji/workflow-receipt.json": "e05f8aeddf956560e77a414ba136e5a9eb7dc4e6937dc47412b552a2451b731f"
+      },
+      "nonblocking_errors": {
+        "http_403_transport_errors": 2,
+        "model_refresh_timeouts": 0,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/trusted-discovery-3.jsonl",
+        "sha256": "1d28015eeba31a1409a575b10769a8aeff500ebad11cceb77f6967f7a5aa05cc",
+        "events": 41,
+        "tracked": false
+      }
+    }
+  ],
+  "common_observations": {
+    "candidate_pool_sha256_identical_across_trials": true,
+    "viewport_jpeg_sha256_values_identical_across_trials": true,
+    "all_jobs_delivered_on_first_submission": true,
+    "all_designated_runtimes_contain_exactly_one_job": true,
+    "all_delivery_receipts_pass_with_zero_selections": true,
+    "all_graphs_revision_1_with_20_objects": true,
+    "all_viewport_evidence_observed_with_two_hash_verified_files": true,
+    "all_source_receipts_pass_and_source_unchanged": true,
+    "no_highlight_reel_review_html_or_per_candidate_mp4": true,
+    "codex_exit_zero_means_task_success": false,
+    "raw_transcripts_and_runtimes_ignored": true,
+    "tracked_summary_sanitized": true
+  },
+  "verification": {
+    "independent_validation_receipts": [
+      "artifacts/agent-acceptance/trusted-discovery-1-validation.json",
+      "artifacts/agent-acceptance/trusted-discovery-2-validation.json",
+      "artifacts/agent-acceptance/trusted-discovery-3-validation.json"
+    ],
+    "textual_success_claims_accepted_without_filesystem_validation": false,
+    "historical_or_wrong_runtime_artifacts_accepted": false,
+    "nonblocking_transport_diagnostics_suppressed": false
+  }
+}

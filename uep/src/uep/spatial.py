@@ -188,20 +188,32 @@ class VirtualCamera(BaseModel):
             raise ValueError("virtual camera keyframes must have strictly increasing times")
         return self
 
+    def _render_pose(self, quaternion: QuaternionLike, hfov_rad: float) -> "VirtualCameraPose":
+        quaternion = normalize_quaternion(quaternion)
+        if self.reference_frame == "horizon":
+            forward = rotate_vector(quaternion, [0, 0, 1])
+            forward /= np.linalg.norm(forward)
+            quaternion = quaternion_from_euler(
+                yaw_rad=math.atan2(forward[0], forward[2]),
+                pitch_rad=-math.asin(min(1.0, max(-1.0, forward[1]))),
+                roll_rad=0.0,
+            )
+        return VirtualCameraPose(np.array(quaternion), hfov_rad)
+
     def at(self, media_time_ns: int) -> "VirtualCameraPose":
         if media_time_ns <= self.keyframes[0].media_time_ns:
             keyframe = self.keyframes[0]
-            return VirtualCameraPose(np.array(keyframe.quaternion_wxyz), keyframe.hfov_rad)
+            return self._render_pose(keyframe.quaternion_wxyz, keyframe.hfov_rad)
         if media_time_ns >= self.keyframes[-1].media_time_ns:
             keyframe = self.keyframes[-1]
-            return VirtualCameraPose(np.array(keyframe.quaternion_wxyz), keyframe.hfov_rad)
+            return self._render_pose(keyframe.quaternion_wxyz, keyframe.hfov_rad)
         for start, end in zip(self.keyframes, self.keyframes[1:]):
             if start.media_time_ns <= media_time_ns <= end.media_time_ns:
                 interval = end.media_time_ns - start.media_time_ns
                 fraction = (media_time_ns - start.media_time_ns) / interval
                 quaternion = slerp(start.quaternion_wxyz, end.quaternion_wxyz, fraction)
                 hfov = start.hfov_rad + fraction * (end.hfov_rad - start.hfov_rad)
-                return VirtualCameraPose(quaternion, hfov)
+                return self._render_pose(quaternion, hfov)
         raise AssertionError("unreachable virtual camera interpolation state")
 
 

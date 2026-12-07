@@ -1,0 +1,80 @@
+{
+  "schema": "vidovo.final-review-fix-validation/1",
+  "scope": "LOCAL_CODE_AND_INSTALLER_VALIDATION_ONLY",
+  "focused_red": {
+    "command": ".venv312/bin/python -m pytest 360-agent/tests/test_skill_installer.py 360-agent/tests/test_discovery_review.py 360-agent/tests/test_mcp_planning.py 360-agent/tests/test_candidate_quality.py 360-agent/tests/test_cli.py 360-agent/tests/test_review_report.py",
+    "result": "12 failed, 45 passed",
+    "expected_failures": [
+      "directory as_file rejected by file-only Python 3.10/3.11 API guard",
+      "Lead, Sweep, invalid aspect ratio, and two invalid handle cases persisted without validation",
+      "review_path/freshness missing from project workflow and MCP response",
+      "reviewer_note unsupported",
+      "non-executable resolved files reported AVAILABLE"
+    ]
+  },
+  "focused_green": {
+    "command": ".venv312/bin/python -m pytest 360-agent/tests/test_skill_installer.py 360-agent/tests/test_discovery_review.py 360-agent/tests/test_mcp_planning.py 360-agent/tests/test_candidate_quality.py 360-agent/tests/test_cli.py 360-agent/tests/test_review_report.py",
+    "result": "57 passed in 10.35s",
+    "status": "PASS"
+  },
+  "full_suites": {
+    "interpreter": ".venv312/bin/python",
+    "python": "3.12.14",
+    "uep": {
+      "command": ".venv312/bin/python -m pytest uep/tests",
+      "result": "98 passed, 12 warnings in 6.67s",
+      "warnings": "Non-failing OTIO FCP/FCPX adapter DeprecationWarnings",
+      "status": "PASS"
+    },
+    "agent360": {
+      "command": ".venv312/bin/python -m pytest 360-agent/tests",
+      "result": "103 passed in 11.49s",
+      "status": "PASS"
+    },
+    "total": {
+      "passed": 201,
+      "failed": 0,
+      "result": "UEP 98 + Agent 103 = 201 passed"
+    }
+  },
+  "python_310_311_compatibility_evidence": {
+    "status": "API_COMPATIBILITY_UNIT_PASS_ONLY",
+    "test": "360-agent/tests/test_skill_installer.py::test_skill_install_uses_as_file_only_for_files_and_is_repeatable",
+    "method": "Monkeypatch importlib.resources.as_file to reject every directory exactly as the file-only API contract requires, while retaining real as_file for file resources; verify nested references and repeated installation.",
+    "implementation": "Recursively traverse Traversable directories and call as_file only for file resources.",
+    "python_310_executed": false,
+    "python_311_executed": false,
+    "reason": "Actual Python 3.10 and 3.11 interpreters were unavailable. No runtime-execution claim is made."
+  },
+  "real_python_312_editable": {
+    "status": "PASS",
+    "python": "3.12.14",
+    "editable_direct_url_verified": true,
+    "source_module_verified": true,
+    "repeat_install": "PASS",
+    "skill_md_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "follow_shot_md_sha256": "374438cdfa7fdedd888340be095dd8af3b01f659095d6ccd48380994054fe1c3"
+  },
+  "real_python_312_non_editable": {
+    "status": "PASS",
+    "python": "3.12.14",
+    "fresh_environment": "artifacts/release-check/final-fix-noneditable-7y4UoI/venv",
+    "install": "NON_EDITABLE_WHEEL_INSTALL",
+    "non_editable_direct_url_verified": true,
+    "installed_module_outside_source_tree_verified": true,
+    "repeat_install": "PASS",
+    "installer_tests": "4 passed in 0.02s",
+    "skill_md_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "follow_shot_md_sha256": "374438cdfa7fdedd888340be095dd8af3b01f659095d6ccd48380994054fe1c3",
+    "doctor": {
+      "status": "READY_FOR_LOCAL_VALIDATION",
+      "dji": "UNAVAILABLE",
+      "insta360": "UNAVAILABLE",
+      "host_verification": "UNCHECKED",
+      "distribution": "REVIEW_REQUIRED"
+    }
+  },
+  "doctor_scope": "AVAILABLE requires a resolved regular file with os.access X_OK. No backend launch or version probe is claimed.",
+  "external_gates": "BLOCKED",
+  "commercial_or_release_approval": false
+}

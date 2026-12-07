@@ -1,0 +1,79 @@
+{
+  "schema": "vidovo.perf-001-real-10min-receipt/1",
+  "task_id": "PERF-001",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T15:03:08+08:00",
+  "updated_at": "2026-12-06T15:08:45+08:00",
+  "scope": "LOCAL_PREFLIGHT_PLUS_REAL_SHORT_RUN",
+  "authorized_input": {
+    "status": "MISSING",
+    "required_source_duration_seconds": 600,
+    "controller_reported_real_capture_group_footage_total_seconds": 169.816299,
+    "reason": "No authorized 10-minute real input is available; the available real capture-group footage totals 169.816299 seconds."
+  },
+  "real_10_minute_run": {
+    "status": "NOT_RUN",
+    "cold_cache": "NOT_RUN",
+    "warm_cache": "NOT_RUN",
+    "analysis_wall_clock": "NOT_MEASURED",
+    "render_wall_clock": "NOT_MEASURED",
+    "total_wall_clock": "NOT_MEASURED",
+    "peak_memory": "NOT_MEASURED",
+    "disk": "NOT_MEASURED",
+    "candidate_count": "NOT_MEASURED",
+    "selected_render_count": "NOT_MEASURED",
+    "cold_warm_candidate_or_frame_parity": "UNCHECKED"
+  },
+  "short_dji_discovery_run": {
+    "status": "DELIVERED",
+    "job_id": "job_1af2a3d91c8c4371",
+    "source": {
+      "brand": "DJI",
+      "format": "OSV",
+      "path": "samples/camera_raw/CAM_20250715191201_0003_D.OSV",
+      "duration_seconds": 23.4,
+      "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+      "hash_evidence": "artifacts/dataset-validation/real_gold/dataset-preflight.json"
+    },
+    "backend": "OpenOSV 0.6.5",
+    "runtime_directory": "artifacts/performance/short-dji-runtime-2",
+    "osvtool_cli": "EXPLICITLY_CONFIGURED",
+    "execution": "SEPARATE_CONTROLLER_MANAGED_RUN",
+    "result_incorporated": true,
+    "performance_scope": "THIS_23_4_SECOND_RUN_ONLY",
+    "measurements": {
+      "wall_clock_seconds": 32.64,
+      "user_cpu_seconds": 57.38,
+      "system_cpu_seconds": 2.14,
+      "maximum_resident_set_size_bytes": 1068597248
+    },
+    "artifact_evidence": {
+      "job_manifest": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/job.json",
+      "candidate_pool": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/discovery_pool.json",
+      "spatial_graph": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+      "viewport_evidence": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport_evidence.json",
+      "workflow_receipt": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/workflow-receipt.json",
+      "delivery_receipt": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/delivery.json"
+    },
+    "short_run_receipt": "artifacts/performance/short-dji-runtime-2/short-performance-receipt.json",
+    "performance_log": "artifacts/performance/short-dji-runtime-2/raw-timing.log",
+    "first_failed_attempt": {
+      "job_id": "job_2f27fd2ad5e1449b",
+      "status": "FAILED",
+      "runtime_directory": "artifacts/performance/short-dji-runtime",
+      "error": "osvtool not found; build OpenOSV or set OSVTOOL_CLI to the executable",
+      "job_manifest": "artifacts/performance/short-dji-runtime/job_2f27fd2ad5e1449b/job.json"
+    }
+  },
+  "extrapolation": {
+    "performed": false,
+    "policy": "Do not extrapolate short-run timing, memory, disk, cost, candidate counts, or throughput to 10-minute, per-hour, or 1-hour performance."
+  },
+  "deterministic_regression_report": ".superpowers/sdd/task-6-report.md",
+  "required_to_unblock": [
+    "Provide authorized real source material with a 10-minute benchmark duration and record its source duration, resolution, and brand.",
+    "Run the real Discovery chain with a fresh RUNTIME_DIR for the cold run and explicitly identified reusable Graph/Viewport/cache state for the warm run.",
+    "Measure analysis, rendering, total wall-clock time, peak memory, disk, candidate count, and selected-after-analysis render count for both runs.",
+    "Verify cold/warm output-frame or candidate evidence parity with unchanged analysis scope."
+  ]
+}

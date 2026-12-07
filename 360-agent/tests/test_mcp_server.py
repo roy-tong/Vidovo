@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import sys
 from fractions import Fraction
 from pathlib import Path
 
@@ -20,8 +21,8 @@ def _server_parameters(runtime: Path) -> StdioServerParameters:
     env = os.environ.copy()
     env["AGENT360_RUNTIME_DIR"] = str(runtime)
     return StdioServerParameters(
-        command=".venv312/bin/360agent",
-        args=["mcp"],
+        command=sys.executable,
+        args=["-c", "from agent360.mcp_server import run; run()"],
         env=env,
     )
 
@@ -64,7 +65,7 @@ def test_mcp_job_tools_over_stdio(tmp_path):
         }
 
     service = JobService(runtime, executor)
-    delivered = service.submit("/tmp/source", "prepare fixture")
+    delivered = service.submit("/tmp/source", "prepare fixture", mode="discovery")
     service.close()
 
     async def run():
@@ -94,6 +95,7 @@ def test_mcp_job_tools_over_stdio(tmp_path):
                 )
                 assert reviewed.isError is False
                 assert reviewed.structuredContent["candidates"][0]["status"] == "REJECTED"
+                assert reviewed.structuredContent["render_status"] == "NOT_REQUESTED"
 
                 submitted = await session.call_tool(
                     "submit_edit_job",
@@ -173,3 +175,26 @@ def test_mcp_project_readback_and_reframe_over_stdio(tmp_path):
                 assert Path(reframed.structuredContent["output"]).is_file()
 
     asyncio.run(run())
+
+
+def test_mcp_edit_review_returns_rendered_delivery(monkeypatch):
+    import agent360.mcp_server as server
+
+    expected = {
+        "status": "DELIVERED",
+        "render_status": "DELIVERED",
+        "project_version": 2,
+        "selected_candidate_ids": ["candidate_b"],
+        "shots": [{"candidate_id": "candidate_b", "render_status": "RENDERED"}],
+        "artifacts": [{"artifact_id": "highlight_reel", "kind": "mp4"}],
+    }
+
+    class Service:
+        def review_candidates(self, job_id, decisions):
+            assert job_id == "job_edit"
+            assert decisions == {"candidate_b": "SELECTED"}
+            return expected
+
+    monkeypatch.setattr(server, "_service_instance", lambda: Service())
+
+    assert server.review_candidates("job_edit", {"candidate_b": "SELECTED"}) == expected

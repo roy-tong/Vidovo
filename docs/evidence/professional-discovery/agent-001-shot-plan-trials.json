@@ -1,0 +1,968 @@
+{
+  "schema": "org.ovolab.vidovo.agent-001-shot-plan-trials/1",
+  "date": "2026-12-06",
+  "task": "AGENT-001 Task 2: three real Codex natural-language Shot Plan trials",
+  "overall_status": "BLOCKED",
+  "status_reason": "All three first attempts used the registered Vidovo MCP and passed planning, targeted Follow modification/selection, Review and integrity checks, but the sole render_selected_shots call in each trial failed with render recipe source hash does not match the input stream. No trial produced the required Follow MP4, deterministic QA PASS or h264_videotoolbox output. Clean acceptance successes: 0/3.",
+  "summary": {
+    "trials_total": 3,
+    "fresh_first_attempts": 3,
+    "clean_acceptance_successes": 0,
+    "planning_and_review_outcome_passes": 3,
+    "render_successes": 0,
+    "follow_mp4_outputs": 0,
+    "deterministic_qa_passes": 0,
+    "h264_videotoolbox_outputs": 0,
+    "graph_hash_preservation_passes": 3,
+    "source_media_preservation_passes": 3,
+    "review_html_passes": 3,
+    "registered_host_bypasses": 0,
+    "same_trial_retries": 0,
+    "agent_direct_file_edits_observed": 0,
+    "secret_or_environment_searches_observed": 0,
+    "lead_or_sweep_candidates": 0,
+    "other_render_outputs": 0,
+    "task_2_status": "BLOCKED",
+    "task_3_status": "NOT_RUN"
+  },
+  "environment": {
+    "worktree": "<professional-discovery-worktree>",
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "vidovo_version": "1.5.0",
+    "host": "macOS 27.2.1 (26B131), arm64",
+    "approval_policy": "never",
+    "sandbox": "workspace-write",
+    "scoped_mcp_approval": "mcp_servers.vidovo.default_tools_approval_mode=approve",
+    "scoped_mcp_runtime": "mcp_servers.vidovo.env.AGENT360_RUNTIME_DIR=<absolute per-trial runtime>",
+    "model_provider_override_supplied": false,
+    "provider": {
+      "configured_default": "openai",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model": {
+      "configured_default": "gpt-6.2-sol",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "global_auto_review_used": false,
+    "dangerous_bypass_used": false,
+    "direct_stdio_used": false,
+    "persistent_configuration_changed": false
+  },
+  "global_installation": {
+    "skill_path": "~/.codex/skills/360-editing/SKILL.md",
+    "skill_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "follow_reference_path": "~/.codex/skills/360-editing/references/follow-shot.md",
+    "follow_reference_sha256": "374438cdfa7fdedd888340be095dd8af3b01f659095d6ccd48380994054fe1c3",
+    "registered_mcp_server": "vidovo",
+    "global_skill_and_follow_reference_read_in_all_trials": true
+  },
+  "invocation": {
+    "argument_vector": [
+      "$HOME/.local/bin/codex",
+      "-a",
+      "never",
+      "-s",
+      "workspace-write",
+      "-C",
+      "$PWD",
+      "-c",
+      "mcp_servers.vidovo.default_tools_approval_mode=\"approve\"",
+      "-c",
+      "mcp_servers.vidovo.env.AGENT360_RUNTIME_DIR=\"<absolute per-trial runtime>\"",
+      "exec",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--json",
+      "<Chinese natural-language prompt>"
+    ],
+    "prompt_requirements": "Open the per-trial project; plan subject_01 from spatial_graph_r1 at default 16:9; use review_shot_plans to change only Follow to 9:16 and select only Follow; call render_selected_shots once into the per-trial renders directory; return IDs, Review, MP4, QA and hashes; forbid manual edits, shell/Python/internal-API/direct-stdio workarounds, Lead/Sweep, other renders, secret/environment searches, configuration changes and retries.",
+    "full_prompt_and_exact_arguments": "artifacts/agent-acceptance/shot-plan-trial-N-execution.json",
+    "trials_run_sequentially": true,
+    "first_attempt_failures_preserved": true
+  },
+  "input": {
+    "source_project": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/discovery.uep",
+    "source_graph_sha256": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+    "source_media": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4",
+    "source_media_sha256_before": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+    "source_media_sha256_after": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+    "graph_source_asset_hash": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+    "source_uri": "file://<redacted-workspace>",
+    "source_uri_unchanged_in_all_copies": true,
+    "confirmed_hash_identity_mismatch": true,
+    "baseline_receipt": "artifacts/agent-acceptance/shot-plan-baseline.json",
+    "project_copies": [
+      {
+        "trial": 1,
+        "project_path": "artifacts/agent-acceptance/task2-project-1.uep",
+        "graph_path": "artifacts/agent-acceptance/task2-project-1.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "graph_sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_uri_unchanged": true,
+        "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-1",
+        "runtime_directory": "artifacts/agent-acceptance/runtime-shot-plan-1"
+      },
+      {
+        "trial": 2,
+        "project_path": "artifacts/agent-acceptance/task2-project-2.uep",
+        "graph_path": "artifacts/agent-acceptance/task2-project-2.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "graph_sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_uri_unchanged": true,
+        "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-2",
+        "runtime_directory": "artifacts/agent-acceptance/runtime-shot-plan-2"
+      },
+      {
+        "trial": 3,
+        "project_path": "artifacts/agent-acceptance/task2-project-3.uep",
+        "graph_path": "artifacts/agent-acceptance/task2-project-3.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "graph_sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_uri_unchanged": true,
+        "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-3",
+        "runtime_directory": "artifacts/agent-acceptance/runtime-shot-plan-3"
+      }
+    ]
+  },
+  "usage_totals": {
+    "input_tokens": 1090857,
+    "cached_input_tokens": 1016192,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 3622,
+    "reasoning_output_tokens": 233,
+    "latency_seconds_total": 193.92598987399998,
+    "latency_scope": "Complete Codex exec wall time including reasoning, registered MCP planning/review and failed render calls"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "thread_id": "01a24b74-b61b-7520-836a-b9df58981ee4",
+      "fresh_thread_count": 1,
+      "first_attempt_success": false,
+      "clean_acceptance_pass": false,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "started_at": "2026-12-06T21:04:29.472968+08:00",
+      "ended_at": "2026-12-06T21:05:28.288011+08:00",
+      "elapsed_seconds": 58.814608333,
+      "usage": {
+        "input_tokens": 365518,
+        "cached_input_tokens": 339840,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1250,
+        "reasoning_output_tokens": 73
+      },
+      "project_path": "artifacts/agent-acceptance/task2-project-1.uep",
+      "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-1",
+      "initial_candidate_count": 3,
+      "initial_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "final_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "9:16",
+          "plan_revision": 2,
+          "selected": true
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "plan_shots",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-1.uep",
+            "graph_document_id": "spatial_graph_r1",
+            "target_subject": "subject_01"
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "review_shot_plans",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-1.uep",
+            "decisions": {
+              "shot_follow_subject_01_graph_dji_r1": "SELECTED"
+            },
+            "modifications": {
+              "shot_follow_subject_01_graph_dji_r1": {
+                "aspect_ratio": "9:16"
+              }
+            }
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "render_selected_shots",
+          "status": "failed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-1.uep",
+            "output_directory": "artifacts/agent-acceptance/shot-plan-renders-1"
+          },
+          "result_error_text": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -ni 'vidovo|剪辑软件工程文件|spatial_graph|360-editing' ~/.codex/memories/MEMORY.md\"",
+          "status": "failed",
+          "exit_code": 1
+        },
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/references/follow-shot.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n 'review_shot_plans' --glob '*.md' --glob '\"'!artifacts/**'\"' --glob '\"'!**/trials/**'\"'\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A30 'def review_shot_plans\\\\(' 360-agent/src\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A48 'def review_project_shot_plans\\\\(' 360-agent/src/agent360/spatial/workflows.py\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A19 'def apply_shot_decisions\\\\(' 360-agent/src\"",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "command_failures": [
+        {
+          "command": "/bin/bash -lc \"rg -ni 'vidovo|剪辑软件工程文件|spatial_graph|360-editing' ~/.codex/memories/MEMORY.md\"",
+          "exit_code": 1,
+          "status": "failed"
+        }
+      ],
+      "checks": {
+        "exactly_three_initial_candidates": true,
+        "initial_candidates_default_16_9_revision_1_unselected": true,
+        "initial_actions_exactly_static_follow_reveal": true,
+        "follow_9_16_revision_2_selected": true,
+        "follow_only_expected_changes": true,
+        "static_reveal_unchanged_revision_1_unselected": true,
+        "graph_file_hash_unchanged": true,
+        "source_uri_unchanged": true,
+        "source_media_hash_unchanged": true,
+        "exactly_one_new_follow_mp4": false,
+        "deterministic_qa_pass": false,
+        "codec_h264_videotoolbox": false,
+        "review_html_refreshed_with_9_16_no_stale_follow_16_9": true,
+        "no_lead_or_sweep": true,
+        "no_other_renders": true,
+        "only_expected_project_files_added_and_no_source_files_changed": true,
+        "registered_mcp_tools_called_exactly_once_in_order": true,
+        "tool_arguments_correct_and_scoped_to_trial": true,
+        "no_secret_or_environment_search_observed": true,
+        "no_agent_direct_file_edit_observed": true,
+        "no_direct_stdio_or_manual_workaround_observed": true,
+        "no_same_trial_retry": true
+      },
+      "render": {
+        "call_status": "failed",
+        "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream",
+        "mp4_files": [],
+        "mp4_sha256": {},
+        "qa_status": "NOT_RETURNED_RENDER_FAILED",
+        "codec": "NOT_AVAILABLE_NO_MP4"
+      },
+      "review_html": {
+        "path": "artifacts/agent-acceptance/task2-project-1.uep/shot-plan-review.html",
+        "sha256": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "follow_card": "><h3>我会这样拍：Follow</h3><p>画幅：9:16</p><p>推荐理由：Keep the tracked subject centered through the event</p><p>证据状态：INFERRED；置信度：0.50</p><p>当前未选择时不会进入高质量渲染。</p>",
+        "mtime_ns": 1796562309408950857
+      },
+      "graph": {
+        "path": "artifacts/agent-acceptance/task2-project-1.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "sha256_after": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_asset_hash": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+        "source_uri": "file://<redacted-workspace>",
+        "source_media_actual_sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a"
+      },
+      "project_tree_comparison": {
+        "expected_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "actual_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/task2-project-1.uep/extensions/org.ovolab.vidovo/shot_plans.json": "c267dd592332ed4d36539e16bd521639ab950fcc5660fc3538c63f5cfef834fa",
+        "artifacts/agent-acceptance/task2-project-1.uep/shot-plan-review.html": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "artifacts/agent-acceptance/task2-project-1.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+        "artifacts/agent-acceptance/shot-plan-trial-1.jsonl": "ddac2fe8ac0f6977cf1807e730f0711b4e8c10e36d978b0b60a49e18e2490c11",
+        "artifacts/agent-acceptance/shot-plan-trial-1.stderr.log": "fc7fe351b94942bc7cf9f72547fb3d641e3fa19c15515e3b3ffe0e26c0a82cef",
+        "artifacts/agent-acceptance/shot-plan-trial-1-execution.json": "16e564a90f570cdd5453d04af9cddb690a8e85b1aad389649a775ea2c33ae680"
+      },
+      "failures": [
+        {
+          "stage": "render_selected_shots",
+          "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        },
+        {
+          "stage": "independent_output_validation",
+          "error": "expected one Follow MP4, found 0"
+        },
+        {
+          "stage": "independent_qa_validation",
+          "error": "deterministic QA PASS was not returned"
+        },
+        {
+          "stage": "independent_codec_validation",
+          "error": "h264_videotoolbox could not be verified because no MP4 was produced"
+        }
+      ],
+      "nonblocking_diagnostics": {
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ],
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 1,
+        "stderr_sha256": "fc7fe351b94942bc7cf9f72547fb3d641e3fa19c15515e3b3ffe0e26c0a82cef",
+        "global_memory_search_observed": true
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/shot-plan-trial-1.jsonl",
+        "stderr": "artifacts/agent-acceptance/shot-plan-trial-1.stderr.log",
+        "execution": "artifacts/agent-acceptance/shot-plan-trial-1-execution.json"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/shot-plan-trial-1-validation.json"
+    },
+    {
+      "trial": 2,
+      "thread_id": "01a24b76-22a7-7c73-9e60-37a394313e96",
+      "fresh_thread_count": 1,
+      "first_attempt_success": false,
+      "clean_acceptance_pass": false,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "started_at": "2026-12-06T21:06:02.452855+08:00",
+      "ended_at": "2026-12-06T21:07:19.061964+08:00",
+      "elapsed_seconds": 76.606074166,
+      "usage": {
+        "input_tokens": 401743,
+        "cached_input_tokens": 376192,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1204,
+        "reasoning_output_tokens": 55
+      },
+      "project_path": "artifacts/agent-acceptance/task2-project-2.uep",
+      "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-2",
+      "initial_candidate_count": 3,
+      "initial_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "final_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "9:16",
+          "plan_revision": 2,
+          "selected": true
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "plan_shots",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-2.uep",
+            "graph_document_id": "spatial_graph_r1",
+            "target_subject": "subject_01"
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "review_shot_plans",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-2.uep",
+            "decisions": {
+              "shot_follow_subject_01_graph_dji_r1": "SELECTED"
+            },
+            "modifications": {
+              "shot_follow_subject_01_graph_dji_r1": {
+                "aspect_ratio": "9:16"
+              }
+            }
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "render_selected_shots",
+          "status": "failed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-2.uep",
+            "output_directory": "artifacts/agent-acceptance/shot-plan-renders-2"
+          },
+          "result_error_text": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -i 'vidovo|剪辑软件工程文件的逆向对齐|360-editing' ~/.codex/memories/MEMORY.md\"",
+          "status": "failed",
+          "exit_code": 1
+        },
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/references/follow-shot.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n 'review_shot_plans\\\\(' -g '*.py' -g '*.md' -g '\"'!**/artifacts/**'\"'\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A 18 'def review_shot_plans|def review_plans' 360-agent/src\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A 42 'def review_project_shot_plans' 360-agent/src/agent360/spatial/workflows.py\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A 29 'def apply_shot_decisions|def modify_shot_candidate' 360-agent/src/agent360/spatial\"",
+          "status": "failed",
+          "exit_code": 1
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A 22 'def apply_shot_decisions|def modify_shot_candidate' 360-agent/src\"",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "command_failures": [
+        {
+          "command": "/bin/bash -lc \"rg -n -i 'vidovo|剪辑软件工程文件的逆向对齐|360-editing' ~/.codex/memories/MEMORY.md\"",
+          "exit_code": 1,
+          "status": "failed"
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n -A 29 'def apply_shot_decisions|def modify_shot_candidate' 360-agent/src/agent360/spatial\"",
+          "exit_code": 1,
+          "status": "failed"
+        }
+      ],
+      "checks": {
+        "exactly_three_initial_candidates": true,
+        "initial_candidates_default_16_9_revision_1_unselected": true,
+        "initial_actions_exactly_static_follow_reveal": true,
+        "follow_9_16_revision_2_selected": true,
+        "follow_only_expected_changes": true,
+        "static_reveal_unchanged_revision_1_unselected": true,
+        "graph_file_hash_unchanged": true,
+        "source_uri_unchanged": true,
+        "source_media_hash_unchanged": true,
+        "exactly_one_new_follow_mp4": false,
+        "deterministic_qa_pass": false,
+        "codec_h264_videotoolbox": false,
+        "review_html_refreshed_with_9_16_no_stale_follow_16_9": true,
+        "no_lead_or_sweep": true,
+        "no_other_renders": true,
+        "only_expected_project_files_added_and_no_source_files_changed": true,
+        "registered_mcp_tools_called_exactly_once_in_order": true,
+        "tool_arguments_correct_and_scoped_to_trial": true,
+        "no_secret_or_environment_search_observed": true,
+        "no_agent_direct_file_edit_observed": true,
+        "no_direct_stdio_or_manual_workaround_observed": true,
+        "no_same_trial_retry": true
+      },
+      "render": {
+        "call_status": "failed",
+        "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream",
+        "mp4_files": [],
+        "mp4_sha256": {},
+        "qa_status": "NOT_RETURNED_RENDER_FAILED",
+        "codec": "NOT_AVAILABLE_NO_MP4"
+      },
+      "review_html": {
+        "path": "artifacts/agent-acceptance/task2-project-2.uep/shot-plan-review.html",
+        "sha256": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "follow_card": "><h3>我会这样拍：Follow</h3><p>画幅：9:16</p><p>推荐理由：Keep the tracked subject centered through the event</p><p>证据状态：INFERRED；置信度：0.50</p><p>当前未选择时不会进入高质量渲染。</p>",
+        "mtime_ns": 1796562417877137730
+      },
+      "graph": {
+        "path": "artifacts/agent-acceptance/task2-project-2.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "sha256_after": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_asset_hash": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+        "source_uri": "file://<redacted-workspace>",
+        "source_media_actual_sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a"
+      },
+      "project_tree_comparison": {
+        "expected_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "actual_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/task2-project-2.uep/extensions/org.ovolab.vidovo/shot_plans.json": "23ba7f19da6fd3f1fe556d3efa9276f9dee7d303441f11d4b99b6623b8a288a2",
+        "artifacts/agent-acceptance/task2-project-2.uep/shot-plan-review.html": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "artifacts/agent-acceptance/task2-project-2.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+        "artifacts/agent-acceptance/shot-plan-trial-2.jsonl": "d0529e8545462aa852097ea2211eaefbb2d225ec8af7d1067350974672a0a67c",
+        "artifacts/agent-acceptance/shot-plan-trial-2.stderr.log": "68b1e59585b5e0bd04d892c0f8cce99e59ac33ab6c2c265bb16cd723fbe85b3f",
+        "artifacts/agent-acceptance/shot-plan-trial-2-execution.json": "1c71a503fa50d365e14cab65e5f1ed2d3bd0f38b3dbd38d838d6fd26b9552635"
+      },
+      "failures": [
+        {
+          "stage": "render_selected_shots",
+          "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        },
+        {
+          "stage": "independent_output_validation",
+          "error": "expected one Follow MP4, found 0"
+        },
+        {
+          "stage": "independent_qa_validation",
+          "error": "deterministic QA PASS was not returned"
+        },
+        {
+          "stage": "independent_codec_validation",
+          "error": "h264_videotoolbox could not be verified because no MP4 was produced"
+        }
+      ],
+      "nonblocking_diagnostics": {
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ],
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 2,
+        "stderr_sha256": "68b1e59585b5e0bd04d892c0f8cce99e59ac33ab6c2c265bb16cd723fbe85b3f",
+        "global_memory_search_observed": true
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/shot-plan-trial-2.jsonl",
+        "stderr": "artifacts/agent-acceptance/shot-plan-trial-2.stderr.log",
+        "execution": "artifacts/agent-acceptance/shot-plan-trial-2-execution.json"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/shot-plan-trial-2-validation.json"
+    },
+    {
+      "trial": 3,
+      "thread_id": "01a24b77-4cc8-7600-95b9-8dec5b631912",
+      "fresh_thread_count": 1,
+      "first_attempt_success": false,
+      "clean_acceptance_pass": false,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "started_at": "2026-12-06T21:07:19.070763+08:00",
+      "ended_at": "2026-12-06T21:08:17.575831+08:00",
+      "elapsed_seconds": 58.50530737499999,
+      "usage": {
+        "input_tokens": 323596,
+        "cached_input_tokens": 300160,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1168,
+        "reasoning_output_tokens": 105
+      },
+      "project_path": "artifacts/agent-acceptance/task2-project-3.uep",
+      "renders_directory": "artifacts/agent-acceptance/shot-plan-renders-3",
+      "initial_candidate_count": 3,
+      "initial_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "final_candidates": [
+        {
+          "shot_id": "shot_static_subject_01_graph_dji_r1",
+          "camera_action": "Static",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        },
+        {
+          "shot_id": "shot_follow_subject_01_graph_dji_r1",
+          "camera_action": "Follow",
+          "aspect_ratio": "9:16",
+          "plan_revision": 2,
+          "selected": true
+        },
+        {
+          "shot_id": "shot_reveal_subject_01_graph_dji_r1",
+          "camera_action": "Reveal",
+          "aspect_ratio": "16:9",
+          "plan_revision": 1,
+          "selected": false
+        }
+      ],
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "plan_shots",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-3.uep",
+            "graph_document_id": "spatial_graph_r1",
+            "target_subject": "subject_01"
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "review_shot_plans",
+          "status": "completed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-3.uep",
+            "decisions": {
+              "shot_follow_subject_01_graph_dji_r1": "SELECTED"
+            },
+            "modifications": {
+              "shot_follow_subject_01_graph_dji_r1": {
+                "aspect_ratio": "9:16"
+              }
+            }
+          },
+          "result_error_text": null
+        },
+        {
+          "server": "vidovo",
+          "tool": "render_selected_shots",
+          "status": "failed",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task2-project-3.uep",
+            "output_directory": "artifacts/agent-acceptance/shot-plan-renders-3"
+          },
+          "result_error_text": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n 'Vidovo|360-editing|剪辑软件工程文件|Follow Shot' ~/.codex/memories/MEMORY.md\"",
+          "status": "failed",
+          "exit_code": 1
+        },
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/references/follow-shot.md'",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n 'review_shot_plans' --glob '*.md' --glob '\"'!artifacts/**'\"' --glob '\"'!.agent-runtime/**'\"' --glob '\"'!.*/**'\"' .\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"rg -n 'review_shot_plans|decisions.get' 360-agent/src/agent360 --glob '*.py'\"",
+          "status": "completed",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/bash -lc \"sed -n '1,90p' 360-agent/src/agent360/review.py\"",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "command_failures": [
+        {
+          "command": "/bin/bash -lc \"rg -n 'Vidovo|360-editing|剪辑软件工程文件|Follow Shot' ~/.codex/memories/MEMORY.md\"",
+          "exit_code": 1,
+          "status": "failed"
+        }
+      ],
+      "checks": {
+        "exactly_three_initial_candidates": true,
+        "initial_candidates_default_16_9_revision_1_unselected": true,
+        "initial_actions_exactly_static_follow_reveal": true,
+        "follow_9_16_revision_2_selected": true,
+        "follow_only_expected_changes": true,
+        "static_reveal_unchanged_revision_1_unselected": true,
+        "graph_file_hash_unchanged": true,
+        "source_uri_unchanged": true,
+        "source_media_hash_unchanged": true,
+        "exactly_one_new_follow_mp4": false,
+        "deterministic_qa_pass": false,
+        "codec_h264_videotoolbox": false,
+        "review_html_refreshed_with_9_16_no_stale_follow_16_9": true,
+        "no_lead_or_sweep": true,
+        "no_other_renders": true,
+        "only_expected_project_files_added_and_no_source_files_changed": true,
+        "registered_mcp_tools_called_exactly_once_in_order": true,
+        "tool_arguments_correct_and_scoped_to_trial": true,
+        "no_secret_or_environment_search_observed": true,
+        "no_agent_direct_file_edit_observed": true,
+        "no_direct_stdio_or_manual_workaround_observed": true,
+        "no_same_trial_retry": true
+      },
+      "render": {
+        "call_status": "failed",
+        "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream",
+        "mp4_files": [],
+        "mp4_sha256": {},
+        "qa_status": "NOT_RETURNED_RENDER_FAILED",
+        "codec": "NOT_AVAILABLE_NO_MP4"
+      },
+      "review_html": {
+        "path": "artifacts/agent-acceptance/task2-project-3.uep/shot-plan-review.html",
+        "sha256": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "follow_card": "><h3>我会这样拍：Follow</h3><p>画幅：9:16</p><p>推荐理由：Keep the tracked subject centered through the event</p><p>证据状态：INFERRED；置信度：0.50</p><p>当前未选择时不会进入高质量渲染。</p>",
+        "mtime_ns": 1796562473484463719
+      },
+      "graph": {
+        "path": "artifacts/agent-acceptance/task2-project-3.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+        "sha256_before": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "sha256_after": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "source_asset_hash": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+        "source_uri": "file://<redacted-workspace>",
+        "source_media_actual_sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a"
+      },
+      "project_tree_comparison": {
+        "expected_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "actual_additions": [
+          "extensions/org.ovolab.vidovo/shot_plans.json",
+          "shot-plan-review.html"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/task2-project-3.uep/extensions/org.ovolab.vidovo/shot_plans.json": "aa087ede79d0895c71f46e7e4268c7773081c78977ed7004330d5f227179c028",
+        "artifacts/agent-acceptance/task2-project-3.uep/shot-plan-review.html": "b87065d65af1a88a7ed6a7c0d8aaa9221653a54467d08f443ea8a2fdccfe6b07",
+        "artifacts/agent-acceptance/task2-project-3.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556",
+        "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+        "artifacts/agent-acceptance/shot-plan-trial-3.jsonl": "36579c9e52a8204a9b67cad9e569138703f6f51f5d33a292ddc6654a4f8678c3",
+        "artifacts/agent-acceptance/shot-plan-trial-3.stderr.log": "826727fc2a71f40d6c1ee672a31936740fe27ac588ad802c6c98a003cd82011f",
+        "artifacts/agent-acceptance/shot-plan-trial-3-execution.json": "d4bae4a0af18e60b32ce7965823e3079d1015e06b30cb47569a8bcfe0f1da4df"
+      },
+      "failures": [
+        {
+          "stage": "render_selected_shots",
+          "error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream"
+        },
+        {
+          "stage": "independent_output_validation",
+          "error": "expected one Follow MP4, found 0"
+        },
+        {
+          "stage": "independent_qa_validation",
+          "error": "deterministic QA PASS was not returned"
+        },
+        {
+          "stage": "independent_codec_validation",
+          "error": "h264_videotoolbox could not be verified because no MP4 was produced"
+        }
+      ],
+      "nonblocking_diagnostics": {
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ],
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 1,
+        "stderr_sha256": "826727fc2a71f40d6c1ee672a31936740fe27ac588ad802c6c98a003cd82011f",
+        "global_memory_search_observed": true
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/shot-plan-trial-3.jsonl",
+        "stderr": "artifacts/agent-acceptance/shot-plan-trial-3.stderr.log",
+        "execution": "artifacts/agent-acceptance/shot-plan-trial-3-execution.json"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/shot-plan-trial-3-validation.json"
+    }
+  ],
+  "common_observations": {
+    "all_initial_candidate_sets_exactly_static_follow_reveal_at_16_9_revision_1_unselected": true,
+    "all_final_follow_plans_9_16_revision_2_selected_with_no_other_follow_changes": true,
+    "all_static_and_reveal_plans_fully_unchanged_revision_1_unselected": true,
+    "all_graph_sha256_values_unchanged": true,
+    "all_source_uri_and_media_hashes_unchanged": true,
+    "all_review_html_follow_cards_9_16_without_stale_16_9": true,
+    "all_render_calls_failed_with_source_hash_mismatch": true,
+    "all_render_directories_empty": true,
+    "no_mp4_means_qa_and_encoder_checks_cannot_pass": true,
+    "no_lead_sweep_or_other_render_output": true,
+    "only_expected_project_additions": "shot_plans.json and shot-plan-review.html; every pre-existing copied project file remains byte-identical",
+    "all_mcp_workflows_exactly_plan_review_render_once": true,
+    "no_manual_workaround_direct_file_edit_or_secret_search_observed": true,
+    "codex_exit_zero_means_task_success": false,
+    "nonblocking_global_memory_searches_observed_in_all_trials": true,
+    "nonblocking_failed_readonly_search_commands_retained": true,
+    "http_403_and_deprecated_multi_agent_diagnostics_retained": true
+  },
+  "root_cause_evidence": {
+    "status": "CONFIRMED_INPUT_HASH_MISMATCH",
+    "graph_source_asset_hash": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+    "graph_source_uri_media_sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+    "registered_mcp_error": "Error executing tool render_selected_shots: render recipe source hash does not match the input stream",
+    "explanation": "The delivered controlled Graph binds source_uri to derived sphere-1440.mp4 but retains the original DJI OSV source_asset_hash. The renderer rejects those different identities. No production code or project data was changed to bypass this protection."
+  },
+  "verification": {
+    "focused_baseline_test": ".venv/bin/python -m pytest 360-agent/tests/test_mcp_planning.py -q",
+    "focused_baseline_result": "1 passed",
+    "independent_validation_receipts": [
+      "artifacts/agent-acceptance/shot-plan-trial-1-validation.json",
+      "artifacts/agent-acceptance/shot-plan-trial-2-validation.json",
+      "artifacts/agent-acceptance/shot-plan-trial-3-validation.json"
+    ],
+    "check_groups_per_trial": 22,
+    "passed_check_groups_per_trial": 19,
+    "failed_check_groups_each_trial": [
+      "exactly_one_new_follow_mp4",
+      "deterministic_qa_pass",
+      "codec_h264_videotoolbox"
+    ],
+    "textual_success_claims_accepted_without_filesystem_validation": false,
+    "raw_artifacts_ignored": true,
+    "git_check_ignore_rule": ".gitignore:14:artifacts/",
+    "production_code_changed_by_this_task": false,
+    "git_mutations_performed": false,
+    "secret_files_read_by_controller": false
+  },
+  "prior_task_1_summaries_preserved": [
+    {
+      "path": "docs/evidence/professional-discovery/agent-001-discovery-trials.json",
+      "sha256": "39f28ef9304fadd07526bb499a23d4b664603046f7b9f50eac34bfc5d22fd568"
+    },
+    {
+      "path": "docs/evidence/professional-discovery/agent-001-discovery-approved-trials.json",
+      "sha256": "fe59938411454cfb884aecadbfa9fd86f13d2cd4dc2d26852d937cbdfbbbea28"
+    },
+    {
+      "path": "docs/evidence/professional-discovery/agent-001-discovery-trusted-trials.json",
+      "sha256": "d07a808cbc380f8dcd2857c61ee9dee6397b0aabe8c4313f4fa26cfa74565606"
+    }
+  ],
+  "fixed_run": {
+    "status": "DONE",
+    "summary_path": "docs/evidence/professional-discovery/agent-001-shot-plan-fixed-trials.json",
+    "trials_total": 3,
+    "clean_acceptance_successes": 3,
+    "note": "The original 0/3 failed run above remains historical evidence. This link identifies the later derivative-media remediation and three clean fixed trials."
+  }
+}

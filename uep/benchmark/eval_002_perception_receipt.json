@@ -1,0 +1,56 @@
+{
+  "schema": "vidovo.eval-002-perception-receipt/1",
+  "task_id": "EVAL-002",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T14:50:17+08:00",
+  "updated_at": "2026-12-06T18:45:04+08:00",
+  "scope": "REAL_PROVIDER_SMOKE_ONLY_A_TO_E_NOT_RUN",
+  "prerequisites": [
+    {
+      "task_id": "ACTIVE-001",
+      "status": "PARTIAL",
+      "reason": "Real OpenAI gpt-6.2-sol frame-only VLM smoke passed and provider stop/request_more were observed. Direct provider abstain was not naturally observed; controller abstain paths were observed.",
+      "receipt": "uep/benchmark/active_001_real_provider_receipt.json"
+    },
+    {
+      "task_id": "EVAL-001",
+      "status": "BLOCKED",
+      "reason": "The human-annotated real Gold Set is not available; this remains the primary evaluation blocker.",
+      "receipt": "uep/benchmark/eval_001_real_gold_receipt.json"
+    }
+  ],
+  "fixed_analysis_recipe": "NOT_RUN",
+  "same_real_model_version_across_methods": "NOT_ESTABLISHED",
+  "methods": [
+    {"id": "A", "method": "Direct ERP", "status": "NOT_RUN"},
+    {"id": "B", "method": "Fixed multi-view", "status": "NOT_RUN"},
+    {"id": "C", "method": "Sensor recall + adaptive perspective", "status": "NOT_RUN"},
+    {"id": "D", "method": "Active perception + multi-frame VLM", "status": "NOT_RUN"},
+    {"id": "E", "method": "Spatial Graph multi-view fusion and object association, without Shot Planning", "status": "NOT_RUN"}
+  ],
+  "metrics": {
+    "candidate_recall": "NOT_RUN",
+    "selected_precision": "NOT_RUN",
+    "spatial_accuracy": "NOT_RUN",
+    "cost": "BLOCKED_NO_PRICE_EVIDENCE"
+  },
+  "group_breakdowns": {
+    "motion": "NOT_RUN",
+    "static": "NOT_RUN",
+    "close_subject": "NOT_RUN",
+    "cross_seam": "NOT_RUN",
+    "polar_regions": "NOT_RUN"
+  },
+  "equal_budget_comparison": "NOT_RUN",
+  "equal_quality_comparison": "NOT_RUN",
+  "scores_generated": false,
+  "real_provider_calls": 0,
+  "real_provider_judgments": 0,
+  "media_or_evidence_uploads": 0,
+  "real_provider_smoke_reference": "docs/evidence/professional-discovery/codex-cli-real-provider.json",
+  "required_to_unblock": [
+    "Complete EVAL-001 with the validated human-annotated real Gold Set and its frozen annotation hashes and coverage manifest.",
+    "Freeze the common analysis recipe, budgets, authorized asset scope, and grouping definitions before running methods A-E.",
+    "Run every method on the same Gold Set and exact model version; the five smoke calls are not A-E evaluation calls and emit no scores or comparative claims."
+  ]
+}

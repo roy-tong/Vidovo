@@ -62,6 +62,8 @@ def run_segmented_job(
             if len(pending) < workers:
                 continue
             completed = _finish_pending(pending.pop(0), checkpoint_path, source_sha256, analysis_recipe_version, completed)
+            if cancelled():
+                return _segment_result("CANCELLED", completed)
         while pending:
             completed = _finish_pending(pending.pop(0), checkpoint_path, source_sha256, analysis_recipe_version, completed)
             if cancelled():

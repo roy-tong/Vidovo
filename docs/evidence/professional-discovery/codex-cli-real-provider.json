@@ -1,0 +1,244 @@
+{
+  "schema": "vidovo.codex-cli-real-provider-evidence/1",
+  "created_at": "2026-12-06T18:45:04+08:00",
+  "scope": "REAL_FRAME_ONLY_CONTRACT_AND_CONNECTIVITY_SMOKE",
+  "semantic_quality_validated": false,
+  "commercial_or_release_approval": false,
+  "cli": {
+    "executable": "<codex-cli>",
+    "version": "0.173.0-alpha.4.1",
+    "invocation_policy": [
+      "codex exec",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "-s read-only",
+      "--json",
+      "--output-schema",
+      "isolated temporary cwd",
+      "stdin prompt",
+      "caller-supplied image inputs only"
+    ]
+  },
+  "authorization": {
+    "caller_explicitly_enabled_cloud": true,
+    "frame_only": true,
+    "derived_viewport_frames_allowed": true,
+    "original_video_allowed": false,
+    "audio_allowed": false,
+    "default_cloud_submission_enabled": false
+  },
+  "primary_provider": {
+    "provider": "openai",
+    "model": "gpt-6.2-sol",
+    "smoke_status": "PASS",
+    "judgment_status": "UNVERIFIED",
+    "successful_model_calls": 5,
+    "schema_rejected_calls_before_inference": 1,
+    "usage_totals": {
+      "input_tokens": 158647,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 703,
+      "reasoning_output_tokens": 105
+    },
+    "latency_seconds_total": 83.13727504198323,
+    "latency_scope": "Sum of adapter-measured latency for five successful calls; excludes the initial schema-rejected call.",
+    "monetary_cost": {
+      "status": "BLOCKED",
+      "reason": "No provider price or billing evidence was supplied; no USD value is inferred from tokens."
+    }
+  },
+  "images": [
+    {
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_00.jpg",
+      "sha256": "d7019f9a871eb7e94b0c2187e9b3c3b402912a8e012265457399d85517c3da34"
+    },
+    {
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_01.jpg",
+      "sha256": "33dfe234fdeaceff1341fd9d3cc41b59c8b895529f3b491fb7b1ca850f29ed93"
+    }
+  ],
+  "calls": [
+    {
+      "id": "vlm-smoke",
+      "protocol": "uep.vlm",
+      "evidence_refs": ["artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_00.jpg"],
+      "latency_seconds": 12.729076874995371,
+      "usage": {
+        "input_tokens": 31616,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 90,
+        "reasoning_output_tokens": 0
+      },
+      "status": "UNVERIFIED",
+      "response": {
+        "event_type": "helmeted_person_close_up",
+        "narrative_role": "subject_introduction",
+        "rationale": "A person wearing a full-face helmet and riding jacket fills the foreground beside rail tracks. The frame establishes the subject and setting, while movement and intent remain unclear.",
+        "scores": {"confidence": 0.94}
+      }
+    },
+    {
+      "id": "active-clear-iteration-1",
+      "protocol": "agent360.active-perception",
+      "objective": "Determine whether a helmeted person is visibly present in the candidate frame.",
+      "evidence_refs": ["artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_00.jpg"],
+      "latency_seconds": 13.661524916999042,
+      "usage": {
+        "input_tokens": 31758,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 78,
+        "reasoning_output_tokens": 0
+      },
+      "response": {
+        "action": "stop",
+        "confidence": 0.99,
+        "judgment": "Yes, a helmeted person is visibly present.",
+        "rationale": "The person in the foreground is wearing a full-face helmet, and their face is visible through the visor.",
+        "viewport_request": null
+      },
+      "controller_result": {"status": "INFERRED", "action": "stop", "iterations": 1}
+    },
+    {
+      "id": "active-ambiguous-iteration-1",
+      "protocol": "agent360.active-perception",
+      "objective": "Determine the person's exact activity and whether a vehicle is being operated; a single still frame may not establish temporal activity.",
+      "evidence_refs": ["artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_00.jpg"],
+      "latency_seconds": 19.061386624991428,
+      "usage": {
+        "input_tokens": 31769,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 149,
+        "reasoning_output_tokens": 0
+      },
+      "response": {
+        "action": "request_more",
+        "confidence": 0.96,
+        "judgment": null,
+        "rationale": "The frame shows a helmeted person leaning forward in riding gear. Their hands and any vehicle controls are out of view, so the still cannot establish what they are doing or whether they are operating a vehicle.",
+        "viewport_request": {
+          "direction_xyz": null,
+          "media_times_ns": null,
+          "reason": "Tilt the viewport below the person's chest to show their hands and any vehicle controls. Sample that view at consecutive moments near the attached frame to check for control use and movement relative to the surroundings."
+        }
+      }
+    },
+    {
+      "id": "active-ambiguous-iteration-2",
+      "protocol": "agent360.active-perception",
+      "objective": "Determine the person's exact activity and whether a vehicle is being operated; a single still frame may not establish temporal activity.",
+      "evidence_refs": [
+        "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_00.jpg",
+        "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport/viewport_dji_01.jpg"
+      ],
+      "latency_seconds": 17.72941087500658,
+      "usage": {
+        "input_tokens": 32146,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 148,
+        "reasoning_output_tokens": 0
+      },
+      "response": {
+        "action": "request_more",
+        "confidence": 0.96,
+        "judgment": null,
+        "rationale": "The frames show a helmeted person in motorcycle gear and a change in the roadside background, suggesting relative motion. The vehicle and controls are out of frame, so the person's exact activity and role remain unclear.",
+        "viewport_request": {
+          "direction_xyz": null,
+          "media_times_ns": null,
+          "reason": "Show a wider, downward view that includes the person's hands, any handlebars or controls, and the vehicle. A short sequence from that angle could show whether the person is operating the controls."
+        }
+      },
+      "controller_result": {
+        "status": "UNKNOWN",
+        "action": "abstain",
+        "iterations": 2,
+        "rationale": "Additional views did not provide sufficient marginal improvement"
+      }
+    },
+    {
+      "id": "active-insufficient-iteration-1",
+      "protocol": "agent360.active-perception",
+      "objective": "Determine the person's exact activity and whether a vehicle is being operated.",
+      "evidence_refs": [],
+      "latency_seconds": 19.95587574999081,
+      "usage": {
+        "input_tokens": 31358,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 238,
+        "reasoning_output_tokens": 105
+      },
+      "response": {
+        "action": "request_more",
+        "confidence": 0.98,
+        "judgment": null,
+        "rationale": "No viewport frames were attached. A short opening sequence could show what the person is doing and whether they are operating a vehicle.",
+        "viewport_request": {
+          "direction_xyz": null,
+          "media_times_ns": [0, 500000000, 1000000000],
+          "reason": "Use the default viewport to check for the person, any nearby vehicle, and changes in their movement or interaction across frames."
+        }
+      },
+      "controller_result": {
+        "status": "UNKNOWN",
+        "action": "abstain",
+        "iterations": 1,
+        "rationale": "No additional evidence is available"
+      }
+    }
+  ],
+  "action_verification": {
+    "provider_stop": "OBSERVED",
+    "provider_request_more": "OBSERVED",
+    "provider_abstain": "NOT_OBSERVED",
+    "controller_abstain_after_no_additional_evidence": "OBSERVED",
+    "controller_abstain_after_insufficient_marginal_improvement": "OBSERVED",
+    "unverified_path": "A direct ActivePerceptionDecision with action=abstain was not naturally returned by the real model in these probes; no action was forced."
+  },
+  "schema_validation_incident": {
+    "status": "FIXED_AND_RERUN",
+    "before_inference": true,
+    "error": "OpenAI strict response schema required every viewport_request property in required.",
+    "remediation": "Added all viewport_request keys to required and allowed nullable values; added a strict-schema regression test.",
+    "usage": null,
+    "latency_seconds": null
+  },
+  "aries_findings_from_existing_artifacts": {
+    "execution_in_this_task": false,
+    "provider_and_model_configurable": true,
+    "models": [
+      {
+        "model": "deepseek-v4.1-flash",
+        "text": "VALID_JSON",
+        "vision": "NOT_RUN",
+        "text_usage": {"input_tokens": 16768, "cached_input_tokens": 0, "output_tokens": 20, "reasoning_output_tokens": 12},
+        "source": "artifacts/provider/aries-deepseek-text.jsonl"
+      },
+      {
+        "model": "glm-5.3",
+        "text": "VALID_JSON",
+        "vision": "UPSTREAM_ERROR_E31001",
+        "text_usage": {"input_tokens": 15434, "cached_input_tokens": 0, "output_tokens": 16, "reasoning_output_tokens": 8},
+        "sources": ["artifacts/provider/aries-glm-text.jsonl", "artifacts/provider/aries-glm-vision-simple.jsonl"]
+      },
+      {
+        "model": "kimi-k3.1-pro",
+        "text": "NOT_RUN",
+        "vision": "VALID_STRUCTURED_IMAGE_RESPONSE_AFTER_LONG_UNSTABLE_RUN",
+        "limitations": "Existing raw artifact has no turn.completed usage receipt and contains repeated OutputTextDelta errors and tool activity; token usage and reliable latency are not established.",
+        "usage": null,
+        "source": "artifacts/provider/aries-kimi-vision.jsonl"
+      }
+    ]
+  },
+  "raw_evidence": {
+    "location": "artifacts/provider/",
+    "tracked": false,
+    "reason": "Raw CLI JSONL, receipts with local absolute paths, and runtime artifacts remain ignored; this document is the sanitized tracked summary."
+  }
+}

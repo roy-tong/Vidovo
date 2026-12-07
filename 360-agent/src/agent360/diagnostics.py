@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import tempfile
@@ -9,6 +10,21 @@ from pathlib import Path
 import agent360
 import imageio_ffmpeg
 import uep
+from uep.backends import BackendUnavailable, insv_studio_executable, osvtool_executable
+
+
+def _backend_diagnostic(resolver) -> dict:
+    try:
+        executable = resolver()
+    except BackendUnavailable as error:
+        return {"status": "UNAVAILABLE", "path": None, "error": str(error)}
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        return {
+            "status": "UNAVAILABLE",
+            "path": str(executable),
+            "error": "resolved backend is not an executable file",
+        }
+    return {"status": "AVAILABLE", "path": str(executable), "error": None}
 
 
 def doctor_report(runtime_root: Path) -> dict:
@@ -37,8 +53,8 @@ def doctor_report(runtime_root: Path) -> dict:
         "runtime_directory": {"path": str(runtime_root), "writable": writable},
         "media_backends": {
             "ffmpeg": shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe(),
-            "dji": "AVAILABLE_VIA_OPENOSV_ON_MACOS_ARM64",
-            "insta360": "AVAILABLE_VIA_INSV_STUDIO_ON_MACOS_ARM64",
+            "dji": _backend_diagnostic(osvtool_executable),
+            "insta360": _backend_diagnostic(insv_studio_executable),
         },
         "privacy": {"source_upload": "NOT_USED_BY_LOCAL_RUNTIME", "cloud_vlm": "UNCONFIGURED"},
         "host_verification": "UNCHECKED",

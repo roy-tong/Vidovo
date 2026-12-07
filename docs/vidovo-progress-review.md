@@ -125,3 +125,53 @@ V1.1 尚缺独立基线冻结工单；`uep/specs/spatial/conventions.json` 的 `
 V1.2–V1.5 的可开发实现已完成，软件版本更新为 1.5.0。开发环境与全新安装环境均为 UEP 98 项、Agent 55 项测试通过。真实双品牌 Discovery 已交付 Graph、候选池和 Viewport；真实工程的两条视频均达到 visual_parity=PASS，宿主仍为 UNCHECKED。
 
 工单状态为 25 项 Done、12 项外部验收 Blocked，V2.0 的 5 项用户/商业工单未启动。完整证据见 `uep/benchmark/vidovo_v12_v15_delivery_receipt.json` 与 `docs/vidovo-external-blockers.md`。
+
+## 7. Task 1–11 本地执行补记（2026-12-06）
+
+本节是当前执行补记；上文旧测试数量和旧结论作为历史记录保留，不据此改写历史发布文档。
+
+- AGENT-001A、DISC-003A、DISC-003B 的**本地研发部分 Done**，分别见 `.superpowers/sdd/task-1-report.md`、`.superpowers/sdd/task-2-report.md`、`.superpowers/sdd/task-3-report.md`；全局 Codex 和真实 Discovery 用户验收仍未通过。
+- 修复前干净非 editable 安装基线为 **UEP 98 passed、Agent 89 passed（合计 187）**，作为历史证据保留在 `docs/evidence/professional-discovery/validation-summary.json`；当前最终修复回归为 **UEP 98 passed、Agent 103 passed（合计 201）**，见 `docs/evidence/professional-discovery/final-fix-validation.json`。原始测试日志仍在 `artifacts/release-check/final/`，仅作本地支持证据，不作为合并后的唯一证据。
+- 包资源修复使用 `importlib.resources` 和 package-data，doctor 改为报告真实后端解析结果；完整净化摘要为 `docs/evidence/professional-discovery/validation-summary.json`，本地原始支持证据为 `artifacts/release-check/final/resource-and-backend-validation.log`。本地 `READY_FOR_LOCAL_VALIDATION` 仍不是发布批准，宿主为 `UNCHECKED`，分发为 `REVIEW_REQUIRED`。
+- 真实 23.4 秒 DJI Discovery 已交付，实测 32.64 秒、最大 RSS 1,068,597,248 字节；归一化相对 artifact/hash 清单为 `docs/evidence/professional-discovery/short-dji-run.json`。原始日志已集中在 `artifacts/performance/short-dji-runtime-2/raw-timing.log`，但仍含历史绝对路径，不是完全路径可移植证据。没有短片到长素材的外推。
+- USER-001 仍为 0 名参与者；可合并通用协议为 `docs/evidence/professional-discovery/user-research-protocol.md`，零参与者与盲评/宿主/Codex/许可边界见 `docs/evidence/professional-discovery/external-gates.md`。USER-002 为 **BLOCKED / NOT_MADE**，没有指标结果或商业验证。预注册为 `docs/vidovo-v20-preregistered-validation.md`，回执为 `artifacts/discovery/user-002/gate-decision.json`。DATA-001 **NOT_RELEASED**，REL-002 **Blocked**。
+
+EVAL-001、ACTIVE-001、EVAL-002、COST-001、EVAL-003、DISC-003、PERF-001、PERF-002、GPU-001、NLE-001、AGENT-001、REL-001、USER-001、USER-002、DATA-001 和 REL-002 的剩余阻塞及逐项回执路径见 `docs/vidovo-external-blockers.md` 的 Task 1–11 补记；没有外部 Gate 因本地执行而改为 Done。
+
+## 8. 用户补充输入后的执行补记（2026-12-07）
+
+- 真实 Provider 已通过 Codex CLI 接入。OpenAI `gpt-6.2-sol` 的帧级 smoke、stop 与 request_more 已实测；直接 provider abstain 未自然出现，ACTIVE-001 保持 PARTIAL。Aries 的 DeepSeek/GLM 文本可用，GLM 视觉上游失败，Kimi 视觉有正确响应但不稳定。Token 与延迟已记录，货币成本仍无计费证据。
+- AGENT-001 已通过全局 Skill + Vidovo MCP 的 Discovery、Shot Plan、只读冲突回读各 3 次真实 Codex trial，合计 9/9；真实 NLE 宿主仍为 UNCHECKED。
+- FFmpeg 9.0.3 官方源码已用 disable-gpl/disable-nonfree 构建并完成 VideoToolbox 编码。OpenOSV RAW 改为帧序列后由受控 FFmpeg 编码；派生媒体 RenderRecipe 哈希、旧 Recipe 兼容、Provider 上传状态和缓存身份回归均通过。
+- 新全景数据完成 DJI Osmo 360 II 与 X5 当前代码真实 Discovery；旧 INSV 的完整解码与后端不兼容分别记录。短素材与固定前 50 帧结果不外推为长素材能力。
+- 当前完整测试为 **UEP 124 + Agent 127 = 251 passed，0 failed**，证据为 `docs/evidence/professional-discovery/final-compatibility-validation.json`。所有历史计数保留为阶段基线。
+- 当前计划 20 个工单为 5 个 Done、15 个未完成/Blocked/PARTIAL，机器可读状态见 `docs/evidence/professional-discovery/work-order-status.json`。真实人工、长素材、宿主、货币成本、法务和商业 Gate 未完成。
+
+## 9. v1.5.1 架构收敛与专业 Discovery 合并（2026-12-07）
+
+本次把 `feature/vidovo-v1.5.1` 的默认主链路收敛与 `feature/vidovo-professional-discovery` 的专业能力、真实 Provider、编码后端和证据研究合并到同一候选：
+
+| 领域 | 当前实现 | 证据边界 |
+|---|---|---|
+| 默认 Edit | 完整 RAW → 全局栅格分段 → Spatial Graph → ShotPlanV2 → 确定性渲染 → UEP/Proof | 真实完整素材和外部后端仍需逐次回执 |
+| 审核 | Edit 新版本、复用未变化 Shot、只重渲选择变更，旧交付保留 | 进程强杀崩溃一致性未验证 |
+| QA | Technical / Visual Parity / Perceptual / Editorial 分层 | Editorial 无人工评价保持 UNCHECKED |
+| 运镜 | 角速度、零 roll、主体完整率、连续速度保守认证、方案排序 | 不是人工审美或 MOS |
+| 专业 Discovery | 查询相关性、显式 CandidateReview、nDCG、Shot Plan Review HTML | 真实用户 DISC-003 仍 Blocked |
+| VLM | Codex CLI 真实 Provider、帧级 smoke、stop/request_more、云提交状态、预算/授权/审计 | 直接 provider abstain、真实 Gold、货币成本未完成 |
+| 编码 | FFmpeg 9.0.3 LGPL-only 控制构建、VideoToolbox、OpenOSV 帧序列、编码器身份缓存 | 发布与法务批准仍属 REL-001/002 |
+| 评价 | L0–L3、平局、可接受区间、来源标签 | 双人 Gold/MOS/盲评未生成 |
+| 产品壳 | 本地 Automatic Edit / Creative Discovery、审核、Range 视频、远程 token/Host 防护 | 非移动端、非商业云产品 |
+
+`AGENT-001` 的 9/9 真实 Codex 自然语言 trial 有效，但 NLE 宿主仍是 `UNCHECKED`。`EVAL-001`、`PERF-001/002`、`GPU-001`、`NLE-001`、`COST-001`、`DISC-003`、`USER-001/002`、`REL-001/002` 未因代码合并或测试增加转为通过。合并后的准确测试数量以最终全量回归和新环境安装回执为准，不沿用合并前任一分支的计数。
+
+### 9.1 真实完整素材端到端（2026-12-07）
+
+| 品牌 | Job | 源帧与时长 | 状态 | 交付与 Gate |
+|---|---|---|---|---|
+| DJI Osmo 360 II | `job_1813c3504e884c03` | 585 帧 / 23.4s | DELIVERED | 3 shots；Reel 2.4s；MAE 1.756 / 2.026 / 2.085；Technical / Visual Parity / Perceptual PASS |
+| Insta360 X5 | `job_e004a03176fd4abb` | 611 帧 / 24.44s | DELIVERED | 3 shots；Reel 2.2s；MAE 1.804 / 2.079 / 1.815；Technical / Visual Parity / Perceptual PASS |
+
+两次运行均为 `full_source_coverage=true`、`source_unchanged=true`、`h264_videotoolbox`，并生成 UEP、Proof Bundle、Premiere XML、Resolve OTIO 和 Review HTML。`editorial_qa` 与 `host_verification` 仍为 `UNCHECKED`。Reel 只有 2.4s / 2.2s 可用内容，未用补帧或重复镜头凑到 6s。这是 23–24 秒真实素材证据，不能外推为 10 分钟或 1 小时长素材能力。
+
+最终源码回归（2026-12-07）：**UEP 229 passed、Agent 306 passed**。全新非 editable wheel 环境：**UEP 229 passed、Agent 306 passed**。wheel 哈希、真实素材 Job 与四层 Gate 见 `docs/release-v1.5.1.md` 的发布回执，不沿用合并前计数。

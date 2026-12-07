@@ -12,6 +12,7 @@ import av
 import imageio_ffmpeg
 from pydantic import BaseModel, ConfigDict, Field
 
+from uep.encoding import default_video_codec, video_encoder_arguments
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.spatial import VirtualCamera
@@ -98,6 +99,7 @@ def render_shot(
         output_height=plan.output_height,
         frame_rate_num=plan.frame_rate_num,
         frame_rate_den=plan.frame_rate_den,
+        codec=default_video_codec(),
         backend="cpu-stream-reference",
         backend_version="0.1.0",
     )
@@ -121,14 +123,21 @@ def render_shot(
     }
 
 
+def _shot_source_duration_ns(shot: dict) -> int:
+    recipe = shot.get("recipe")
+    if recipe is not None:
+        start_ns, end_ns = recipe["source_range_ns"]
+        return end_ns - start_ns
+    return shot["quality"]["video_duration_ns"]
+
+
 def select_shots_for_target(shots: List[dict], target_duration_ns: Optional[int]) -> Tuple[List[dict], Optional[str]]:
     if target_duration_ns is None:
         return shots, None
     selected = []
     total = 0
     for shot in shots:
-        quality = shot["quality"]
-        duration = quality["video_duration_ns"]
+        duration = _shot_source_duration_ns(shot)
         if selected and total + duration > target_duration_ns:
             break
         selected.append(shot)
@@ -137,6 +146,54 @@ def select_shots_for_target(shots: List[dict], target_duration_ns: Optional[int]
     if total < target_duration_ns:
         reason = f"Only {total / 1e9:.3f}s of selected content is available; no repeated or padded shots were added."
     return selected, reason
+
+
+def _shot_content_for_reel(shot: dict, output_directory: Path, index: int) -> Path:
+    recipe = shot.get("recipe")
+    if not recipe or (recipe["handle_before_ns"] == 0 and recipe["handle_after_ns"] == 0):
+        return Path(shot["output"]).resolve()
+    output_directory.mkdir(parents=True, exist_ok=True)
+    output = output_directory / f"{index:04d}.mp4"
+    duration_ns = _shot_source_duration_ns(shot)
+    start_ns = recipe["handle_before_ns"]
+    frame_count = Fraction(duration_ns * recipe["frame_rate_num"], 1_000_000_000 * recipe["frame_rate_den"])
+    if frame_count.denominator != 1:
+        raise ValueError("shot source range is not aligned to its output frame rate")
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-ss",
+            f"{start_ns / 1_000_000_000:.9f}",
+            "-i",
+            str(Path(shot["output"]).resolve()),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-frames:v",
+            str(frame_count.numerator),
+            "-t",
+            f"{duration_ns / 1_000_000_000:.9f}",
+            *video_encoder_arguments(default_video_codec()),
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-af",
+            "aresample=async=1:first_pts=0",
+            "-movflags",
+            "+faststart",
+            str(output),
+        ],
+        check=True,
+    )
+    return output
 
 
 def assemble_reel(
@@ -148,9 +205,13 @@ def assemble_reel(
     if not selected:
         raise ValueError("no selected shots for highlight reel")
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    content_paths = [
+        _shot_content_for_reel(shot, output_path.parent / "reel_segments", index)
+        for index, shot in enumerate(selected)
+    ]
     concat_path = output_path.with_suffix(".concat.txt")
     concat_path.write_text(
-        "".join(f"file '{Path(shot['output']).resolve()}'\n" for shot in selected),
+        "".join(f"file '{path}'\n" for path in content_paths),
         encoding="utf-8",
     )
     subprocess.run(
@@ -166,12 +227,7 @@ def assemble_reel(
             "0",
             "-i",
             str(concat_path),
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-crf",
-            "18",
+            *video_encoder_arguments(default_video_codec()),
             "-pix_fmt",
             "yuv420p",
             "-c:a",
@@ -203,7 +259,12 @@ def assemble_reel(
     )
 
 
-def validate_reel(result: ReelResult, expected_shots: int, frame_rate: Fraction) -> dict:
+def validate_reel(
+    result: ReelResult,
+    expected_shots: int,
+    frame_rate: Fraction,
+    expected_duration_ns: Optional[int] = None,
+) -> dict:
     status = "PASS"
     reasons = []
     if result.shot_count != expected_shots:
@@ -213,4 +274,10 @@ def validate_reel(result: ReelResult, expected_shots: int, frame_rate: Fraction)
     if result.av_duration_delta_ns is not None and result.av_duration_delta_ns > tolerance_ns:
         status = "FAIL"
         reasons.append(f"audio/video delta {result.av_duration_delta_ns} exceeds {tolerance_ns}")
+    if expected_duration_ns is not None and abs(result.duration_ns - expected_duration_ns) > tolerance_ns:
+        status = "FAIL"
+        reasons.append(f"content duration {result.duration_ns} != {expected_duration_ns}")
+    if result.target_duration_ns is not None and result.duration_ns > result.target_duration_ns:
+        status = "FAIL"
+        reasons.append(f"content duration {result.duration_ns} exceeds target {result.target_duration_ns}")
     return {"status": status, "reasons": reasons, "av_sync_tolerance_ns": tolerance_ns}

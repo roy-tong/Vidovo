@@ -64,12 +64,15 @@ class JobService:
             return
         self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
         try:
-            result = self.executor(
-                job,
-                self._job_directory(job_id),
-                lambda: self.get_job(job_id).cancel_requested,
-                lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
-            )
+            from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
+
+            with bind_model_call_budget(model_call_budget_for_job(job)):
+                result = self.executor(
+                    job,
+                    self._job_directory(job_id),
+                    lambda: self.get_job(job_id).cancel_requested,
+                    lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
+                )
             if self.get_job(job_id).cancel_requested:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
                 return
@@ -117,12 +120,69 @@ class JobService:
         raise KeyError(f"unknown artifact {artifact_id} for job {job_id}")
 
     def review_candidates(self, job_id: str, decisions: Dict[str, str]) -> dict:
-        from uep.review import review_candidates
+        from agent360.selection import apply_human_candidate_review
 
         job = self.get_job(job_id)
-        artifact = next(artifact for artifact in job.artifacts if artifact.kind == "candidate_pool")
-        report = review_candidates(Path(artifact.uri), decisions)
-        job.stage_refs["reviewed"] = "true"
+        if job.status != "DELIVERED":
+            raise ValueError(
+                f"candidate review requires DELIVERED job; current status is {job.status}"
+            )
+        if job.mode == "edit":
+            from agent360.review_pipeline import apply_candidate_review
+
+            report = apply_candidate_review(
+                job,
+                self._job_directory(job_id),
+                decisions,
+            )
+        else:
+            pool_artifacts = [
+                artifact for artifact in job.artifacts if artifact.kind == "candidate_pool"
+            ]
+            pools = [
+                json.loads(Path(artifact.uri).read_text(encoding="utf-8"))
+                for artifact in pool_artifacts
+            ]
+            known = {
+                key
+                for pool in pools
+                for candidate in pool["candidates"]
+                for key in (candidate["candidate_id"], candidate.get("review_id"))
+                if key
+            }
+            unknown = sorted(set(decisions) - known)
+            if unknown:
+                raise ValueError(f"unknown candidates: {', '.join(unknown)}")
+            reports = []
+            for artifact, pool in zip(pool_artifacts, pools):
+                keys = {
+                    key
+                    for candidate in pool["candidates"]
+                    for key in (candidate["candidate_id"], candidate.get("review_id"))
+                    if key
+                }
+                local_decisions = {
+                    key: value for key, value in decisions.items() if key in keys
+                }
+                reports.append(
+                    apply_human_candidate_review(Path(artifact.uri), local_decisions)
+                    if local_decisions
+                    else pool
+                )
+            report = reports[0] if len(reports) == 1 else {
+                "candidates": [
+                    candidate for value in reports for candidate in value["candidates"]
+                ],
+                "selected_highlights": [
+                    candidate
+                    for value in reports
+                    for candidate in value["selected_highlights"]
+                ],
+                "pools": reports,
+            }
+            report = {**report, "render_status": "NOT_REQUESTED"}
+        if job.mode == "discovery":
+            job.stage_refs["reviewed"] = "true"
         self._write(job)
         return report
 

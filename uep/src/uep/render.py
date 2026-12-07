@@ -9,6 +9,7 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 
+from uep.encoding import ffmpeg_identity, video_encoder_arguments
 from uep.project import RenderRecipe, sha256_file
 from uep.reproject import estimate_effective_horizontal_samples, render_perspective
 from uep.spatial import VirtualCamera
@@ -55,6 +56,7 @@ def render_shot(
         if (
             sidecar.get("render_recipe_sha256") == recipe_hash
             and sidecar.get("output_sha256") == sha256_file(output_path)
+            and all(sidecar.get(key) == value for key, value in ffmpeg_identity().items())
         ):
             return RenderResult(
                 output_path=output_path,
@@ -91,12 +93,7 @@ def render_shot(
         "-an",
         "-frames:v",
         str(frame_count),
-        "-c:v",
-        recipe.codec,
-        "-preset",
-        "medium",
-        "-crf",
-        "18",
+        *video_encoder_arguments(recipe.codec),
         "-pix_fmt",
         recipe.pixel_format,
         "-movflags",
@@ -138,7 +135,7 @@ def render_shot(
         "frame_count": frame_count,
         "backend": recipe.backend,
         "backend_version": recipe.backend_version,
-        "ffmpeg_version": _ffmpeg_version(),
+        **ffmpeg_identity(),
         "effective_horizontal_samples": effective_samples,
         "audio": "NOT_PRESENT_IN_SYNTHETIC_SOURCE",
     }

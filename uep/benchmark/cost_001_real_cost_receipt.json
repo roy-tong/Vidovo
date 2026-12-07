@@ -1,0 +1,57 @@
+{
+  "schema": "vidovo.cost-001-real-cost-receipt/1",
+  "task_id": "COST-001",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T14:50:17+08:00",
+  "updated_at": "2026-12-06T18:45:04+08:00",
+  "scope": "REAL_PROVIDER_USAGE_MEASURED_MONETARY_COST_BLOCKED",
+  "real_task_cost": {
+    "status": "USAGE_MEASURED_MONETARY_COST_BLOCKED",
+    "reason": "Five authorized real OpenAI gpt-6.2-sol calls produced usage and latency receipts, but no price or billing evidence was supplied.",
+    "provider": "openai",
+    "model": "gpt-6.2-sol",
+    "vlm_calls": 5,
+    "tokens": {
+      "input_tokens": 158647,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 703,
+      "reasoning_output_tokens": 105
+    },
+    "monetary_cost": "BLOCKED_NO_PRICE_EVIDENCE",
+    "currency": "NOT_SELECTED",
+    "cost_usd": null,
+    "wall_clock_time": {
+      "provider_latency_seconds_total": 83.13727504198323,
+      "scope": "Sum of five successful adapter-measured call latencies, not an end-to-end source-task benchmark."
+    },
+    "disk": "NOT_MEASURED",
+    "per_source_hour_report": "NOT_RUN",
+    "local_compute_configuration": "NOT_CAPTURED_FOR_AN_END_TO_END_REAL_TASK"
+  },
+  "synthetic_unit_regression": {
+    "command": ".venv/bin/python -m pytest 360-agent/tests/test_real_provider_contract.py 360-agent/tests/test_active_perception.py 360-agent/tests/test_cost.py -q",
+    "status": "PASS",
+    "tests_collected": 19,
+    "tests_passed": 19,
+    "tests_failed": 0,
+    "evidence_class": "FAKE_SUBPROCESS_AND_SYNTHETIC_UNIT_REGRESSION",
+    "real_api_calls_in_unit_tests": 0
+  },
+  "real_provider_calls": 5,
+  "media_or_evidence_uploads": 5,
+  "upload_scope": {
+    "derived_frame_submissions": 5,
+    "unique_derived_frames": 2,
+    "original_video": 0,
+    "audio": 0
+  },
+  "tracked_evidence": "docs/evidence/professional-discovery/codex-cli-real-provider.json",
+  "required_inputs_to_unblock": [
+    "Provide actual billing currency and provider price or invoice evidence; do not infer monetary cost from token counts.",
+    "Provide an authorized real workload with a defined source-material duration and fixed analysis recipe.",
+    "Measure end-to-end wall clock, local compute, and disk during that real workload.",
+    "Generate the per-source-hour report from measured real-run values only."
+  ],
+  "comparison_policy": "No quality benefit or commercial claim is made from this connectivity smoke. Any future stop condition must use a real comparison rather than additional calls intended to manufacture benefit."
+}

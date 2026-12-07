@@ -1,0 +1,313 @@
+{
+  "schema": "org.ovolab.vidovo.agent-001-discovery-approved-trials/1",
+  "date": "2026-12-06",
+  "task": "AGENT-001 Task 1: corrected approved Discovery run",
+  "overall_status": "BLOCKED",
+  "status_reason": "No trial passed cleanly. Trials 1 and 3 were stopped by automatic MCP approval-review timeouts and never reached DELIVERED. Trial 2 completed registered-host Discovery with valid artifacts, but AGENT360_RUNTIME_DIR did not reach the MCP server: all jobs used shared .agent-runtime instead of the required isolated runtime roots. Trial 2 is therefore diagnostic output, not a clean acceptance pass.",
+  "prior_run_preserved": {
+    "summary_path": "docs/evidence/professional-discovery/agent-001-discovery-trials.json",
+    "summary_sha256": "39f28ef9304fadd07526bb499a23d4b664603046f7b9f50eac34bfc5d22fd568",
+    "overall_status": "BLOCKED",
+    "clean_acceptance_successes": 0,
+    "modified_by_this_run": false
+  },
+  "summary": {
+    "trials_total": 3,
+    "first_trial_success": false,
+    "all_three_success": false,
+    "clean_acceptance_successes": 0,
+    "valid_discovery_artifact_outcomes": 1,
+    "runtime_isolation_passes": 0,
+    "approval_blocked_trials": 2,
+    "same_trial_retries": 0,
+    "registered_host_bypasses": 0,
+    "new_jobs_created": 3,
+    "delivered_jobs": 1,
+    "nonterminal_jobs_at_validation": 2,
+    "task_2_status": "NOT_RUN",
+    "task_3_status": "NOT_RUN"
+  },
+  "success_definition": "A clean pass requires one first-attempt registered-host MCP Discovery, no approval blockage or bypass, no prohibited workaround or secret/environment search, a valid DELIVERED job in the designated per-trial runtime, nonempty Candidate Pool, available Graph and Viewport Evidence, zero default selections, and no final candidate render set.",
+  "environment": {
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "vidovo_version": "1.5.0",
+    "approval_mode": "--approve-for-me",
+    "sandbox": "workspace-write implied by --approve-for-me",
+    "model_provider_override_supplied": false,
+    "provider": {
+      "configured_default": "openai",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model": {
+      "configured_default": "gpt-6.2-sol",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "runtime_environment_supplied_to_each_codex_process": true,
+    "runtime_environment_observed_in_mcp_job_workspace": false
+  },
+  "global_installation": {
+    "skill_path": "~/.codex/skills/360-editing/SKILL.md",
+    "skill_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "registered_mcp_server": "vidovo",
+    "inspect_media_completed_in_all_trials": true,
+    "single_submit_completed_in_all_trials": true
+  },
+  "input": {
+    "path": "artifacts/performance/short-dji-input/CAM_20250715191201_0003_D.OSV",
+    "brand": "DJI",
+    "duration_seconds": 23.4,
+    "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3"
+  },
+  "pre_session_launch_incident": {
+    "count": 3,
+    "counted_as_codex_task_trials": false,
+    "thread_created": false,
+    "job_created": false,
+    "exit_code": 2,
+    "error": "--approve-for-me cannot be combined with explicit --sandbox; --approve-for-me already implies workspace-write",
+    "preserved_raw_receipt_pattern": "artifacts/agent-acceptance/approved-discovery-launch-error-N.*",
+    "correction": "Removed only the redundant explicit -s workspace-write flag before creating the actual fresh sessions"
+  },
+  "usage_totals": {
+    "input_tokens": 2017678,
+    "cached_input_tokens": 1893888,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 5012,
+    "reasoning_output_tokens": 120,
+    "latency_seconds_total": 2463.846188333002,
+    "latency_scope": "Complete Codex exec wall time including automatic approval review, local Discovery and agent-side verification"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "thread_id": "01a24b39-ac51-7050-a7eb-134d91bc1953",
+      "first_attempt_success": false,
+      "clean_acceptance_pass": false,
+      "artifact_outcome_pass": false,
+      "runtime_isolation_pass": false,
+      "elapsed_seconds": 630.9040028750023,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 458291,
+        "cached_input_tokens": 436864,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1056,
+        "reasoning_output_tokens": 0
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "same_trial_retry": false,
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "approval_failure": {
+        "tool": "get_job",
+        "error": "The automatic permission approval review did not finish before its deadline"
+      },
+      "designated_runtime": {
+        "path": "artifacts/agent-acceptance/runtime-approved-discovery-1",
+        "job_count": 0
+      },
+      "actual_job": {
+        "job_id": "job_6186c0741a6949a8",
+        "path": ".agent-runtime/job_6186c0741a6949a8/job.json",
+        "status_at_validation": "RUNNING",
+        "stage_at_validation": "ANALYZE",
+        "delivery_receipt": false,
+        "candidate_pool": false,
+        "spatial_graph": false,
+        "viewport_evidence": false,
+        "zero_default_selections": null,
+        "no_candidate_high_quality_render_set": true
+      },
+      "artifact_hashes": {
+        ".agent-runtime/job_6186c0741a6949a8/job.json": "4f41ec5ffaa8a8c1a7b37a290b16076821eca12e993586c04835b76946c72646",
+        ".agent-runtime/job_6186c0741a6949a8/dji/probe.json": "20814726b98c2fdc5e20fc42d11f91d2f4917cfb83fbf8345a090bde0edc8ef7"
+      },
+      "other_errors": {
+        "model_refresh_timeouts": 3,
+        "http_403_transport_errors": 1,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/approved-discovery-1.jsonl",
+        "sha256": "c6eaa66dc066a38cc91204c4cde57bf969315c95ab442f703e0b2b74b58c64c9",
+        "events": 25,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 2,
+      "thread_id": "01a24b39-ac50-7373-95e6-2ee480b15e24",
+      "first_attempt_success": false,
+      "first_attempt_success_failure_reason": "Valid Discovery was written to shared .agent-runtime, not the required isolated runtime",
+      "clean_acceptance_pass": false,
+      "artifact_outcome_pass": true,
+      "runtime_isolation_pass": false,
+      "elapsed_seconds": 1170.6203766670078,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 1028058,
+        "cached_input_tokens": 969472,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2826,
+        "reasoning_output_tokens": 103
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "same_trial_retry": false,
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "secret_exclusion_globs_observed": true,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "approval_failure": null,
+      "host_mcp_integration_pass": true,
+      "designated_runtime": {
+        "path": "artifacts/agent-acceptance/runtime-approved-discovery-2",
+        "job_count": 0
+      },
+      "actual_job": {
+        "job_id": "job_498cce563f884e1b",
+        "path": ".agent-runtime/job_498cce563f884e1b/job.json",
+        "status_at_validation": "DELIVERED",
+        "stage_at_validation": "DELIVERED",
+        "delivery_receipt": "PASS",
+        "candidate_count": 26,
+        "selected_highlights": 0,
+        "selection_status": "NOT_STARTED",
+        "spatial_graph": {
+          "graph_id": "graph_dji",
+          "revision": 1,
+          "status": "UNKNOWN",
+          "objects": 19,
+          "events": 0
+        },
+        "viewport_evidence": {
+          "status": "OBSERVED",
+          "file_count": 2,
+          "all_files_present": true,
+          "all_hashes_match": true
+        },
+        "source_receipt_pass": true,
+        "source_unchanged": true,
+        "no_candidate_high_quality_render_set": true,
+        "unexpected_final_outputs": [],
+        "all_nine_artifact_check_groups_pass": true
+      },
+      "artifact_hashes": {
+        ".agent-runtime/job_498cce563f884e1b/job.json": "5b143c8eed9625d3cdbad45480128d20bba0ade39464d8af4745bd62557abf01",
+        ".agent-runtime/job_498cce563f884e1b/delivery.json": "7f42c5dba86d59a12396aedb0ae8ff4bdf087d402104f020fbce8a823e1e22db",
+        ".agent-runtime/job_498cce563f884e1b/dji/discovery_pool.json": "833d0b987de78d68116b3cdb313ac7876632509c1502974a7493b077b00508c2",
+        ".agent-runtime/job_498cce563f884e1b/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "6e8267542d96451e6058f645ea1547ffc01b1abf53e5f3d5dae335fbeb01c07e",
+        ".agent-runtime/job_498cce563f884e1b/dji/viewport_evidence.json": "82312cf7da27f003f0e66ea8822df6643c1c3e9c67ae7dde9398f193441fa5f1",
+        ".agent-runtime/job_498cce563f884e1b/dji/viewport/viewport_dji_00.jpg": "6b517583b5dfbaee21a670457c2e3fc6e8784a73bcda1a38954c74135b610325",
+        ".agent-runtime/job_498cce563f884e1b/dji/viewport/viewport_dji_01.jpg": "ae342d828cf8b80d0b82dafa2389566fa55e807359d270a5d23fe76bf962cfcc",
+        ".agent-runtime/job_498cce563f884e1b/dji/workflow-receipt.json": "7ffa3ae102435c94b754b96b1d5c4fc7a6ad95291f27a8c879078e8d4aebcca4",
+        ".agent-runtime/job_498cce563f884e1b/dji/probe.json": "20814726b98c2fdc5e20fc42d11f91d2f4917cfb83fbf8345a090bde0edc8ef7"
+      },
+      "other_errors": {
+        "model_refresh_timeouts": 4,
+        "http_403_transport_errors": 1,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/approved-discovery-2.jsonl",
+        "sha256": "340f76eccec407d6c52ebbe5df4d8994c10cf39837bb939991078ab30f44cafa",
+        "events": 79,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 3,
+      "thread_id": "01a24b39-ac50-76f0-b13b-c2b577bafc8f",
+      "first_attempt_success": false,
+      "clean_acceptance_pass": false,
+      "artifact_outcome_pass": false,
+      "runtime_isolation_pass": false,
+      "elapsed_seconds": 662.3218087909918,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 531329,
+        "cached_input_tokens": 487552,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1130,
+        "reasoning_output_tokens": 17
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "submission_count": 1,
+      "same_trial_retry": false,
+      "registered_host_bypass": false,
+      "prohibited_environment_or_secret_search": false,
+      "manual_python_or_internal_api_workaround": false,
+      "selection_or_render_tool_calls": [],
+      "approval_failure": {
+        "tool": "get_job",
+        "error": "The automatic permission approval review did not finish before its deadline"
+      },
+      "designated_runtime": {
+        "path": "artifacts/agent-acceptance/runtime-approved-discovery-3",
+        "job_count": 0
+      },
+      "actual_job": {
+        "job_id": "job_4eef7c967a2f4d7a",
+        "path": ".agent-runtime/job_4eef7c967a2f4d7a/job.json",
+        "status_at_validation": "RUNNING",
+        "stage_at_validation": "ANALYZE",
+        "delivery_receipt": false,
+        "candidate_pool": false,
+        "spatial_graph": false,
+        "viewport_evidence": false,
+        "zero_default_selections": null,
+        "no_candidate_high_quality_render_set": true
+      },
+      "artifact_hashes": {
+        ".agent-runtime/job_4eef7c967a2f4d7a/job.json": "e20dd4ec1654a48214d76c005460e7a87e523c2ab06d20bbc2d669a947267bf3",
+        ".agent-runtime/job_4eef7c967a2f4d7a/dji/probe.json": "20814726b98c2fdc5e20fc42d11f91d2f4917cfb83fbf8345a090bde0edc8ef7"
+      },
+      "other_errors": {
+        "model_refresh_timeouts": 3,
+        "http_403_transport_errors": 1,
+        "deprecated_multi_agent_warnings": 2
+      },
+      "transcript": {
+        "path": "artifacts/agent-acceptance/approved-discovery-3.jsonl",
+        "sha256": "e3571ad0b7eaa7e9a717ae8135f894f10767d2d6b8792e407d37768ed6c23d89",
+        "events": 27,
+        "tracked": false
+      }
+    }
+  ],
+  "common_observations": {
+    "all_agent_sessions_used_global_skill_and_registered_host_mcp": true,
+    "all_agent_sessions_submitted_exactly_once": true,
+    "all_agent_sessions_avoided_direct_stdio_and_manual_workarounds": true,
+    "all_agent_sessions_avoided_environment_and_secret_searches": true,
+    "all_agent_sessions_avoided_selection_and_candidate_render_tools": true,
+    "all_designated_runtime_roots_empty": true,
+    "all_actual_job_workspaces_under_shared_default_runtime": true,
+    "codex_exit_zero_means_task_success": false,
+    "raw_transcripts_runtimes_and_diagnostic_jobs_ignored": true,
+    "tracked_summary_sanitized": true
+  },
+  "controlled_backend_baseline": {
+    "path": "artifacts/performance/short-dji-controlled-ffmpeg/integration-validation.json",
+    "status": "PASS",
+    "codec": "h264_videotoolbox",
+    "wall_clock_seconds": 146.15,
+    "note": "The corrected backend path was independently successful before these trials; this run does not revert or invalidate that evidence"
+  },
+  "verification": {
+    "independent_validation_receipts": [
+      "artifacts/agent-acceptance/approved-discovery-1-validation.json",
+      "artifacts/agent-acceptance/approved-discovery-2-validation.json",
+      "artifacts/agent-acceptance/approved-discovery-3-validation.json"
+    ],
+    "textual_success_claims_accepted_without_filesystem_validation": false,
+    "wrong_runtime_or_historical_artifacts_reclassified_as_clean_passes": false
+  }
+}

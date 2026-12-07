@@ -10,25 +10,57 @@ def _media_href(root: Path, path: Path) -> str:
     return quote(os.path.relpath(path.resolve(), root).replace(os.sep, "/"))
 
 
-def write_review_report(output_path: Path, shots: list, reel, candidates: list) -> Path:
+def _candidate_evidence(output_path: Path, candidate: dict) -> str:
+    refs = candidate.get("evidence_refs") or []
+    if not refs:
+        return "无"
+    filename = Path(refs[0]).name
+    evidence = output_path.parent / refs[0]
+    if not evidence.is_file():
+        matches = sorted((output_path.parent / "assets").glob(f"*/{filename}"))
+        evidence = matches[0] if matches else evidence
+    if not evidence.is_file():
+        return "证据缺失"
+    href = _media_href(output_path.parent, evidence)
+    return f'<a href="{href}">联系表</a>'
+
+
+def write_review_report(
+    output_path: Path,
+    shots: list,
+    reel,
+    candidates: list,
+    delivery_status: str | None = None,
+) -> Path:
     cards = []
     for shot in shots:
         quality = shot["quality"]
+        mean_absolute_error = quality.get("mean_absolute_error")
+        mae_text = f"{mean_absolute_error:.4f}" if mean_absolute_error is not None else "UNAVAILABLE"
         cards.append(
             f"""<article class="shot">
   <h3>{html.escape(shot['candidate_id'])} · {shot['frame_count']} 帧</h3>
   <video controls playsinline preload="metadata" src="{_media_href(output_path.parent, Path(shot['output']))}"></video>
   <p>状态：{shot['status']} · 缓存：{shot['cached']}</p>
-  <details><summary>技术回执</summary><p>平均绝对误差 {quality['mean_absolute_error']:.4f} / 255；音画时长差 {quality['av_duration_delta_ns']} ns。</p></details>
+  <details><summary>质量回执</summary><p>平均绝对误差 {mae_text} / 255；音画时长差 {quality['av_duration_delta_ns']} ns。</p></details>
 </article>"""
         )
     candidate_rows = "".join(
         f"<tr><td>{html.escape(candidate['candidate_id'])}</td><td>{html.escape(candidate['event']['type'])}</td>"
         f"<td>{html.escape(candidate['status'])}</td><td>{candidate['source_range_ns'][0] / 1e9:.2f}–{candidate['source_range_ns'][1] / 1e9:.2f}s</td>"
-        f"<td><a href=\"{_media_href(output_path.parent, output_path.parent / candidate['evidence_refs'][0])}\">联系表</a></td></tr>"
+        f"<td>{_candidate_evidence(output_path, candidate)}</td></tr>"
         for candidate in candidates
     )
     note = f"<p class=\"note\">{html.escape(reel.note)}</p>" if reel.note else ""
+    quality_statuses = [shot.get("quality", {}).get("status") for shot in shots]
+    if delivery_status not in (None, "PASS", "WARNING"):
+        validation_status = "未通过验证"
+    elif not all(status in ("PASS", "WARNING") for status in quality_statuses):
+        validation_status = "未通过验证"
+    elif delivery_status == "WARNING" or any(status == "WARNING" for status in quality_statuses):
+        validation_status = "通过（有警告）"
+    else:
+        validation_status = "已验证"
     document = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -52,7 +84,7 @@ a {{ color:#8fc7ff; }}
 </head>
 <body><main>
 <h1>360 Editing Review</h1>
-<div class="summary"><span>独立镜头：{len(shots)}</span><span>合集：{reel.shot_count} 个镜头 / {reel.duration_ns / 1e9:.3f} 秒</span><span>状态：已验证</span></div>
+<div class="summary"><span>独立镜头：{len(shots)}</span><span>合集：{reel.shot_count} 个镜头 / {reel.duration_ns / 1e9:.3f} 秒</span><span>状态：{validation_status}</span></div>
 {note}
 <h2>独立镜头</h2>
 <section class="shots">{''.join(cards)}</section>

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from datetime import datetime, timezone
 from typing import List, Literal, Optional, Tuple
 
@@ -25,7 +26,7 @@ class Observation(GraphModel):
     observation_id: str
     media_time_ns: int = Field(ge=0)
     direction_xyz: Tuple[float, float, float]
-    angular_radius_rad: float = Field(default=0, ge=0)
+    angular_radius_rad: float = Field(default=0, ge=0, le=math.pi)
     observation_type: Literal["DETECTION", "PREDICTION"]
     status: EvidenceStatus
     confidence: Optional[float] = Field(default=None, ge=0, le=1)

@@ -1,0 +1,161 @@
+{
+  "schema": "org.ovolab.vidovo.professional-discovery-work-orders/1",
+  "date": "2026-12-06",
+  "plan": "docs/superpowers/plans/2026-12-06-vidovo-professional-discovery-validation.md",
+  "summary": {
+    "total": 20,
+    "done": 5,
+    "not_done": 15,
+    "local_implementation_complete": true,
+    "local_merge_review": "READY_YES",
+    "local_review_note": "Self-audit and complete controlled-FFmpeg suites pass; independent Codex re-review was unavailable due upstream HTTP 403.",
+    "uep_tests_passed": 124,
+    "agent_tests_passed": 127,
+    "external_release_ready": false
+  },
+  "work_orders": [
+    {
+      "id": "AGENT-001A",
+      "status": "DONE",
+      "scope": "LOCAL_RESEARCH_AND_DEVELOPMENT",
+      "evidence": ["360-agent/src/agent360/resources/360-editing/SKILL.md", "docs/evidence/professional-discovery/final-fix-validation.json"]
+    },
+    {
+      "id": "DISC-003A",
+      "status": "DONE",
+      "scope": "LOCAL_RESEARCH_AND_DEVELOPMENT",
+      "evidence": ["360-agent/src/agent360/candidate_quality.py", "360-agent/tests/test_candidate_quality.py"]
+    },
+    {
+      "id": "DISC-003B",
+      "status": "DONE",
+      "scope": "LOCAL_RESEARCH_AND_DEVELOPMENT",
+      "evidence": ["360-agent/src/agent360/review_report.py", "360-agent/tests/test_mcp_planning.py"]
+    },
+    {
+      "id": "EVAL-001A",
+      "status": "DONE",
+      "scope": "LOCAL_ANNOTATION_GUIDE_AND_PREFLIGHT",
+      "evidence": ["uep/fixtures/benchmark/annotation_guide.md", "docs/evidence/professional-discovery/user-research-protocol.md"]
+    },
+    {
+      "id": "EVAL-001",
+      "status": "BLOCKED",
+      "missing": "Two independent human annotations, adjudication, coverage confirmation and validated real-Gold manifest",
+      "evidence": ["uep/benchmark/eval_001_real_gold_receipt.json", "docs/evidence/professional-discovery/external-input-requirements.md", "docs/evidence/professional-discovery/expanded-dataset-inventory.json"]
+    },
+    {
+      "id": "ACTIVE-001",
+      "status": "PARTIAL",
+      "missing": "Direct provider abstain was not naturally observed; retention/revocation scope and external acceptance remain open. Real OpenAI frame-only smoke, stop/request_more, token and latency evidence passed.",
+      "evidence": ["uep/benchmark/active_001_real_provider_receipt.json", "docs/evidence/professional-discovery/codex-cli-real-provider.json", ".superpowers/sdd/real-provider-report.md"]
+    },
+    {
+      "id": "EVAL-002",
+      "status": "BLOCKED",
+      "missing": "Validated real human Gold Set and frozen same-model A-E evaluation; smoke calls are not evaluation evidence",
+      "evidence": ["uep/benchmark/eval_002_perception_receipt.json", "docs/evidence/professional-discovery/external-input-requirements.md"]
+    },
+    {
+      "id": "COST-001",
+      "status": "BLOCKED",
+      "missing": "Actual provider price/invoice evidence and end-to-end authorized workload compute, disk and per-source-hour cost measurements; real call tokens/latency are now measured",
+      "evidence": ["uep/benchmark/cost_001_real_cost_receipt.json", "docs/evidence/professional-discovery/codex-cli-real-provider.json"]
+    },
+    {
+      "id": "EVAL-003",
+      "status": "BLOCKED",
+      "missing": "Frozen real A-E outputs, human best viewpoints and randomized human blind review",
+      "evidence": ["uep/benchmark/eval_003_shot_planning_receipt.json"]
+    },
+    {
+      "id": "PERF-001",
+      "status": "BLOCKED",
+      "missing": "Authorized continuous ten-minute real footage and cold/warm benchmark with parity",
+      "evidence": ["uep/benchmark/perf_001_real_10min_receipt.json", "docs/evidence/professional-discovery/short-dji-run.json", "docs/evidence/professional-discovery/expanded-dataset-inventory.json", "docs/evidence/professional-discovery/expanded-real-discovery-runs.json"]
+    },
+    {
+      "id": "PERF-002",
+      "status": "BLOCKED",
+      "missing": "PERF-001 and authorized continuous one-hour real footage with completion/cancel/recovery/disk/cost runs",
+      "evidence": ["uep/benchmark/perf_002_real_1hour_receipt.json", "docs/evidence/professional-discovery/expanded-dataset-inventory.json"]
+    },
+    {
+      "id": "GPU-001",
+      "status": "BLOCKED",
+      "missing": "Supported GPU and vendor Studio comparison using fixed source and RenderRecipe",
+      "evidence": ["uep/benchmark/gpu_001_backend_receipt.json"]
+    },
+    {
+      "id": "AGENT-001",
+      "status": "DONE",
+      "scope": "GLOBAL_CODEX_NATURAL_LANGUAGE_REGISTERED_MCP_9_OF_9",
+      "aggregate": {
+        "discovery_clean_trials": 3,
+        "shot_plan_fixed_clean_trials": 3,
+        "readback_clean_trials": 3,
+        "total_clean_trials": 9,
+        "global_installation_and_mcp_evidence": "PASS"
+      },
+      "nle_host_verification": "UNCHECKED",
+      "evidence": [
+        "docs/evidence/professional-discovery/agent-001-discovery-trusted-trials.json",
+        "docs/evidence/professional-discovery/agent-001-shot-plan-fixed-trials.json",
+        "docs/evidence/professional-discovery/agent-001-readback-trials.json",
+        ".superpowers/sdd/agent-001-report.md"
+      ]
+    },
+    {
+      "id": "NLE-001",
+      "status": "BLOCKED",
+      "missing": "Real Premiere/Resolve applications and specified OS/version host-matrix execution",
+      "evidence": ["docs/evidence/professional-discovery/external-gates.md"]
+    },
+    {
+      "id": "REL-001",
+      "status": "BLOCKED",
+      "missing": "PERF-002 and formal owner/legal distribution decisions, including actual FFmpeg source offer/package handling and INSV distribution mode; the controlled FFmpeg GPL-binary technical issue is resolved",
+      "evidence": ["docs/evidence/professional-discovery/ffmpeg-lgpl-build.md", "docs/evidence/professional-discovery/validation-summary.json", "docs/evidence/professional-discovery/external-gates.md"]
+    },
+    {
+      "id": "DISC-003",
+      "status": "BLOCKED",
+      "missing": "Real professional Discovery task timing, selection, modification, return-to-source and trust records",
+      "evidence": ["docs/evidence/professional-discovery/user-research-protocol.md"]
+    },
+    {
+      "id": "USER-001",
+      "status": "BLOCKED",
+      "missing": "Five actual target creators, consent, authorized footage, manual baseline and three task records each",
+      "evidence": ["docs/evidence/professional-discovery/user-research-protocol.md"]
+    },
+    {
+      "id": "USER-002",
+      "status": "BLOCKED",
+      "decision": "NOT_MADE",
+      "missing": "USER-001, required engineering Gates, commercial constraints and preregistered stakeholder-signed thresholds",
+      "evidence": ["docs/vidovo-v20-preregistered-validation.md"]
+    },
+    {
+      "id": "DATA-001",
+      "status": "BLOCKED",
+      "release_state": "NOT_RELEASED",
+      "missing": "Actual user authorization, withdrawal/deletion/retention policy and separate preference-versus-quality implementation",
+      "evidence": ["docs/vidovo-v20-preregistered-validation.md"]
+    },
+    {
+      "id": "REL-002",
+      "status": "BLOCKED",
+      "missing": "REL-001, USER-002 and real installer upgrade/rollback validation with formal release approval",
+      "evidence": ["docs/evidence/professional-discovery/external-gates.md"]
+    }
+  ],
+  "non_substitution_rules": [
+    "Synthetic fixtures and test providers do not complete real VLM or Gold Gates",
+    "Short footage does not complete ten-minute or one-hour Gates",
+    "File-level OTIO/XML readback does not complete real NLE host Gates",
+    "Project-local Skill installation does not complete global Codex acceptance",
+    "Agent self-testing does not complete five-person research or commercial validation",
+    "Technical license inventory does not constitute legal or owner approval"
+  ]
+}

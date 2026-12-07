@@ -1,11 +1,13 @@
+import json
 import math
 import subprocess
+from pathlib import Path
 
 import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 
-from uep.project import RenderRecipe, model_sha256
+from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.render import render_shot
 from uep.spatial import VirtualCamera, VirtualCameraKeyframe
 
@@ -45,6 +47,7 @@ def _recipe(camera, asset_sha256):
         output_height=64,
         frame_rate_num=2,
         frame_rate_den=1,
+        codec="h264_videotoolbox",
         backend="cpu-reference",
         backend_version="0.1.0",
     )
@@ -92,3 +95,39 @@ def test_recipe_hash_covers_camera_trajectory_and_source():
 
     assert _recipe(first_camera, "a" * 64).content_sha256() != _recipe(second_camera, "a" * 64).content_sha256()
     assert _recipe(first_camera, "a" * 64).content_sha256() != _recipe(first_camera, "b" * 64).content_sha256()
+
+
+def test_controlled_ffmpeg_identity_includes_version_path_and_binary_hash():
+    from uep.encoding import ffmpeg_identity
+
+    identity = ffmpeg_identity()
+
+    assert identity["ffmpeg_executable"] == str(Path(imageio_ffmpeg.get_ffmpeg_exe()).resolve())
+    assert identity["ffmpeg_version"].startswith("ffmpeg version")
+    assert identity["ffmpeg_sha256"] == sha256_file(Path(imageio_ffmpeg.get_ffmpeg_exe()))
+
+
+def test_render_cache_rejects_old_sidecar_and_changed_ffmpeg_binary(tmp_path):
+    source = tmp_path / "sphere.png"
+    Image.fromarray(np.zeros((32, 64, 3), dtype=np.uint8)).save(source)
+    camera = _camera()
+    recipe = _recipe(camera, "a" * 64)
+    output = tmp_path / "shot.mp4"
+    render_shot(source, camera, recipe, output)
+    sidecar_path = output.with_suffix(output.suffix + ".json")
+
+    sidecar = json.loads(sidecar_path.read_text())
+    for key in ("ffmpeg_executable", "ffmpeg_version", "ffmpeg_sha256"):
+        sidecar.pop(key, None)
+    sidecar_path.write_text(json.dumps(sidecar))
+    old_sidecar_result = render_shot(source, camera, recipe, output)
+
+    sidecar = json.loads(sidecar_path.read_text())
+    sidecar["ffmpeg_sha256"] = "0" * 64
+    sidecar_path.write_text(json.dumps(sidecar))
+    changed_ffmpeg_result = render_shot(source, camera, recipe, output)
+
+    assert old_sidecar_result.cached is False
+    assert changed_ffmpeg_result.cached is False
+    final_sidecar = json.loads(sidecar_path.read_text())
+    assert final_sidecar["ffmpeg_sha256"] == sha256_file(Path(imageio_ffmpeg.get_ffmpeg_exe()))

@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from uep.encoding import default_video_codec
 from uep.project import (
     Asset,
     RenderRecipe,
@@ -71,6 +72,7 @@ def create_demo_project(
         output_height=height,
         frame_rate_num=frame_rate,
         frame_rate_den=1,
+        codec=default_video_codec(),
         backend="cpu-reference",
         backend_version="0.1.0",
         color={"space": "sRGB", "intent": "synthetic-only"},

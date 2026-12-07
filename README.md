@@ -1,17 +1,19 @@
 # OVO Lab · Vidovo
 
-Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.5.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
+Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.5.1 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
 产品统一使用 **OVO Lab · Vidovo**；`360agent`、`agent360`、`360-editing` 和 `360-agent/` 暂作为兼容技术标识保留，不改变两个代码仓库的单向依赖关系。
 
 - [架构决策与 V1.2 冻结边界](docs/vidovo-architecture-decisions.md)
 - [当前进展与优化审计](docs/vidovo-progress-review.md)
 - [新架构路线与版本工单](docs/vidovo-roadmap-and-backlog.md)
-- [下一阶段实施计划](docs/superpowers/plans/2026-12-06-vidovo-spatial-foundation.md)
+- [v1.5.1 架构收敛计划](docs/superpowers/plans/2026-12-06-vidovo-v151-convergence.md)
+- [专业 Discovery 研究与证据](docs/vidovo-professional-discovery-evidence.md)
+- [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)
 
 ## 安装
 
-要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon，第三方 DJI/Insta360 后端需保留在项目的 `third_party` 目录中。
+要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon。源码安装时第三方 DJI/Insta360 后端可保留在项目 `third_party`；wheel/非 editable 安装不在项目根目录，必须用 `OSVTOOL_CLI` 与 `INSV_STUDIO_CLI` 指向实际可执行文件。`vidovo doctor` 会报告解析结果，而不是静态声称后端可用。
 
 ```bash
 python3.12 -m venv .venv
@@ -30,6 +32,23 @@ python3.12 -m venv .venv
 
 `doctor` 检查运行目录、依赖、实际 FFmpeg 路径、隐私和分发风险，不会把未执行的原厂软件验收标记为通过。
 
+## 本地产品壳
+
+```bash
+# 仅本机访问
+.venv/bin/vidovo serve --host 127.0.0.1 --port 8765
+
+# 远程/局域网访问：必须显式 allowlist，并从环境变量读取令牌
+export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
+.venv/bin/vidovo serve \
+  --host 0.0.0.0 --port 8765 \
+  --allow-remote \
+  --public-host studio.local \
+  --auth-token-env VIDOVO_AUTH_TOKEN
+```
+
+远程模式必须提供 `--auth-token` 或 `--auth-token-env`；通配绑定 `0.0.0.0/::` 还必须提供至少一个可重复的 `--public-host`，且 Host 只允许 allowlist 中的名称（本机访问同样需要把实际 Host 加入）。所有远程 API 使用 Bearer token 或 `X-Vidovo-Token`。命令行 `--auth-token` 会进入 shell history 和进程参数，优先使用环境变量；远程模式当前是明文 HTTP，只应在受信网络使用，跨网络部署需自行加 TLS 反向代理。页面 remote 模式仅在当前标签页的 `sessionStorage` 保存令牌，远程视频/下载通过浏览器内存缓冲，默认单文件上限 256 MB。
+
 ## 剪辑与工程交付
 
 ```bash
@@ -43,7 +62,11 @@ python3.12 -m venv .venv
 .venv/bin/360agent edit ./samples/camera_raw --uep
 ```
 
-任务产物默认写入 `.agent-runtime`，可通过 `AGENT360_RUNTIME_DIR` 修改。候选审查只保存选择状态，不会自动重新渲染。
+默认 Edit 处理完整素材，按 Segment 分析并支持 checkpoint 恢复；自动选择保持 `INFERRED`，人工审核后才标记 `HUMAN_VERIFIED`。Edit job 的候选审查会创建新工程版本，只复用未变化的 Shot，并只重渲新选或修改的 Shot；Creative Discovery 按 ADR 只保存候选，不自动触发渲染。
+
+专业 Discovery 的 CandidateReview 使用四级查询相关性、显式拒绝原因和 nDCG@k；Shot Plan 可生成独立 Review HTML。Edit / Stream / RAW 缓存同时记录编码器参数和 FFmpeg executable/version/SHA-256，编码默认在 macOS 使用 VideoToolbox、其他平台使用 libx264。Codex CLI VLM 是显式云 Provider，默认不上传，调用前需要帧级授权、Job 预算和脱敏审计。
+
+任务产物默认写入 `.agent-runtime`，可通过 `AGENT360_RUNTIME_DIR` 修改。Technical QA、真实视觉 Parity、客观 Perceptual QA 与 Editorial QA 分开记录；Editorial QA 在缺少人工评价时保持 `UNCHECKED`。
 
 ## 工程回读与重新取景
 
@@ -80,5 +103,7 @@ python3.12 -m venv .venv
 
 - Premiere、Resolve 和 Final Cut 的宿主内验收仍为 `UNCHECKED`，除非存在对应真实软件回执。
 - 不支持任意 NLE 工程的无损三方合并。
-- VLM 未配置时返回 `UNAVAILABLE`，视觉变化、传感器运动和颜色轨迹不是语义事件标签。
-- FFmpeg 与 INSV Studio 的分发许可证必须单独审计；本地可运行不代表获得商业分发授权。
+- VLM 未配置时返回 `UNAVAILABLE`，视觉变化、传感器运动和颜色轨迹不是语义事件标签。Codex CLI 是显式云 Provider，必须有帧级授权、预算和审计路径。
+- 受控 FFmpeg 9.0.3 LGPL-only 构建脚本与许可证据在 `tools/ffmpeg/`、`docs/evidence/professional-discovery/`；构建成功不等于正式发布批准。
+- FFmpeg 与 INSV Studio 的实际分发模式、对应源码提供和法务决定必须单独审计；本地可运行不代表获得商业分发授权。
+- 真实 NLE 宿主、10 分钟/1 小时素材、GPU 对照、双人 Gold/MOS、真实用户与商业付费仍未验证。

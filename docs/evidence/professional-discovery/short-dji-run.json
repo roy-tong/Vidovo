@@ -1,0 +1,108 @@
+{
+  "schema": "vidovo.short-dji-normalized-artifact-manifest/1",
+  "scope": "REAL_SHORT_RUN_ONLY",
+  "run": {
+    "job_id": "job_1af2a3d91c8c4371",
+    "status": "DELIVERED",
+    "mode": "discovery",
+    "backend": "OpenOSV 0.6.5",
+    "wall_clock_seconds": 32.64,
+    "user_cpu_seconds": 57.38,
+    "system_cpu_seconds": 2.14,
+    "maximum_resident_set_size_bytes": 1068597248
+  },
+  "source": {
+    "artifact_id": "short_dji_source",
+    "kind": "source_osv",
+    "path": "samples/camera_raw/CAM_20250715191201_0003_D.OSV",
+    "brand": "DJI",
+    "duration_seconds": 23.4,
+    "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3"
+  },
+  "artifacts": [
+    {
+      "artifact_id": "short_run_receipt",
+      "kind": "performance_receipt",
+      "path": "artifacts/performance/short-dji-runtime-2/short-performance-receipt.json",
+      "bytes": 2534,
+      "sha256": "25036c0ce81a3f9ec656161cdaf485caf786c12c5e0acfbed0ebf3f4e23ab389"
+    },
+    {
+      "artifact_id": "raw_timing_log",
+      "kind": "process_timing_log",
+      "path": "artifacts/performance/short-dji-runtime-2/raw-timing.log",
+      "bytes": 3734,
+      "sha256": "f8017d0872770cd605b8579c9caca00875b5d142716a77002ceff1fac14c4cd9"
+    },
+    {
+      "artifact_id": "job_manifest",
+      "kind": "job_manifest",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/job.json",
+      "bytes": 2904,
+      "sha256": "ec96b777a215954e888cbbe9991da909cc3362781f2ac4c46cfbc46e53b0cc3c"
+    },
+    {
+      "artifact_id": "delivery_receipt",
+      "kind": "discovery_delivery_receipt",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/delivery.json",
+      "bytes": 163,
+      "sha256": "b10bef1d532d76eee9853f2b09c8f2eb144492aaaea0ee4223eec37c17ef8fef"
+    },
+    {
+      "artifact_id": "dji_pool",
+      "kind": "candidate_pool",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/discovery_pool.json",
+      "bytes": 13435,
+      "sha256": "6f49e695fa11900229768f6aae235dd7256d1765226b1b67f35353f7d0a8eaf4"
+    },
+    {
+      "artifact_id": "dji_graph",
+      "kind": "spatial_graph",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+      "bytes": 103577,
+      "sha256": "f0839871afc97782b70acf7cabebd846eb750eb5668565ea1c909fc757ba4839"
+    },
+    {
+      "artifact_id": "dji_viewport",
+      "kind": "viewport_evidence",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/viewport_evidence.json",
+      "bytes": 1134,
+      "sha256": "73d2631050c0f824d64f85f8622e2d6ea6bc30f4c2ea61a8156ef40a1fbe91ee"
+    },
+    {
+      "artifact_id": "workflow_receipt",
+      "kind": "raw_vertical_slice_receipt",
+      "path": "artifacts/performance/short-dji-runtime-2/job_1af2a3d91c8c4371/dji/workflow-receipt.json",
+      "bytes": 1838,
+      "sha256": "ea1274e80e2861024ae0ae964cd6334917dfe38d45498c85201b1a769a6ab7b6"
+    }
+  ],
+  "controlled_ffmpeg_raw_integration": {
+    "status": "PASS",
+    "job_id": "job_261ee272c9bf4a95",
+    "job_status": "DELIVERED",
+    "sphere_encoder": "Lavc63.1.103 h264_videotoolbox",
+    "sphere_frame_count": 50,
+    "source_unchanged": true,
+    "candidate_pool": "PRESENT",
+    "spatial_graph": "PRESENT",
+    "viewport_evidence": "OBSERVED",
+    "per_candidate_mp4_count": 0,
+    "temporary_frame_directories_remaining": 0,
+    "wall_clock_seconds": 146.15,
+    "maximum_resident_set_size_bytes": 1413971968,
+    "evidence": "docs/evidence/professional-discovery/openosv-controlled-ffmpeg-run.json",
+    "scope": "Separate fresh short Discovery run; no long-performance, GPU, or release claim"
+  },
+  "raw_log_portability": {
+    "copy_status": "CENTRALIZED_WITH_SHORT_RUN_ARTIFACTS",
+    "fully_path_portable": false,
+    "note": "The centralized raw log preserves historical absolute runtime paths. This tracked manifest supplies normalized repository-relative identities and hashes; it does not rewrite the raw receipt."
+  },
+  "gate_scope": {
+    "real_10_minute_gate": "BLOCKED",
+    "real_10_minute_run": "NOT_RUN",
+    "real_1_hour_run": "NOT_RUN",
+    "extrapolation_performed": false
+  }
+}

@@ -73,3 +73,25 @@ def test_segmented_job_can_cancel_and_resume(tmp_path):
     assert cancelled["status"] == "CANCELLED"
     assert resumed["status"] == "DELIVERED"
     assert calls == [0, 1, 2]
+
+
+def test_segmented_job_checks_cancellation_after_every_completed_future(tmp_path):
+    from agent360.segmentation import plan_segments, run_segmented_job
+
+    checkpoint = tmp_path / "checkpoint.json"
+
+    def worker(segment):
+        return {"segment": segment.index}
+
+    cancelled = run_segmented_job(
+        plan_segments(2_000_000_000, 1_000_000_000),
+        checkpoint,
+        worker,
+        source_sha256="a" * 64,
+        analysis_recipe_version="v1",
+        workers=2,
+        cancelled=checkpoint.exists,
+    )
+
+    assert cancelled["status"] == "CANCELLED"
+    assert cancelled["completed_segments"] == 1

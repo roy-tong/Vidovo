@@ -67,3 +67,61 @@ def test_finalize_delivery_adds_professional_project_without_reel(tmp_path):
     assert {"uep_project", "premiere_xml", "resolve_otio", "proof_bundle"} <= set(artifacts)
     assert (tmp_path / "project-only" / "project.uep" / "manifest.json").is_file()
     assert result["status"] == "DELIVERED"
+
+
+def test_finalize_delivery_blocks_perceptual_qa_failure_with_metrics(tmp_path, monkeypatch):
+    from agent360 import job_executor
+
+    shot = _rendered_shot(tmp_path)
+    proof = {
+        "gates": {
+            "schema_integrity": "PASS",
+            "structural_roundtrip": "PASS",
+            "technical_qa": "PASS",
+            "visual_parity": "PASS",
+            "perceptual_qa": "FAIL",
+        },
+        "perceptual_metrics": [{"shot_id": shot["shot_id"], "status": "FAIL"}],
+        "perceptual_warnings": [],
+    }
+    monkeypatch.setattr(job_executor, "validate_project", lambda project: proof)
+
+    result = job_executor.finalize_delivery(
+        _job(OutputTarget(individual_clips=True, highlight_reel=False)),
+        tmp_path / "perceptual-failure",
+        [shot],
+        [],
+    )
+
+    assert result["status"] == "PARTIAL"
+    receipt = (tmp_path / "perceptual-failure" / "delivery.json").read_text()
+    assert '"status": "FAIL"' in receipt
+
+
+def test_finalize_delivery_blocks_perceptual_fail_without_metrics(tmp_path, monkeypatch):
+    from agent360 import job_executor
+
+    shot = _rendered_shot(tmp_path)
+    proof = {
+        "gates": {
+            "schema_integrity": "PASS",
+            "structural_roundtrip": "PASS",
+            "technical_qa": "PASS",
+            "visual_parity": "PASS",
+            "perceptual_qa": "FAIL",
+        },
+        "perceptual_metrics": [],
+        "perceptual_warnings": [],
+    }
+    monkeypatch.setattr(job_executor, "validate_project", lambda project: proof)
+
+    result = job_executor.finalize_delivery(
+        _job(OutputTarget(individual_clips=True, highlight_reel=False)),
+        tmp_path / "perceptual-fail-empty",
+        [shot],
+        [],
+    )
+
+    assert result["status"] == "PARTIAL"
+    receipt = (tmp_path / "perceptual-fail-empty" / "delivery.json").read_text()
+    assert '"status": "FAIL"' in receipt

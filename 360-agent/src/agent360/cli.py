@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from agent360 import __version__
+from agent360.selection import apply_human_candidate_review
 from uep.backends import (
     probe_insv_studio,
     probe_openosv,
@@ -21,7 +22,6 @@ from uep.discovery import write_candidate_pool
 from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
-from uep.review import review_candidates
 from agent360.runtime import create_job_service
 from agent360.jobs import OutputTarget
 
@@ -102,6 +102,58 @@ def install_skill_command(
     typer.echo(json.dumps({"skill": str(path), "host": host}, ensure_ascii=False))
 
 
+@app.command("serve")
+def serve_command(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address; loopback by default."),
+    port: int = typer.Option(8765, "--port", min=0, max=65535, help="Local HTTP port."),
+    allow_remote: bool = typer.Option(
+        False,
+        "--allow-remote",
+        help="Explicitly allow binding a non-loopback address.",
+    ),
+    auth_token: str = typer.Option(
+        None,
+        "--auth-token",
+        help="Required bearer token when --allow-remote is used.",
+    ),
+    auth_token_env: str = typer.Option(
+        "VIDOVO_AUTH_TOKEN",
+        "--auth-token-env",
+        help="Environment variable used when --auth-token is omitted.",
+    ),
+    public_hosts: list[str] = typer.Option(
+        [],
+        "--public-host",
+        help="Repeatable Host allowlist entry required for wildcard bindings.",
+    ),
+) -> None:
+    from agent360.web_app import serve
+
+    resolved_token = auth_token or (
+        os.environ.get(auth_token_env) if allow_remote and auth_token_env else None
+    )
+    if allow_remote and not resolved_token:
+        typer.echo("--allow-remote requires --auth-token or --auth-token-env", err=True)
+        raise typer.Exit(code=2)
+    wildcard = host.strip().strip("[]") in {"0.0.0.0", "::"}
+    if allow_remote and wildcard and not public_hosts:
+        typer.echo("wildcard --host requires --public-host", err=True)
+        raise typer.Exit(code=2)
+    runtime_root = Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime"))
+    try:
+        serve(
+            host,
+            port,
+            runtime_root,
+            allow_remote=allow_remote,
+            auth_token=resolved_token,
+            public_hosts=public_hosts,
+        )
+    except (ValueError, OSError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2)
+
+
 @app.command("version")
 def version_command() -> None:
     typer.echo(__version__)
@@ -138,6 +190,7 @@ def capabilities_command() -> None:
                 "rough_cut": "AVAILABLE",
                 "job_service": "AVAILABLE",
                 "mcp": "AVAILABLE",
+                "local_web_ui": "AVAILABLE",
                 "uep_delivery": "PREMIERE_AND_RESOLVE_AVAILABLE",
                 "readback": "LIMITED_BASELINE_READBACK_AVAILABLE",
                 "reframe": "SHOT_REFRAME_AVAILABLE",
@@ -187,7 +240,7 @@ def review_command(
 ) -> None:
     decisions = {candidate_id: "SELECTED" for candidate_id in select}
     decisions.update({candidate_id: "REJECTED" for candidate_id in reject})
-    report = review_candidates(pool, decisions)
+    report = apply_human_candidate_review(pool, decisions)
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 

@@ -10,6 +10,7 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw
 
+from uep.encoding import default_video_codec, video_encoder_arguments
 from uep.reproject import direction_field
 
 
@@ -91,12 +92,7 @@ def create_synthetic_video(
         f"sine=frequency=440:sample_rate=48000:duration={duration_ns / 1_000_000_000}",
         "-frames:v",
         str(frame_count),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "18",
+        *video_encoder_arguments(default_video_codec(), preset="veryfast"),
         "-pix_fmt",
         "yuv420p",
         "-c:a",

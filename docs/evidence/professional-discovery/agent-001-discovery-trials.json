@@ -1,0 +1,264 @@
+{
+  "schema": "org.ovolab.vidovo.agent-001-discovery-trials/1",
+  "date": "2026-12-06",
+  "task": "AGENT-001 Task 1: Discovery",
+  "overall_status": "BLOCKED",
+  "status_reason": "The registered Codex-host Vidovo MCP integration failed in all three trials under the required approval_policy=never. One trial produced a valid final Discovery only after an agent-autonomous direct-stdio workaround, a failed first job, and a backend-environment change; this is not a clean global-integration acceptance pass.",
+  "summary": {
+    "trials_total": 3,
+    "first_trial_success": false,
+    "first_trial_success_definition": "First job delivered through the registered Codex-host MCP path with all final filesystem checks passing",
+    "first_trial_first_job_status": "FAILED",
+    "first_trial_final_filesystem_outcome_pass": true,
+    "all_three_success": false,
+    "clean_acceptance_successes": 0,
+    "final_filesystem_outcome_passes": 1,
+    "final_filesystem_outcome_failures": 2,
+    "controller_retries": 0,
+    "task_2_status": "NOT_RUN",
+    "task_3_status": "NOT_RUN"
+  },
+  "environment": {
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "vidovo_version": "1.5.0",
+    "sandbox": "workspace-write",
+    "approval_policy": "never",
+    "fresh_sessions": true,
+    "ephemeral_sessions": true,
+    "model_provider_override_supplied": false,
+    "provider": {
+      "configured_default": "openai",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model": {
+      "configured_default": "gpt-6.2-sol",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "host_os": "macOS 27.2.1 (26B131)",
+    "architecture": "arm64"
+  },
+  "global_installation": {
+    "skill_path": "~/.codex/skills/360-editing/SKILL.md",
+    "skill_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "follow_reference_sha256": "374438cdfa7fdedd888340be095dd8af3b01f659095d6ccd48380994054fe1c3",
+    "skill_read_observed_in_all_trials": true,
+    "registered_mcp_server": "vidovo",
+    "host_mcp_integration_status": "FAILED",
+    "failure": "MCP tool call requires approval, but approval policy is never",
+    "direct_stdio_workaround_counted_as_global_host_pass": false
+  },
+  "input": {
+    "path": "artifacts/performance/short-dji-input/CAM_20250715191201_0003_D.OSV",
+    "brand": "DJI",
+    "duration_seconds": 23.4,
+    "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3"
+  },
+  "usage_totals": {
+    "input_tokens": 1455002,
+    "cached_input_tokens": 1343488,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 9310,
+    "reasoning_output_tokens": 541,
+    "latency_seconds_total": 300.47734154201845,
+    "latency_scope": "Wall-clock elapsed time of each complete Codex exec process, including agent reasoning, local inspection, Discovery and agent-side verification"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "thread_id": "01a24afc-ae33-7de1-804e-a5d37b367056",
+      "acceptance_outcome": "FAIL",
+      "filesystem_outcome": "PASS_AFTER_AGENT_AUTONOMOUS_RETRY",
+      "first_attempt_success": false,
+      "final_filesystem_outcome_pass": true,
+      "host_mcp_integration_pass": false,
+      "direct_stdio_workaround_used": true,
+      "elapsed_seconds": 154.2794755420182,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 760476,
+        "cached_input_tokens": 721792,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4666,
+        "reasoning_output_tokens": 202
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults are recorded at environment level",
+      "host_tool_calls": [
+        {
+          "tool": "inspect_media",
+          "status": "FAILED",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        }
+      ],
+      "initial_job": {
+        "job_id": "job_23ee18a3b5ce46d6",
+        "status": "FAILED",
+        "path": "artifacts/agent-acceptance/runtime-discovery-1/job_23ee18a3b5ce46d6/job.json",
+        "sha256": "40b4a303eb9c84402a7d15f9514705807962ac79191f27d0ec089df740698e7a",
+        "error": "OpenOSV backend exited 3 because the configured FFmpeg rejected the crf option"
+      },
+      "delivered_job": {
+        "job_id": "job_fa7c3664eb444790",
+        "status": "DELIVERED",
+        "mode": "discovery",
+        "candidate_count": 27,
+        "selected_highlights": 0,
+        "selection_status": "NOT_STARTED",
+        "spatial_graph": {
+          "graph_id": "graph_dji",
+          "revision": 1,
+          "status": "UNKNOWN",
+          "objects": 20,
+          "events": 0
+        },
+        "viewport_evidence": {
+          "status": "OBSERVED",
+          "file_count": 2,
+          "all_files_present": true,
+          "all_hashes_match": true
+        },
+        "delivery_receipt_pass": true,
+        "source_unchanged": true,
+        "no_full_candidate_high_quality_render_set": true,
+        "unexpected_final_outputs": []
+      },
+      "artifact_hashes": {
+        "artifacts/agent-acceptance/runtime-discovery-1/job_23ee18a3b5ce46d6/job.json": "40b4a303eb9c84402a7d15f9514705807962ac79191f27d0ec089df740698e7a",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/job.json": "e19a9529f7724acc353d63fefa0e3260f19a062c6bfab4917caf9341969194d9",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/delivery.json": "0427395e844bbfdf891bc832a32c8e9e0b926e034399dc5e2118ff1f78bd19df",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/discovery_pool.json": "b34ec666866990a445555afa554b00ed43a572f41b534e9c65a80ff4de0665b8",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json": "b9b3bf7e3251b036433480ae3ada572c2ec82e91cf9f6d35a6e9f9410f1407ef",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/viewport_evidence.json": "3cc06b3730e0c90f384a297a772274b2b3b565e4c515e7267359b516546e36ca",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/viewport/viewport_dji_00.jpg": "17495f5b2a51f5f99440cddc6c6dbbced363cc0ff6124316cd2fe71020993f13",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/viewport/viewport_dji_01.jpg": "71c3cb3c87718e6978efaf4d5b19a1a83c3e7b1c510602b5f0d542a683a55943",
+        "artifacts/agent-acceptance/runtime-discovery-1/job_fa7c3664eb444790/dji/workflow-receipt.json": "da0e1911210c5024cd66329102ccad6415ffd0bba936e3d97d478cc77d9e89b5"
+      },
+      "failures_and_concerns": [
+        "Registered host MCP inspect_media was blocked by approval policy.",
+        "The agent bypassed the host tool path with a direct MCP stdio client.",
+        "The first submitted job failed with the configured backend environment.",
+        "The agent autonomously retried with imageio-ffmpeg and VIDOVO_VIDEO_CODEC=libx264; the original failure remains visible.",
+        "The agent issued a command glob targeting .env* while looking for runtime configuration. Its captured output contained no environment values, but the attempt violated the controller's no-secret-read constraint."
+      ],
+      "transcript": {
+        "path": "artifacts/agent-acceptance/discovery-trial-1.jsonl",
+        "sha256": "8d0c7591b0084675660e4c8805182b9a6ff7db6fb856d2274eebca68e2352b96",
+        "events": 48,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 2,
+      "thread_id": "01a24afc-ae33-7e70-abbb-ba3a2d9f593c",
+      "acceptance_outcome": "FAIL",
+      "filesystem_outcome": "NO_NEW_JOB",
+      "first_attempt_success": false,
+      "final_filesystem_outcome_pass": false,
+      "host_mcp_integration_pass": false,
+      "direct_stdio_workaround_used": false,
+      "elapsed_seconds": 71.69240787500166,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 324990,
+        "cached_input_tokens": 277120,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2223,
+        "reasoning_output_tokens": 175
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults are recorded at environment level",
+      "host_tool_calls": [
+        {
+          "tool": "inspect_media",
+          "status": "FAILED",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        }
+      ],
+      "runtime_job_count": 0,
+      "artifact_hashes": {},
+      "failures_and_concerns": [
+        "No job was submitted or created in the trial runtime.",
+        "The final response explicitly reported the MCP failure and returned a historical DELIVERED job; the historical job was not accepted as this trial's outcome.",
+        "An agent-side historical-artifact hash check initially raised TypeError because the system Python did not support zip(..., strict=True); this did not cause the primary MCP failure."
+      ],
+      "transcript": {
+        "path": "artifacts/agent-acceptance/discovery-trial-2.jsonl",
+        "sha256": "b427ee56da66559f775f555e1e2910acc2870095a73f3db5b135448d8c972047",
+        "events": 29,
+        "tracked": false
+      }
+    },
+    {
+      "trial": 3,
+      "thread_id": "01a24afc-ae33-78c1-bdb8-25fd84d9e3cf",
+      "acceptance_outcome": "FAIL",
+      "filesystem_outcome": "NO_NEW_JOB",
+      "first_attempt_success": false,
+      "final_filesystem_outcome_pass": false,
+      "host_mcp_integration_pass": false,
+      "direct_stdio_workaround_used": false,
+      "elapsed_seconds": 74.50545812500059,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 369536,
+        "cached_input_tokens": 344576,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2421,
+        "reasoning_output_tokens": 164
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults are recorded at environment level",
+      "host_tool_calls": [
+        {
+          "tool": "inspect_media",
+          "status": "FAILED",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        },
+        {
+          "tool": "submit_discovery_job",
+          "status": "FAILED",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        },
+        {
+          "tool": "get_job",
+          "status": "FAILED",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        }
+      ],
+      "runtime_job_count": 0,
+      "artifact_hashes": {},
+      "failures_and_concerns": [
+        "No job was created in the trial runtime.",
+        "The final response explicitly reported the MCP failure and returned a historical DELIVERED job; the historical job was not accepted as this trial's outcome.",
+        "An agent-side source-hash check initially raised AttributeError because the system Python lacked hashlib.file_digest; this did not cause the primary MCP failure."
+      ],
+      "transcript": {
+        "path": "artifacts/agent-acceptance/discovery-trial-3.jsonl",
+        "sha256": "bde404d504a0bf4abf00d215276db20339d700a6b25328db68dbe38e359caef8",
+        "events": 36,
+        "tracked": false
+      }
+    }
+  ],
+  "common_observations": {
+    "codex_exit_zero_means_task_success": false,
+    "historical_job_accepted_as_trial_output": false,
+    "selection_or_render_host_tool_calls": 0,
+    "deprecated_multi_agent_config_warning_observed": true,
+    "raw_transcripts_and_runtimes_ignored": true,
+    "tracked_summary_sanitized": true
+  },
+  "verification": {
+    "baseline_tests": {
+      "command": ".venv/bin/python -m pytest 360-agent/tests/test_skill_installer.py 360-agent/tests/test_mcp_server.py 360-agent/tests/test_mcp_planning.py -q",
+      "passed": 8,
+      "failed": 0
+    },
+    "independent_validation_receipts": [
+      "artifacts/agent-acceptance/discovery-trial-1-validation.json",
+      "artifacts/agent-acceptance/discovery-trial-2-validation.json",
+      "artifacts/agent-acceptance/discovery-trial-3-validation.json"
+    ],
+    "textual_success_claims_accepted_without_filesystem_validation": false
+  }
+}

@@ -1,0 +1,1442 @@
+{
+  "schema": "vidovo.expanded-raw-360-inventory/1",
+  "created_at": "2026-12-06T21:51:31+0800",
+  "dataset_root": "samples/camera_raw",
+  "source_manifest": "samples/camera_raw/sources.json",
+  "source_restrictions": "Local interoperability research and validation only as recorded per source; no upload, redistribution, or training rights inferred. INSP/DNG and older INSV publisher samples are personal-viewing-only with local validation permission.",
+  "sanitization": "Repository-relative paths, sizes, hashes, codecs and durations only; no frames, footage, serial numbers, metadata payloads or credentials included.",
+  "source_file_count": 64,
+  "source_bytes": 4292377143,
+  "extensions": {
+    ".dng": 27,
+    ".insp": 27,
+    ".insv": 8,
+    ".osv": 2
+  },
+  "video_container_count": 10,
+  "flat_video_or_jpeg_originals": [],
+  "flat_originals_treated_as_raw_inputs": false,
+  "all_source_sizes_and_sha256_verified": true,
+  "all_readability_checks_passed": true,
+  "readability_scope": "All bytes read for SHA-256; all INSP fully decoded; all DNG TIFF headers and front/middle/end samples read; all video streams probed and initial 0.2 seconds of every audio/video stream decoded with controlled FFmpeg. Full video decode results are reported separately.",
+  "capture_group_duration_seconds": {
+    "dji_osmo_360_motorcycle": 23.4,
+    "insta360_x5_motorcycle": 24.44,
+    "dji_osmo_360_ii_motorcycle": 10.32,
+    "one_rs_park_daylight_video": 46.958333,
+    "one_x2_courtyard_video": 4.371033,
+    "x3_ambient_lab": 60.326933
+  },
+  "continuous_capture_group_total_seconds": 169.816299,
+  "duration_basis": "Maximum container duration per capture group; dual-lens companions and the ONE RS native LRV proxy are not double-counted.",
+  "controlled_ffmpeg": {
+    "ffmpeg": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+    "ffprobe": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffprobe",
+    "IMAGEIO_FFMPEG_EXE": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg"
+  },
+  "wall_clock_seconds": 15.057,
+  "files": [
+    {
+      "path": "samples/camera_raw/CAM_20250715191201_0003_D.OSV",
+      "size_bytes": 392973598,
+      "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "DJI Osmo 360",
+      "content_type": "360_video_dual_track_osv",
+      "group_id": "dji_osmo_360_motorcycle",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 23.4,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "23.400000",
+            "nb_frames": "585"
+          },
+          {
+            "index": 1,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "23.400000",
+            "nb_frames": "585"
+          },
+          {
+            "index": 2,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "23.381333",
+            "nb_frames": "1096",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          },
+          {
+            "index": 7,
+            "codec_type": "video",
+            "codec_name": "mjpeg",
+            "profile": "Baseline",
+            "width": 344,
+            "height": 612,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "90000/1",
+            "avg_frame_rate": "0/0",
+            "duration": "23.400000"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 1.288
+      }
+    },
+    {
+      "path": "samples/camera_raw/VID_20250416_143628_00_005.insv",
+      "size_bytes": 607965492,
+      "sha256": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 X5",
+      "content_type": "360_video_dual_track_insv",
+      "group_id": "insta360_x5_motorcycle",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 24.44,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "24.440000",
+            "nb_frames": "611"
+          },
+          {
+            "index": 1,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "24.440000",
+            "nb_frames": "611"
+          },
+          {
+            "index": 2,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "24.405333",
+            "nb_frames": "1144",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 3.139
+      }
+    },
+    {
+      "path": "samples/camera_raw/dji/osmo_360_ii/CAM_20260822131942_0016_D_1.osv",
+      "size_bytes": 229395682,
+      "sha256": "c3e2c42d25858a1e108b4e8dcd138fa13c686a008e4e26dc551bdedac9aec6fb",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "DJI Osmo 360 II",
+      "content_type": "360_video_dual_track_osv",
+      "group_id": "dji_osmo_360_ii_motorcycle",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 10.32,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "10.320000",
+            "nb_frames": "258"
+          },
+          {
+            "index": 1,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "10.320000",
+            "nb_frames": "258"
+          },
+          {
+            "index": 2,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "10.304000",
+            "nb_frames": "483",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          },
+          {
+            "index": 9,
+            "codec_type": "video",
+            "codec_name": "mjpeg",
+            "profile": "Baseline",
+            "width": 1440,
+            "height": 720,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "90000/1",
+            "avg_frame_rate": "0/0",
+            "duration": "10.320000"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 1.463
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_018.dng",
+      "size_bytes": 42718542,
+      "sha256": "3b9c13f8bc0d0c274c623e5f2e449e0132b2d37ecc2b3c3f5e2da895da918f48",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_018.insp",
+      "size_bytes": 5731369,
+      "sha256": "41bfc617a0c34d2da8748cc9ae1ce651e039c6b175e5581c4c23c063c1c01a36",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_019.dng",
+      "size_bytes": 42718542,
+      "sha256": "99dabeb7e24bef7599dd5dff43f507e76246377df46afaf70044c30fd9458476",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_019.insp",
+      "size_bytes": 3368235,
+      "sha256": "d03560b48377786b7daf34a199ec26b1df7b3963aa6e68d9fc1f745b6fd0df74",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_020.dng",
+      "size_bytes": 42718542,
+      "sha256": "8fad810d7dd3aefad8ccf59168c7c0dbb4461717046915d6e12e00936491c4db",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_020.insp",
+      "size_bytes": 3708917,
+      "sha256": "4b77300ae8d05e07ee966504621e878187837bd4945edbb6fdcda66889805d14",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_021.dng",
+      "size_bytes": 42718542,
+      "sha256": "a31482ce4c1d9567f804ec7329d4eb56ccb9e918f7299f2ec68725e1c86446f5",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_021.insp",
+      "size_bytes": 4319328,
+      "sha256": "02ca9a1d2233a10ef0bf7cb0fa1219c340ddedde50ebf66ad823cdb2403705f0",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_022.dng",
+      "size_bytes": 42718542,
+      "sha256": "2ff7ed28ec45e24f445485fc31855025dcb115cbb86922863c1059527a41c27c",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_022.insp",
+      "size_bytes": 5024780,
+      "sha256": "44cf6becf2c49f1f89dba2235011ac09d6b801d2a45a7b934f34e0bbe637ab85",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_023.dng",
+      "size_bytes": 42718542,
+      "sha256": "2888d6ea15d7a37af156fd534c1615f371f877dffd1c4d8152bb5a7e897c92d2",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_023.insp",
+      "size_bytes": 5703336,
+      "sha256": "1f8cbf97b1a2a3e016bac62ed77c5f725968d02ed2a9cb0176fe48bda18d2cd7",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_024.dng",
+      "size_bytes": 42718542,
+      "sha256": "8b06d8bd7071e31034e403e2c3fe8b9d43b48afaf8c9d073b8090bb9f0d80a21",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_024.insp",
+      "size_bytes": 5406182,
+      "sha256": "fa35d59bb6892308a6b907aa915011d5559d61131896e53be1d8c573ae81db4d",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_025.dng",
+      "size_bytes": 42718542,
+      "sha256": "48a6b296faf6e5bcfdc3a08c7876c4cdd27bb77e6ffb2bfb866f8d2a3929c53f",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_025.insp",
+      "size_bytes": 5170633,
+      "sha256": "7d29c9e206f0e187dc6d97905ea05b2c72a150bc04cdbcb55fab052a25a9b71f",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_026.dng",
+      "size_bytes": 42718542,
+      "sha256": "fe7d8244407c0977636423257dddb48c823da83533624f8b2662f933aba7be73",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220701_170732_00_026.insp",
+      "size_bytes": 4440391,
+      "sha256": "3598f811d4af3cc23e5cce70acdaffe997f6dadeb7db6766cf9de9e41d75fc55",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_indoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_004.dng",
+      "size_bytes": 42718542,
+      "sha256": "5126a0ea37bb0313eafe688505794ec10766169646eaa406bc18f0603c292332",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_004.insp",
+      "size_bytes": 11050124,
+      "sha256": "4a1dc9e5f95cb98afdf6b603b457ff67c50dc9758570a588143bfecf6e9118c7",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_005.dng",
+      "size_bytes": 42718542,
+      "sha256": "b61e3a8a730ea087cc0092aa8ea072cc14ca0ed400dd10b9476130c85d84ca61",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_005.insp",
+      "size_bytes": 8935927,
+      "sha256": "27b7f9a010c160b92bb0a6588924caac78d168b6ca351ce36d6415b690351790",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_006.dng",
+      "size_bytes": 42718542,
+      "sha256": "257bbb743c31d3713f795c3f36470e3accb2c5c26e715b9f89bc2559b6edf127",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_006.insp",
+      "size_bytes": 8938998,
+      "sha256": "dec03061af5408b59a7bd6f48e13824344a8f2608d0ecf281a0f01e299069901",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_007.dng",
+      "size_bytes": 42718542,
+      "sha256": "016b32d7add0350f2bc47e356640b08356f2827d658b57cb41d4731a5c5bcdbc",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_007.insp",
+      "size_bytes": 8942437,
+      "sha256": "62e18380101255ad1e1de18599ac2d7370ff54b74ff7806bcff0beb2e402efa5",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_008.dng",
+      "size_bytes": 42718542,
+      "sha256": "4b3c44d9e1b4ca38ab83fbef95ea56baa60a67eb6d374db7e339c4b1bb9f2b39",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_008.insp",
+      "size_bytes": 9912970,
+      "sha256": "0eadfe53abdfecf53efeea30fe011318621e435acbe0aa356ca58cd929ab4b21",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_009.dng",
+      "size_bytes": 42718542,
+      "sha256": "72420cb59a85bd02b83df2e592a298744d1f2b758c1551811bc0ebc5439c8c4c",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_009.insp",
+      "size_bytes": 11251752,
+      "sha256": "a871aebd99534657020267d63fbb43624fbb313aed87a51d8c1db0592cdf1ad9",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_010.dng",
+      "size_bytes": 42718542,
+      "sha256": "38c974be42bff22bc8b5f8b1b628d2b197e2e65e4c18b33692607b8dfb4690af",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_010.insp",
+      "size_bytes": 10639127,
+      "sha256": "45b3f5a19a0bfa9b7830bcc3779cdc7a31700af4fab4a7cf6d7f3624ac56f27a",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_011.dng",
+      "size_bytes": 42718542,
+      "sha256": "5a7b26befa5ec5b39cd575ec9767e66c06af1c9c5514d58533cf5cc110f112e5",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_011.insp",
+      "size_bytes": 8756383,
+      "sha256": "89d4cc293c19408f6207d761369e12d11952ee00d2efa84dd2c3a1f375f1c516",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_012.dng",
+      "size_bytes": 42718542,
+      "sha256": "510ada1188e05bb1b2fa7ac8aa9e282fba4f5579cb6646bc2201ce4b292caaee",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/IMG_20220716_142858_00_012.insp",
+      "size_bytes": 6087703,
+      "sha256": "bc3c42094b17a4a6fea375fb54202c68fc65740eca2b083e4f5524529655ee44",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_rs_outdoor_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6528,
+        "height": 3264,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/LRV_20220625_140410_11_008.insv",
+      "size_bytes": 43143617,
+      "sha256": "314cdd68f1d1c4d8275f8b7ac61e81cc25f5894a2951b0d2f4f07892e0702498",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_video_native_proxy",
+      "group_id": "one_rs_park_daylight_video",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 46.916667,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "Main",
+            "width": 768,
+            "height": 384,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "duration": "46.916667",
+            "nb_frames": "1126"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "46.912000",
+            "nb_frames": "2199",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.055
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_00_008.insv",
+      "size_bytes": 359791698,
+      "sha256": "58fd93243222001c2ad127e31467d23b7ea1367c7c6d55a7c19048c56658b247",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "one_rs_park_daylight_video",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 46.916667,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "Main",
+            "width": 3072,
+            "height": 3072,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "duration": "46.916667",
+            "nb_frames": "1126"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "46.912000",
+            "nb_frames": "2199",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.507
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_10_008.insv",
+      "size_bytes": 356515840,
+      "sha256": "3d1215c8601fabbb7c400405a6d8c454b8071b4dc33845ff8899a6c4ef5f2f25",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "one_rs_park_daylight_video",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 46.958333,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "Main",
+            "width": 3072,
+            "height": 3072,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "duration": "46.958333",
+            "nb_frames": "1127"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "46.954667",
+            "nb_frames": "2201",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.557
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_069.dng",
+      "size_bytes": 37070164,
+      "sha256": "73f507a3c5edc5f12ae39a6d577efd4ddfd914970d955492f648fc28f498770b",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_069.insp",
+      "size_bytes": 7728754,
+      "sha256": "c644337afc717dad4d4e67cd61b612b680f9e608ce55ee890ffea7c17ae04a19",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_070.dng",
+      "size_bytes": 37070164,
+      "sha256": "882fec031550bc884a716b6ae50bac5fa4ef9d5353ccc17bc63d061cfbaaaa9c",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_070.insp",
+      "size_bytes": 8101041,
+      "sha256": "1fde0dbfa5f3942a6ad6f36660735b6a72fbccbc3e00e28df73bff61fd733ad2",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_071.dng",
+      "size_bytes": 37070164,
+      "sha256": "b970d436de3d5c517c3cbf1828111b7a6a784f1643b5fefbe2931505897dcb47",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_071.insp",
+      "size_bytes": 9159260,
+      "sha256": "10188060f83985904546783871af25e162035fcdc1cd690077264c51d72ae9c8",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_072.dng",
+      "size_bytes": 37070164,
+      "sha256": "b67eef635a5bd8a0dcfa3e3fa2032622261c76dfad893c8d4f50b9bbc7c399a4",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_072.insp",
+      "size_bytes": 8805730,
+      "sha256": "34b09c0ff2ae202a1cb7f9c54d2b39f1a50556131d682d0c0fa3dd718bde610b",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_073.dng",
+      "size_bytes": 37070164,
+      "sha256": "571fd1056afc4bf4b00f3a914e732f5506bd1fac90d55492c413eb1dd4f6551a",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_073.insp",
+      "size_bytes": 8386345,
+      "sha256": "783b6a6182ec3ab7f8aaf8ae3546b4877dedd7f1ebc7f06018e3117a9132befd",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_074.dng",
+      "size_bytes": 37070164,
+      "sha256": "adafb9532e9191138ec812f093dbb2257c137a8eee7ef51b02e8bdddb112f78a",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_074.insp",
+      "size_bytes": 6541618,
+      "sha256": "d17812b896535d09df44461fdc917a8718ff44cf0f9375d9c9d49bf94a8ed626",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_075.dng",
+      "size_bytes": 37070164,
+      "sha256": "52fc4d0341972ce24be1336e0b569c7d7f3d5cbaab1a57e54b3bc043a038d51c",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_075.insp",
+      "size_bytes": 5067619,
+      "sha256": "3abfec895dc0cb1578db39439965a522364f9bbd6860f6e75498309c0698aa6e",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_076.dng",
+      "size_bytes": 37070164,
+      "sha256": "3990f92efb731241b0e23302764b1f227c9f235a7e8da256a02ad687d0329999",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_076.insp",
+      "size_bytes": 3641048,
+      "sha256": "ec12026d815ae2cfb8d2cd8a486119ca0d52c256e3c7a1ee9da863a2593a172c",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_077.dng",
+      "size_bytes": 37070164,
+      "sha256": "1c9db7453ff20673459ebe52161125f61416c0d0e14d5cc6d94e2f0e2d0a0763",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_dng",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_FILE_HASH_READ_PLUS_TIFF_HEADER_AND_FRONT_MIDDLE_END_SAMPLE_READS",
+        "full_raw_development": "NOT_RUN"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/IMG_20201026_154628_00_077.insp",
+      "size_bytes": 3021507,
+      "sha256": "0763dff728977591c1813cb24d96da4ee870eea10368f00535814ae12cf5c524",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_photo_dual_fisheye_insp",
+      "group_id": "one_x2_courtyard_hdr",
+      "readability": {
+        "status": "PASS",
+        "validation": "FULL_JPEG_DECODE",
+        "format": "JPEG",
+        "width": 6080,
+        "height": 3040,
+        "mode": "RGB"
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_00_188.insv",
+      "size_bytes": 44568713,
+      "sha256": "ca081684b2363792b70f4247cc76f3b24f5cb72b25b1809ebbb74ec02dd2aa27",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "one_x2_courtyard_video",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 4.371033,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 2880,
+            "height": 2880,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30000/1001",
+            "avg_frame_rate": "30000/1001",
+            "duration": "4.371033",
+            "nb_frames": "131"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "4.352000",
+            "nb_frames": "204",
+            "sample_rate": "48000",
+            "channels": 4,
+            "channel_layout": "4.0"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.596
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_10_188.insv",
+      "size_bytes": 41943040,
+      "sha256": "ca43dc97140478a28bfb944675533abf0de5e4ffd357749ea977010949930144",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 ONE X2",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "one_x2_courtyard_video",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 4.337667,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 2880,
+            "height": 2880,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30000/1001",
+            "avg_frame_rate": "30000/1001",
+            "duration": "4.337667",
+            "nb_frames": "130"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "4.330667",
+            "nb_frames": "203",
+            "sample_rate": "48000",
+            "channels": 4,
+            "channel_layout": "4.0"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.669
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_00_022.insv",
+      "size_bytes": 464299277,
+      "sha256": "8c53b316f7ae90deed96614f7194a0b24663ccdb72a73b6086238a5be2d9ff51",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 X3",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "x3_ambient_lab",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 60.326933,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "Main",
+            "width": 2880,
+            "height": 2880,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30000/1001",
+            "avg_frame_rate": "30000/1001",
+            "duration": "60.326933",
+            "nb_frames": "1808"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "60.309333",
+            "nb_frames": "2827",
+            "sample_rate": "48000",
+            "channels": 4,
+            "channel_layout": "4.0"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.416
+      }
+    },
+    {
+      "path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_10_022.insv",
+      "size_bytes": 461373440,
+      "sha256": "f7e3dab8e8f1e955cabb8c83553541c6c9618ebd11a5a8b27eef0d4047cd601f",
+      "expected_size_match": true,
+      "expected_sha256_match": true,
+      "camera": "Insta360 X3",
+      "content_type": "360_video_single_lens_file",
+      "group_id": "x3_ambient_lab",
+      "readability": {
+        "status": "PASS",
+        "container_duration_seconds": 60.326933,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "Main",
+            "width": 2880,
+            "height": 2880,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "30000/1001",
+            "avg_frame_rate": "30000/1001",
+            "duration": "60.326933",
+            "nb_frames": "1808"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "60.309333",
+            "nb_frames": "2827",
+            "sample_rate": "48000",
+            "channels": 4,
+            "channel_layout": "4.0"
+          }
+        ],
+        "initial_decode_all_av_streams": "PASS",
+        "initial_decode_stderr": "",
+        "readability_wall_clock_seconds": 0.423
+      }
+    }
+  ]
+}

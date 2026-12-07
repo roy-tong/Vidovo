@@ -1,0 +1,431 @@
+{
+  "schema": "vidovo.expanded-real-discovery-runs/1",
+  "status": "PASS_WITH_DOCUMENTED_SCOPE_AND_BACKEND_LIMITATIONS",
+  "controlled_environment": {
+    "IMAGEIO_FFMPEG_EXE": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+    "ffmpeg_sha256": "e36f5efd458985c1e9ee37ab595a55a8cc9430c6c29a5e7c7dc9546e5f884b49",
+    "osvtool": "third_party/OpenOSV/build/macos-homebrew/bin/osvtool",
+    "insv_studio": "third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv"
+  },
+  "runs": [
+    {
+      "camera": "DJI Osmo 360 II",
+      "job_id": "job_94bb7cb79c354273",
+      "job_status": "DELIVERED",
+      "mode": "discovery",
+      "job_scope": "COMPLETE_CURRENT_CODE_DISCOVERY_JOB",
+      "visual_analysis_scope": "FIXED_FIRST_50_FRAMES_AT_25_FPS_TWO_SECONDS_NOT_FULL_SOURCE_DURATION",
+      "source": {
+        "path": "samples/camera_raw/dji/osmo_360_ii/CAM_20260822131942_0016_D_1.osv",
+        "sha256": "c3e2c42d25858a1e108b4e8dcd138fa13c686a008e4e26dc551bdedac9aec6fb",
+        "size_bytes": 229395682,
+        "duration_seconds": 10.32,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "10.320000",
+            "nb_frames": "258"
+          },
+          {
+            "index": 1,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main 10",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuv420p10le",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "10.320000",
+            "nb_frames": "258"
+          },
+          {
+            "index": 2,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "10.304000",
+            "nb_frames": "483",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          },
+          {
+            "index": 9,
+            "codec_type": "video",
+            "codec_name": "mjpeg",
+            "profile": "Baseline",
+            "width": 1440,
+            "height": 720,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "90000/1",
+            "avg_frame_rate": "0/0",
+            "duration": "10.320000"
+          }
+        ],
+        "unchanged": true
+      },
+      "backend": {
+        "name": "openosv",
+        "version": "0.6.5",
+        "sha256": "7656961f202a9e74c3a6614fb6bd9d71633b38e2d08243752694e3c9f19c2254",
+        "probe_status": "PASS",
+        "metadata_warnings": [
+          "index table entry 'camd' failed verification: camd payload offset smaller than a box header",
+          "index table entry with non-ASCII tag 0x00000001 ends the table",
+          "meta: djmd: StreamMeta carries no lens calibration read in the Osmo 360 numbering (proto 'dvtm_OQ102.proto'); it does in the Avata 360 numbering, so the clip is read as one"
+        ],
+        "probe_stderr_preserved_locally": true
+      },
+      "sensor": {
+        "status": "AVAILABLE",
+        "samples": 10372,
+        "clock_status": "ESTIMATED"
+      },
+      "raw_workflow_status": "PASS",
+      "quality": {
+        "sampled_frame_indices": [
+          0,
+          25,
+          49
+        ],
+        "mean_absolute_error_per_frame": [
+          2.3667200360082306,
+          2.044720775462963,
+          2.0493886638374486
+        ],
+        "mean_absolute_error": 2.1536098251028806,
+        "threshold": 20.0,
+        "frame_count": 50,
+        "audio_present": true,
+        "video_duration_ns": 2000000000,
+        "audio_duration_ns": 1984000000,
+        "av_duration_delta_ns": 16000000
+      },
+      "candidate_count": 5,
+      "selected_highlights": 0,
+      "graph_id": "graph_dji",
+      "graph_object_count": 15,
+      "viewport_status": "OBSERVED",
+      "spherical_intermediate": {
+        "container_duration_seconds": 2.0,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "High",
+            "width": 1440,
+            "height": 720,
+            "pix_fmt": "yuv420p",
+            "r_frame_rate": "25/1",
+            "duration": "2.000000",
+            "nb_frames": "50"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "duration": "1.984000",
+            "nb_frames": "94",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "video_frame_count": 50,
+        "video_duration_seconds": 2.0
+      },
+      "performance": {
+        "measurement_tool": "/usr/bin/time -l",
+        "wall_clock_seconds": 47.8,
+        "user_cpu_seconds": 54.88,
+        "system_cpu_seconds": 1.34,
+        "maximum_resident_set_size_bytes": 1536458752,
+        "scope": "THIS_SHORT_RUN_ONLY_NO_LONG_PERFORMANCE_EXTRAPOLATION",
+        "internal_wall_clock_seconds": 47.197,
+        "sphere_wall_clock_seconds": 15.369135583,
+        "uep_render_wall_clock_seconds": 25.865324208,
+        "raw_workflow_total_wall_clock_seconds": 44.035933291,
+        "uep_render_frames_per_second": 1.9330900164992046
+      },
+      "artifacts": [
+        {
+          "kind": "candidate_pool",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/discovery_pool.json",
+          "bytes": 2755,
+          "sha256": "c473e6b3874f0c87309b2f7541585fa25cca33da3e936af318f981b09af8fdff"
+        },
+        {
+          "kind": "spatial_graph",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+          "bytes": 65889,
+          "sha256": "747dd074245fe27dfe032f495c58e204b54264d8692973e4318456d6d6853ddd"
+        },
+        {
+          "kind": "viewport_evidence",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/viewport_evidence.json",
+          "bytes": 1168,
+          "sha256": "5c6be7e0f6ba7ab79b78186a2b0e88a690b829742ce0beb4d3d7ffbd34f3c6ce"
+        },
+        {
+          "kind": "receipt",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/workflow-receipt.json",
+          "bytes": 1892,
+          "sha256": "e1d462ba55767196c230dc0fae9653ecfb20234bc98c24e39033acef2fef3e15"
+        },
+        {
+          "kind": "receipt",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/delivery.json",
+          "bytes": 163,
+          "sha256": "a19143b329326cb5f7fb5e41f0510286b0b55cd799d32545abef2958cade619a"
+        },
+        {
+          "kind": "backend_probe",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/probe.json",
+          "bytes": 49807,
+          "sha256": "9e7dde66628c43d6f2241322ad456919edead5fec7d9c05a9138ad6bf8e8b5a3"
+        },
+        {
+          "kind": "spherical_analysis_intermediate",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/sphere-1440.mp4",
+          "bytes": 2373072,
+          "sha256": "6b2bccf79cd9d4abba88fb48c4352f5f47acdf4e3d72ed80c38df4cbf28542e5"
+        },
+        {
+          "kind": "raw_vertical_slice_dynamic_output",
+          "path": "artifacts/expanded-dataset-validation/dji-osmo360ii/runtime/job_94bb7cb79c354273/dji/uep-dynamic-1080p.mp4",
+          "bytes": 2164684,
+          "sha256": "5767b5bc1cc096fb1cde7581b9cbb5f0a2db9f677b45878393039b917e803aa1"
+        }
+      ],
+      "per_candidate_mp4_count": 0,
+      "full_candidate_render_set": false,
+      "raw_run_receipt": "artifacts/expanded-dataset-validation/dji-osmo360ii/run-result.json"
+    },
+    {
+      "camera": "Insta360 X5",
+      "job_id": "job_c067cf2b9fc44550",
+      "job_status": "DELIVERED",
+      "mode": "discovery",
+      "job_scope": "COMPLETE_CURRENT_CODE_DISCOVERY_JOB",
+      "visual_analysis_scope": "FIXED_FIRST_50_FRAMES_AT_25_FPS_TWO_SECONDS_NOT_FULL_SOURCE_DURATION",
+      "source": {
+        "path": "samples/camera_raw/VID_20250416_143628_00_005.insv",
+        "sha256": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7",
+        "size_bytes": 607965492,
+        "duration_seconds": 24.44,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "24.440000",
+            "nb_frames": "611"
+          },
+          {
+            "index": 1,
+            "codec_type": "video",
+            "codec_name": "hevc",
+            "profile": "Main",
+            "width": 3840,
+            "height": 3840,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "duration": "24.440000",
+            "nb_frames": "611"
+          },
+          {
+            "index": 2,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "duration": "24.405333",
+            "nb_frames": "1144",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "unchanged": true
+      },
+      "backend": {
+        "name": "insv-studio",
+        "version": "0.0.4",
+        "sha256": "8e922bd87f2f823d885cc57b7237f61416fad2f86b25cd5da172e41b721ac21c",
+        "probe_status": "PASS",
+        "metadata_warnings": [],
+        "probe_stderr_preserved_locally": false
+      },
+      "sensor": {
+        "status": "AVAILABLE",
+        "samples": 24816,
+        "clock_status": "UNCHECKED"
+      },
+      "raw_workflow_status": "PASS",
+      "quality": {
+        "sampled_frame_indices": [
+          0,
+          25,
+          49
+        ],
+        "mean_absolute_error_per_frame": [
+          2.2723434284979422,
+          1.9270666152263374,
+          2.0549810313786008
+        ],
+        "mean_absolute_error": 2.0847970250342933,
+        "threshold": 20.0,
+        "frame_count": 50,
+        "audio_present": true,
+        "video_duration_ns": 2000000000,
+        "audio_duration_ns": 2000000000,
+        "av_duration_delta_ns": 0
+      },
+      "candidate_count": 6,
+      "selected_highlights": 0,
+      "graph_id": "graph_insta360",
+      "graph_object_count": 18,
+      "viewport_status": "OBSERVED",
+      "spherical_intermediate": {
+        "container_duration_seconds": 24.405333,
+        "streams": [
+          {
+            "index": 0,
+            "codec_type": "video",
+            "codec_name": "h264",
+            "profile": "High",
+            "width": 1440,
+            "height": 720,
+            "pix_fmt": "yuvj420p",
+            "r_frame_rate": "25/1",
+            "duration": "2.000000",
+            "nb_frames": "50"
+          },
+          {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "profile": "LC",
+            "r_frame_rate": "0/0",
+            "duration": "24.405333",
+            "nb_frames": "1145",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo"
+          }
+        ],
+        "video_frame_count": 50,
+        "video_duration_seconds": 2.0
+      },
+      "performance": {
+        "measurement_tool": "/usr/bin/time -l",
+        "wall_clock_seconds": 215.35,
+        "user_cpu_seconds": 789.61,
+        "system_cpu_seconds": 160.22,
+        "maximum_resident_set_size_bytes": 920289280,
+        "scope": "THIS_SHORT_RUN_ONLY_NO_LONG_PERFORMANCE_EXTRAPOLATION",
+        "internal_wall_clock_seconds": 214.021,
+        "sphere_wall_clock_seconds": 180.218640708,
+        "uep_render_wall_clock_seconds": 24.418129042,
+        "raw_workflow_total_wall_clock_seconds": 210.290688041,
+        "uep_render_frames_per_second": 2.04765893054289
+      },
+      "artifacts": [
+        {
+          "kind": "candidate_pool",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/discovery_pool.json",
+          "bytes": 3271,
+          "sha256": "6e87bfab95ffe061e1ab9e0fde91c6396a98b7bc51766e120c7d5c06ffc35077"
+        },
+        {
+          "kind": "spatial_graph",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+          "bytes": 74017,
+          "sha256": "becaf3783454ed5ed08ca31c22f038267c30531e507c06a74e66a316c5184917"
+        },
+        {
+          "kind": "viewport_evidence",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/viewport_evidence.json",
+          "bytes": 1204,
+          "sha256": "352889009d29a3daf181e9cd34ce1f87f9dd4641e28835b35b73ee04af638be1"
+        },
+        {
+          "kind": "receipt",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/workflow-receipt.json",
+          "bytes": 1895,
+          "sha256": "453f60eba09ba595cb340e90bc7f876fd70ed70a3de91d02873d2a8a647d40a6"
+        },
+        {
+          "kind": "receipt",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/delivery.json",
+          "bytes": 163,
+          "sha256": "2d4579dd4ab4ad04c2c78ae238757aa7b76928462cc5ce1adabbcf9e53402134"
+        },
+        {
+          "kind": "backend_probe",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/probe.json",
+          "bytes": 2451,
+          "sha256": "2b899faf0208b2d65aa93b5fe10ced57699047f8af13b07198a89874274acfae"
+        },
+        {
+          "kind": "spherical_analysis_intermediate",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/sphere-1440.mp4",
+          "bytes": 2786487,
+          "sha256": "90e3af813bc9b69cf6adb5d64d5799b545fd58e05b36b61c6ac206af91eb71bb"
+        },
+        {
+          "kind": "raw_vertical_slice_dynamic_output",
+          "path": "artifacts/expanded-dataset-validation/insta360-x5-full/runtime/job_c067cf2b9fc44550/insta360/uep-dynamic-1080p.mp4",
+          "bytes": 2190458,
+          "sha256": "1dabe5904419ed7ea4b99902f9029bcc19f37ff426460ef59c8f1ab07d1a3d8b"
+        }
+      ],
+      "per_candidate_mp4_count": 0,
+      "full_candidate_render_set": false,
+      "raw_run_receipt": "artifacts/expanded-dataset-validation/insta360-x5-full/run-result.json"
+    }
+  ],
+  "retained_invocation_failure": {
+    "job_id": "job_617c9d79db194aab",
+    "job_status": "FAILED",
+    "error": "osvtool not found; build OpenOSV or set OSVTOOL_CLI to the executable",
+    "performance": {
+      "measurement_tool": "/usr/bin/time -l",
+      "wall_clock_seconds": 7.96,
+      "user_cpu_seconds": 5.48,
+      "system_cpu_seconds": 1.38,
+      "maximum_resident_set_size_bytes": 326615040,
+      "scope": "THIS_SHORT_RUN_ONLY_NO_LONG_PERFORMANCE_EXTRAPOLATION"
+    },
+    "raw_run_receipt": "artifacts/expanded-dataset-validation/insta360-x5/run-result.json",
+    "x5_processing_started": false,
+    "cause": "The first invocation targeted the whole dataset with only INSV_STUDIO_CLI configured; discovery reached a DJI asset first and could not resolve OSVTOOL_CLI. This was an invocation/configuration error, not an X5 backend result or current-code regression.",
+    "correction": "A fresh isolated X5 source directory containing only a symlink to the original and a fresh runtime were used for the successful X5 job; original media was not modified."
+  },
+  "limitations": [
+    "Timings and memory are observations for these exact short jobs on this machine only; no 10-minute, 1-hour, throughput, or cost extrapolation is made.",
+    "The current raw Discovery workflow uses a 50-frame spherical visual intermediate even when the source is longer. DELIVERED means the current-code job completed, not full-duration visual coverage.",
+    "No human Gold labels, semantic correctness claims, full candidate renders, proprietary Studio verification, GPU benchmark, or release approval are implied."
+  ]
+}

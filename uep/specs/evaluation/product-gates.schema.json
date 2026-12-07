@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uep.dev/specs/evaluation/product-gates.schema.json",
+  "title": "ProductGateReport",
+  "description": "L0-L3 product gates. Empty or unchecked metrics stay UNCHECKED and never aggregate into a zero score or PASS. Synthetic and real-world evidence cannot be mixed.",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "uep.product-gates/1"},
+    "source_kind": {"enum": ["SYNTHETIC_FIXTURE", "REAL_WORLD_GOLD"]},
+    "layers": {
+      "type": "object",
+      "properties": {
+        "L0": {"$ref": "#/$defs/layer"},
+        "L1": {"$ref": "#/$defs/layer"},
+        "L2": {"$ref": "#/$defs/layer"},
+        "L3": {"$ref": "#/$defs/layer"}
+      },
+      "required": ["L0", "L1", "L2", "L3"],
+      "additionalProperties": false
+    },
+    "reviewer": {"type": ["string", "null"], "minLength": 1},
+    "provenance": {"type": ["string", "null"], "minLength": 1},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "adjudication_status": {"enum": ["UNREVIEWED", "RESOLVED"]}
+  },
+  "required": ["schema", "source_kind", "layers"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {"source_kind": {"const": "SYNTHETIC_FIXTURE"}},
+        "required": ["source_kind"]
+      },
+      "then": {
+        "properties": {
+          "provenance": {"not": {"const": "REAL_WORLD_GOLD"}},
+          "layers": {
+            "properties": {
+              "L0": {"$ref": "#/$defs/layerSynthetic"},
+              "L1": {"$ref": "#/$defs/layerSynthetic"},
+              "L2": {"$ref": "#/$defs/layerSynthetic"},
+              "L3": {"$ref": "#/$defs/layerSynthetic"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"source_kind": {"const": "REAL_WORLD_GOLD"}},
+        "required": ["source_kind"]
+      },
+      "then": {
+        "required": ["provenance", "reviewer"],
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "minLength": 1,
+            "not": {"const": "SYNTHETIC_FIXTURE"}
+          },
+          "reviewer": {"type": "string", "minLength": 1},
+          "layers": {
+            "properties": {
+              "L0": {"$ref": "#/$defs/layerReal"},
+              "L1": {"$ref": "#/$defs/layerReal"},
+              "L2": {"$ref": "#/$defs/layerReal"},
+              "L3": {"$ref": "#/$defs/layerReal"}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "metric": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "value": {"type": ["number", "null"]},
+        "status": {"enum": ["PASS", "WARNING", "FAIL", "UNCHECKED"]},
+        "sample_size": {"type": ["integer", "null"], "minimum": 0},
+        "provenance": {"type": ["string", "null"], "minLength": 1},
+        "source_kind": {"enum": ["SYNTHETIC_FIXTURE", "REAL_WORLD_GOLD", null]},
+        "reviewer": {"type": ["string", "null"], "minLength": 1},
+        "evidence": {"type": "array", "items": {"type": "string"}}
+      },
+      "required": ["name", "status"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {"status": {"enum": ["PASS", "WARNING", "FAIL"]}},
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["value", "sample_size", "provenance", "reviewer"],
+            "properties": {
+              "value": {"type": "number"},
+              "sample_size": {"type": "integer", "minimum": 1},
+              "provenance": {"type": "string", "minLength": 1},
+              "reviewer": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      ]
+    },
+    "metricSynthetic": {
+      "allOf": [
+        {"$ref": "#/$defs/metric"},
+        {
+          "properties": {
+            "provenance": {"not": {"const": "REAL_WORLD_GOLD"}},
+            "source_kind": {"not": {"const": "REAL_WORLD_GOLD"}}
+          }
+        }
+      ]
+    },
+    "metricReal": {
+      "allOf": [
+        {"$ref": "#/$defs/metric"},
+        {
+          "properties": {
+            "provenance": {"not": {"const": "SYNTHETIC_FIXTURE"}},
+            "source_kind": {"not": {"const": "SYNTHETIC_FIXTURE"}}
+          }
+        },
+        {
+          "if": {
+            "properties": {"status": {"enum": ["PASS", "WARNING", "FAIL"]}},
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["source_kind"],
+            "properties": {"source_kind": {"const": "REAL_WORLD_GOLD"}}
+          }
+        }
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "metrics": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/metric"},
+          "uniqueItems": true
+        }
+      },
+      "required": ["metrics"],
+      "additionalProperties": false
+    },
+    "layerSynthetic": {
+      "allOf": [
+        {"$ref": "#/$defs/layer"},
+        {
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/metricSynthetic"},
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "layerReal": {
+      "allOf": [
+        {"$ref": "#/$defs/layer"},
+        {
+          "properties": {
+            "metrics": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/metricReal"},
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -8,6 +8,7 @@ from uep.spatial import (
     VirtualCamera,
     VirtualCameraKeyframe,
     quaternion_from_euler,
+    quaternion_multiply,
     rotate_vector,
     slerp,
 )
@@ -83,3 +84,73 @@ def test_coordinate_frame_rejects_unknown_role():
 
     with pytest.raises(ValueError, match="unknown coordinate frame role"):
         CoordinateFrameGraph().add_frame("world", "world")
+
+
+def _zero_roll_quaternion(direction):
+    direction = np.asarray(direction, dtype=float)
+    direction /= np.linalg.norm(direction)
+    return quaternion_from_euler(
+        yaw_rad=math.atan2(direction[0], direction[2]),
+        pitch_rad=-math.asin(direction[1]),
+        roll_rad=0,
+    )
+
+
+def _rolled_horizon_camera(first_direction, second_direction):
+    first = quaternion_multiply(
+        _zero_roll_quaternion(first_direction),
+        quaternion_from_euler(roll_rad=0.35),
+    )
+    second = quaternion_multiply(
+        _zero_roll_quaternion(second_direction),
+        quaternion_from_euler(roll_rad=-0.25),
+    )
+    return VirtualCamera(
+        camera_id="vcam_horizon_render_poses",
+        reference_frame="horizon",
+        keyframes=[
+            VirtualCameraKeyframe(media_time_ns=0, quaternion_wxyz=first.tolist(), hfov_rad=1.5),
+            VirtualCameraKeyframe(
+                media_time_ns=1_000_000_000,
+                quaternion_wxyz=second.tolist(),
+                hfov_rad=1.5,
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("first_direction", "second_direction"),
+    [
+        ([0.3, 0.2, 0.9], [-0.4, 0.5, 0.8]),
+        ([0.001, math.sqrt(1 - 0.001**2), 0], [-0.001, math.sqrt(1 - 0.001**2), 0]),
+    ],
+)
+def test_horizon_camera_returns_zero_roll_forward_continuous_render_poses(
+    first_direction,
+    second_direction,
+):
+    camera = _rolled_horizon_camera(first_direction, second_direction)
+    times = [0, 100_000_000, 250_000_000, 500_000_000, 750_000_000, 900_000_000, 1_000_000_000]
+    forwards = []
+
+    for media_time_ns in times:
+        fraction = media_time_ns / 1_000_000_000
+        pose = camera.at(media_time_ns)
+        forward = rotate_vector(pose.quaternion_wxyz, [0, 0, 1])
+        right = rotate_vector(pose.quaternion_wxyz, [1, 0, 0])
+        expected = rotate_vector(
+            slerp(
+                camera.keyframes[0].quaternion_wxyz,
+                camera.keyframes[1].quaternion_wxyz,
+                fraction,
+            ),
+            [0, 0, 1],
+        )
+        assert np.isfinite(pose.quaternion_wxyz).all()
+        assert right[1] == pytest.approx(0.0, abs=1e-9)
+        np.testing.assert_allclose(forward, expected, atol=1e-9)
+        forwards.append(forward)
+
+    for first, second in zip(forwards, forwards[1:]):
+        assert np.dot(first, second) > 0.9

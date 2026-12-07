@@ -5,25 +5,27 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.analysis import analyze_spherical_asset
+from agent360.intent import parse_editing_intent
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget
+from agent360.selection import select_highlights
 from agent360.spatial.graph import build_spatial_graph_from_tracking
 from agent360.spatial.persistence import load_or_build_graph
 from agent360.spatial.viewport import ViewportRequest, render_viewport_evidence
 from uep.backends import extract_openosv_imu
 from uep.discovery import write_candidate_pool
-from uep.editing import assemble_reel, build_shot_plan, render_shot, validate_reel
+from uep.editing import assemble_reel, validate_reel
 from uep.ingest import discover_media
 from uep.media import EquirectangularSphericalStream
 from uep.motion import merge_candidate_events, motion_candidates
-from uep.project import UEPProject
+from uep.project import UEPProject, sha256_file
 from uep.project_delivery import create_project_from_shots, export_project_delivery
 from uep.raw_workflow import process_raw_asset
 from uep.review import review_candidates
 from uep.review_report import write_review_report
 from uep.sensors import OpenOSVSensorStream, TelemetrySensorStream
 from uep.tracking import WHITE_TARGET, track_spherical_subjects
-from uep.validation import _path_from_uri
-from uep.viewpoints import viewpoint_candidates
+from uep.validation import _path_from_uri, validate_project
 
 
 def check_budget(job: JobManifest, workspace: Path, stage: str, elapsed_seconds: float) -> None:
@@ -43,13 +45,28 @@ def output_dimensions(output: OutputTarget) -> tuple[int, int]:
     return (1080, 1920) if output.aspect_ratio == "9:16" else (1920, 1080)
 
 
-def build_discovery_pool(visual_candidates, sensor_candidates, graph) -> dict:
+def build_discovery_pool(
+    visual_candidates,
+    sensor_candidates,
+    graph,
+    asset_id: str | None = None,
+) -> dict:
+    resolved_asset_id = asset_id or graph.asset_id
     candidates = []
-    for source in [*visual_candidates, *sensor_candidates]:
+    for index, source in enumerate([*visual_candidates, *sensor_candidates]):
         signal = source["event"]["type"]
+        local_candidate_id = (
+            source.get("local_candidate_id")
+            or source.get("candidate_id")
+            or f"candidate_{index + 1:04d}"
+        )
         candidates.append(
             {
                 **source,
+                "candidate_id": local_candidate_id,
+                "local_candidate_id": local_candidate_id,
+                "asset_id": resolved_asset_id,
+                "review_id": f"{resolved_asset_id}:{local_candidate_id}",
                 "event": {"type": "UNKNOWN", "description": "Unverified candidate signal"},
                 "source_signals": [signal],
                 "spatial_graph_id": graph.graph_id,
@@ -59,6 +76,7 @@ def build_discovery_pool(visual_candidates, sensor_candidates, graph) -> dict:
         )
     return {
         "schema": "org.ovolab.vidovo.discovery-pool/1",
+        "asset_id": resolved_asset_id,
         "spatial_graph_id": graph.graph_id,
         "graph_revision": graph.graph_revision,
         "candidates": candidates,
@@ -84,15 +102,38 @@ def finalize_delivery(
     candidates_for_review: list,
     artifacts=None,
     receipts=None,
+    *,
+    project=None,
+    render_result=None,
 ) -> dict:
     artifacts = list(artifacts or [])
     receipts = list(receipts or [])
+    if render_result and "successful_shots" in render_result:
+        shots = list(render_result["successful_shots"])
+    else:
+        shots = [shot for shot in shots if shot.get("render_status") != "FAILED"]
     if not shots:
+        proof = render_result.get("proof") if render_result else None
+        receipt = {
+            "schema": "agent360.delivery-receipt/1",
+            "job_id": job.job_id,
+            "status": "FAIL",
+            "shot_count": 0,
+            "project_path": str(project.path) if project else None,
+            "proof_gates": proof["gates"] if proof else None,
+        }
+        workspace.mkdir(parents=True, exist_ok=True)
+        receipt_path = workspace / "delivery.json"
+        receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        receipts.append(str(receipt_path))
+        if project and (project.path / "receipts" / "proof_bundle.json").exists():
+            receipts.append(str(project.path / "receipts" / "proof_bundle.json"))
         return {
             "status": "PARTIAL",
-            "error": "No candidates were selected; no shots or project outputs were rendered.",
+            "error": "No candidates were selected or all shot renders failed; no reel was rendered.",
             "artifacts": artifacts,
             "receipt_refs": receipts,
+            "project_path": str(project.path) if project else None,
         }
     if job.output.individual_clips:
         for shot in shots:
@@ -104,13 +145,52 @@ def finalize_delivery(
                     status="AVAILABLE",
                 )
             )
-    validation = {"status": "PASS"}
+    shots_passed = all(shot.get("quality", {}).get("status") in ("PASS", "WARNING") for shot in shots)
+    render_passed = not render_result or render_result.get("status") == "DELIVERED"
+    validation = {"status": "PASS" if shots_passed and render_passed else "FAIL"}
+    project = project or create_project_from_shots(workspace / "project.uep", shots, job.task)
+    job.stage_refs["project_path"] = str(project.path)
+    proof = render_result.get("proof") if render_result else validate_project(project)
+    required_gates = ("schema_integrity", "structural_roundtrip", "technical_qa", "visual_parity")
+    if not all(proof["gates"][gate] == "PASS" for gate in required_gates):
+        validation["status"] = "FAIL"
+    elif proof["gates"].get("perceptual_qa") == "FAIL":
+        validation["status"] = "FAIL"
+    elif proof.get("perceptual_metrics") and proof["gates"].get("perceptual_qa") not in (
+        "PASS",
+        "WARNING",
+    ):
+        validation["status"] = "FAIL"
     target_ns = job.output.target_duration_seconds * 1_000_000_000 if job.output.target_duration_seconds else None
     reel = None
     if job.output.highlight_reel:
         reel = assemble_reel(shots, workspace / "highlight_reel.mp4", target_ns)
-        validation = validate_reel(reel, len(shots), Fraction(25))
-        review_path = write_review_report(workspace / "review.html", shots, reel, candidates_for_review)
+        expected_content_duration_ns = sum(
+            shot["recipe"]["source_range_ns"][1] - shot["recipe"]["source_range_ns"][0]
+            if shot.get("recipe")
+            else shot["quality"]["video_duration_ns"]
+            for shot in shots
+        )
+        first_recipe = shots[0].get("recipe", {})
+        reel_frame_rate = Fraction(
+            first_recipe.get("frame_rate_num", 25),
+            first_recipe.get("frame_rate_den", 1),
+        )
+        reel_validation = validate_reel(
+            reel,
+            len(shots),
+            reel_frame_rate,
+            expected_content_duration_ns,
+        )
+        if reel_validation["status"] != "PASS":
+            validation = reel_validation
+        review_path = write_review_report(
+            workspace / "review.html",
+            shots,
+            reel,
+            candidates_for_review,
+            delivery_status=validation["status"],
+        )
         artifacts.extend(
             [
                 ArtifactRef(
@@ -127,27 +207,18 @@ def finalize_delivery(
                 ),
             ]
         )
-    if job.output.include_uep:
-        project = create_project_from_shots(workspace / "project.uep", shots, job.task)
+    exports = dict(render_result.get("exports", {})) if render_result else {}
+    if job.output.include_uep and not exports and validation["status"] == "PASS":
         delivery = export_project_delivery(project, workspace / "exports")
+        proof = delivery["proof"]
+        exports = {target: value["path"] for target, value in delivery["exports"].items()}
+    if job.output.include_uep:
         artifacts.extend(
             [
                 ArtifactRef(
                     artifact_id="uep_project",
                     kind="uep_project",
                     uri=str(project.path),
-                    status="AVAILABLE",
-                ),
-                ArtifactRef(
-                    artifact_id="premiere_project",
-                    kind="premiere_xml",
-                    uri=str(delivery["exports"]["premiere"]["path"]),
-                    status="AVAILABLE",
-                ),
-                ArtifactRef(
-                    artifact_id="resolve_project",
-                    kind="resolve_otio",
-                    uri=str(delivery["exports"]["resolve"]["path"]),
                     status="AVAILABLE",
                 ),
                 ArtifactRef(
@@ -158,13 +229,25 @@ def finalize_delivery(
                 ),
             ]
         )
-        receipts.extend(
-            [
-                str(project.path / "receipts" / "proof_bundle.json"),
-                str(project.path / "receipts" / "translation_premiere.json"),
-                str(project.path / "receipts" / "translation_resolve.json"),
-            ]
-        )
+        for target, artifact_id, kind in (
+            ("premiere", "premiere_project", "premiere_xml"),
+            ("resolve", "resolve_project", "resolve_otio"),
+        ):
+            if target in exports:
+                artifacts.append(
+                    ArtifactRef(
+                        artifact_id=artifact_id,
+                        kind=kind,
+                        uri=str(exports[target]),
+                        status="AVAILABLE",
+                    )
+                )
+                translation_receipt = project.path / "receipts" / f"translation_{target}.json"
+                if translation_receipt.exists():
+                    receipts.append(str(translation_receipt))
+    proof_path = project.path / "receipts" / "proof_bundle.json"
+    if proof_path.exists():
+        receipts.append(str(proof_path))
     receipt = {
         "schema": "agent360.delivery-receipt/1",
         "job_id": job.job_id,
@@ -174,6 +257,10 @@ def finalize_delivery(
         "target_duration_ns": target_ns,
         "note": reel.note if reel else "Independent clips and requested project outputs were delivered without a reel.",
         "av_duration_delta_ns": reel.av_duration_delta_ns if reel else None,
+        "project_path": str(project.path),
+        "proof_gates": proof["gates"],
+        "perceptual_warnings": proof.get("perceptual_warnings", []),
+        "perceptual_metrics": proof.get("perceptual_metrics", []),
     }
     receipt_path = workspace / "delivery.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
@@ -182,10 +269,16 @@ def finalize_delivery(
         "status": "DELIVERED" if validation["status"] == "PASS" else "PARTIAL",
         "artifacts": artifacts,
         "receipt_refs": receipts,
+        "project_path": str(project.path),
     }
 
 
 def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> dict:
+    if job.mode == "edit":
+        from agent360.edit_pipeline import execute_spatial_edit
+
+        return execute_spatial_edit(job, workspace, cancelled, report)
+
     started = time.monotonic()
 
     def checked_report(stage, progress):
@@ -198,42 +291,50 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
     if not assets:
         raise ValueError("no supported DJI or Insta360 RAW assets found")
     checked_report("ANALYZE", 0.15)
-    shots = []
-    candidates_for_review = []
     for asset in assets:
         if cancelled():
             return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
-        workspace_brand = workspace / asset.brand
-        raw_receipt = process_raw_asset(asset, workspace_brand, frame_count=50)
-        receipts.append(str(workspace_brand / "workflow-receipt.json"))
+        workspace_asset = workspace / asset.asset_id
+        raw_receipt = process_raw_asset(
+            asset, workspace_asset, frame_count=None, render_diagnostic=False
+        )
+        receipts.append(str(workspace_asset / "workflow-receipt.json"))
         spherical = Path(raw_receipt["sphere"])
         checked_report("DISCOVER", 0.4)
-        with EquirectangularSphericalStream(spherical) as stream:
-            pool = write_candidate_pool(stream, asset.brand, workspace_brand)
-        sensors = _sensors_for_asset(asset, workspace_brand)
+        analysis = analyze_spherical_asset(
+            spherical,
+            asset.asset_id,
+            sha256_file(spherical),
+            workspace_asset,
+            cancelled=cancelled,
+        )
+        if analysis["status"] != "DELIVERED":
+            return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
+        pool = analysis["pool"]
+        tracking = analysis["tracking"]
+        sensors = _sensors_for_asset(asset, workspace_asset)
         motion = motion_candidates(sensors)
         joint = merge_candidate_events([*pool["candidates"], *motion])
-        (workspace_brand / "joint_candidates.json").write_text(
+        (workspace_asset / "joint_candidates.json").write_text(
             json.dumps({"schema": "uep.joint-candidate-pool/1", "candidates": joint}, indent=2) + "\n",
             encoding="utf-8",
         )
-        with EquirectangularSphericalStream(spherical) as stream:
-            tracking = track_spherical_subjects(stream, WHITE_TARGET)
-        (workspace_brand / "subject_tracking.json").write_text(
-            json.dumps(tracking, indent=2) + "\n", encoding="utf-8"
+        graph = build_spatial_graph_from_tracking(
+            asset_id=asset.asset_id,
+            source_asset_hash=raw_receipt["source_sha256"],
+            tracking_report=tracking,
+            graph_id=f"graph_{asset.asset_id}",
+            source_uri=spherical.resolve().as_uri(),
         )
         if job.mode == "discovery":
-            graph = build_spatial_graph_from_tracking(
-                asset_id=asset.brand,
-                source_asset_hash=raw_receipt["source_sha256"],
-                tracking_report=tracking,
-                graph_id=f"graph_{asset.brand}",
-                source_uri=spherical.resolve().as_uri(),
+            project = UEPProject.create(
+                workspace_asset / "discovery.uep", f"{asset.asset_id} Discovery"
             )
-            project = UEPProject.create(workspace_brand / "discovery.uep", f"{asset.brand} Discovery")
             graph = load_or_build_graph(project, graph, lambda: graph)
-            discovery_pool = build_discovery_pool(pool["candidates"], motion, graph)
-            pool_path = workspace_brand / "discovery_pool.json"
+            discovery_pool = build_discovery_pool(
+                pool["candidates"], motion, graph, asset_id=asset.asset_id
+            )
+            pool_path = workspace_asset / "discovery_pool.json"
             pool_path.write_text(json.dumps(discovery_pool, indent=2) + "\n", encoding="utf-8")
             project.save_extension("org.ovolab.vidovo", "discovery_pool", discovery_pool)
             first_observation = next(
@@ -254,17 +355,17 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
             evidence = render_viewport_evidence(
                 EquirectangularSphericalStream(spherical),
                 ViewportRequest(
-                    request_id=f"viewport_{asset.brand}",
-                    asset_id=asset.brand,
+                    request_id=f"viewport_{asset.asset_id}",
+                    asset_id=asset.asset_id,
                     direction_xyz=direction,
                     hfov_rad=1.5707963267948966,
                     media_times_ns=media_times,
                     width=640,
                     height=360,
                 ),
-                workspace_brand / "viewport",
+                workspace_asset / "viewport",
             )
-            evidence_path = workspace_brand / "viewport_evidence.json"
+            evidence_path = workspace_asset / "viewport_evidence.json"
             evidence_path.write_text(evidence.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
             project.save_extension(
                 "org.ovolab.vidovo",
@@ -274,19 +375,19 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
             artifacts.extend(
                 [
                     ArtifactRef(
-                        artifact_id=f"{asset.brand}_pool",
+                        artifact_id=f"{asset.asset_id}_pool",
                         kind="candidate_pool",
                         uri=str(pool_path),
                         status="AVAILABLE",
                     ),
                     ArtifactRef(
-                        artifact_id=f"{asset.brand}_graph",
+                        artifact_id=f"{asset.asset_id}_graph",
                         kind="spatial_graph",
                         uri=str(project.path / "extensions/org.ovolab.vidovo/spatial_graph_r1.json"),
                         status="AVAILABLE",
                     ),
                     ArtifactRef(
-                        artifact_id=f"{asset.brand}_viewport",
+                        artifact_id=f"{asset.asset_id}_viewport",
                         kind="viewport_evidence",
                         uri=str(evidence_path),
                         status="AVAILABLE",
@@ -294,23 +395,6 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
                 ]
             )
             continue
-        camera = next(
-            item["camera"] for item in viewpoint_candidates(tracking) if item["type"] == "follow"
-        )
-        checked_report("PLAN", 0.55)
-        decisions = {candidate["candidate_id"]: "SELECTED" for candidate in pool["candidates"]}
-        pool = review_candidates(workspace_brand / "candidate_pool.json", decisions)
-        for candidate in pool["selected_highlights"]:
-            width, height = output_dimensions(job.output)
-            plan = build_shot_plan(candidate, camera, Fraction(25), width, height)
-            output = workspace_brand / f"{plan.shot_id}.mp4"
-            shot = render_shot(spherical, camera, plan, output)
-            shots.append(shot)
-            candidates_for_review.append(candidate)
-        pool_path = workspace_brand / "candidate_pool.json"
-        artifacts.append(ArtifactRef(artifact_id=f"{asset.brand}_pool", kind="candidate_pool", uri=str(pool_path), status="AVAILABLE"))
-        artifacts.append(ArtifactRef(artifact_id=f"{asset.brand}_tracking", kind="tracking", uri=str(workspace_brand / "subject_tracking.json"), status="AVAILABLE"))
-
     if job.mode == "discovery":
         receipt_path = workspace / "delivery.json"
         receipt_path.write_text(
@@ -330,8 +414,3 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
         receipts.append(str(receipt_path))
         checked_report("VALIDATE", 0.9)
         return {"status": "DELIVERED", "artifacts": artifacts, "receipt_refs": receipts}
-
-    checked_report("RENDER", 0.75)
-    result = finalize_delivery(job, workspace, shots, candidates_for_review, artifacts, receipts)
-    checked_report("VALIDATE", 0.9)
-    return result

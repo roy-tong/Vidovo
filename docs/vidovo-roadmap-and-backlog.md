@@ -221,3 +221,46 @@ Graph 必须等 TIME/COORD 约定；Shot 标注 Schema 可先定义，Shot 实�
 - 长素材成本不可接受：降低采样/分辨率、限制范围；GPU 以实测决定。
 - 宿主回读存在静默破坏：停止 apply，只保留只读冲突报告与单向 E1。
 - 商业指标未达到预注册标准：按结果收缩产品，不事后修改验收线。
+
+## 12. Task 1–11 本地执行补记（2026-12-06）
+
+本补记只追加执行状态和证据，不改变第 2 节冻结架构，也不把外部 Gate 标为 Done。
+
+- **AGENT-001A：本地 Done。** 专业 Follow Skill、参考实现和项目内安装器已验证；证据为 `.superpowers/sdd/task-1-report.md`。这不等于全局 AGENT-001 通过。
+- **DISC-003A / DISC-003B：本地 Done。** 查询相关性、显式候选评价/nDCG 与 Shot Plan Review 已实现；证据为 `.superpowers/sdd/task-2-report.md`、`.superpowers/sdd/task-3-report.md`。真实 DISC-003 用户验收仍 Blocked。
+- **修复前干净非 editable 基线（历史证据保留）：UEP 98 + Agent 89，共 187 项通过。** 该基线记录 Skill 包资源和 doctor 后端诊断修复后的结果，可合并摘要为 `docs/evidence/professional-discovery/validation-summary.json`；原始非 editable 日志 `artifacts/release-check/final/uep-tests.log`、`artifacts/release-check/final/agent360-tests.log`、`artifacts/release-check/final/resource-and-backend-validation.log` 和 editable 复核 `artifacts/release-check/editable-resource-validation.log` 仅作本地支持证据。
+- **当前最终本地回归：UEP 98 + Agent 103，共 201 项通过。** 最终修复的 focused/full-suite、Python 3.12 editable/non-editable 安装及 Python 3.10/3.11 API 合同单测证据见 `docs/evidence/professional-discovery/final-fix-validation.json`；3.10/3.11 未实际执行，不作运行时通过声明。
+- **真实短片性能已保留，但未外推。** 23.4 秒 DJI Discovery 实际交付，墙钟 32.64 秒、最大 RSS 1,068,597,248 字节；见 `artifacts/performance/short-dji-runtime-2/short-performance-receipt.json` 和同目录 `raw-timing.log`。PERF-001/PERF-002 仍需 10 分钟/1 小时授权实测。
+- **USER-002 当前 BLOCKED、决策 NOT_MADE。** 九项指标定义及 Go/Hold/Stop 规则见 `docs/vidovo-v20-preregistered-validation.md`，数值门槛必须等 USER-001 baseline、商业约束和干系人签字；回执为 `artifacts/discovery/user-002/gate-decision.json`。DATA-001 保持 **NOT_RELEASED**，REL-002 保持 **Blocked**。
+
+所有剩余外部依赖及其逐项回执集中记录在 `docs/vidovo-external-blockers.md` 的 Task 1–11 补记；本地测试、项目内 Skill、文件级宿主回读和短片性能均未替代外部验收。
+
+## 13. 用户补充输入后的执行补记（2026-12-07）
+
+本节更新第 12 节的部分状态。`AGENT-001` 的 Done 仅指全局 Skill/MCP 集成和 9/9 真实 trial；真实宿主、Gold/MOS、长素材、法务与商业 Gate 不因此改变。
+
+- **AGENT-001：Done。** 全局 Skill + Vidovo MCP 的 Discovery、Shot Plan、只读冲突回读真实 Codex trial 各 3 次，合计 9/9；证据索引为 `docs/evidence/professional-discovery/README.md`。NLE-001 不受文件级结果影响，仍 Blocked。
+- **真实 VLM：PARTIAL。** OpenAI 视觉 smoke 与 stop/request_more 已通过；直接 abstain、语义 Gold 评价和货币成本未完成。Aries 模型能力与限制已实测并保留。
+- **FFmpeg 技术问题：已解决。** 可控 9.0.3 LGPL 构建、VideoToolbox、OpenOSV 帧序列 RAW 编码和派生媒体哈希均有真实结果；正式法务/发布决定仍属于 REL-001/REL-002。
+- **当前回归：UEP 124 + Agent 127 = 251 项通过。** 旧 Recipe、Provider 上传状态和 FFmpeg 缓存身份均有兼容性测试，见 `docs/evidence/professional-discovery/final-compatibility-validation.json`。
+- **20 个工单：5 Done、15 未完成。** 详见 `docs/evidence/professional-discovery/work-order-status.json`。真实人工、长素材、宿主、货币成本、法务和商业验收未完成，不把本地评审通过当作外部发布批准。
+
+## 14. v1.5.1 合并后的本地状态（2026-12-07）
+
+本次把 v1.5.1 主链路收敛与 professional-discovery 分支合并为同一工程候选：
+
+| 版本 Gate | 本地代码/证据 | 结论 |
+|---|---|---|
+| P0 默认主链路 | 完整 RAW、分段/恢复、意图、有限选择、Spatial Plan、UEP、审核版本、四层 QA、原子保护；DJI 585 帧与 INSV 611 帧真实完整素材分别 DELIVERED，Technical / Visual Parity / Perceptual PASS | 本地实现与真实短片端到端完成；10 分钟/1 小时、Editorial、宿主和用户价值仍外部阻塞 |
+| AGENT-001 | 全局 Skill + MCP 的 Discovery、Shot Plan、Readback 各 3 次，真实 trial 9/9 | Done；失败历史保留 |
+| ACTIVE-001 | Codex CLI 真实帧级 VLM smoke、stop/request_more、预算/授权/审计 | Partial；直接 abstain、真实 Gold、语义质量未完成 |
+| EVAL-001/002/003 | 规范、L0–L3、nDCG、平局与参考区间已代码化 | Blocked；双人 Gold、真人 MOS/盲评未完成 |
+| PERF-001/002 | 分段、checkpoint、取消、缓存身份与短片真实运行 | Blocked；10 分钟/1 小时未执行 |
+| GPU-001 | 平台编码器与受控 FFmpeg | Blocked；GPU/原厂 Studio 对照未执行 |
+| NLE-001 | 文件级 OTIO/XML 回读、重取景与冲突保护 | Blocked；真实 Premiere/Resolve 宿主未执行 |
+| REL-001/002 | wheel、全新环境、诊断、受控 LGPL 构建 | Blocked；分发模式、法务、升级回滚和正式批准未完成 |
+| USER-001/002、DATA-001 | 预注册协议与不可替代规则 | Blocked/Not released；真实参与者为 0 |
+
+最终本地回归：**UEP 229 passed、Agent 306 passed**（开发工作区与全新非 editable wheel 环境均通过）；真实 DJI 585 帧、Insta360 X5 611 帧完整素材独立交付，四层 Gate 与 wheel 哈希见 `docs/release-v1.5.1.md`。
+
+架构冻结边界不变；任何“本地测试通过”“真实 Codex trial 通过”或“文件级 NLE 回读通过”都不替代真实宿主、长素材、Gold/MOS、法务和商业 Gate。

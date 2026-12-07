@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="vidovo-max-remote-blob-bytes" content="268435456">
+  <title>Vidovo · 本地剪辑工作台</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f4ef;
+      --surface: #fffdf8;
+      --surface-strong: #f0ece2;
+      --text: #1f2522;
+      --muted: #59635d;
+      --border: #d7d1c4;
+      --accent: #0b6b53;
+      --accent-strong: #074d3c;
+      --accent-soft: #d9eee5;
+      --danger: #9b2c2c;
+      --danger-soft: #fbe9e7;
+      --warning: #7a4a00;
+      --warning-soft: #fff2d8;
+      --focus: #0a5fa8;
+      --radius: 14px;
+      --shadow: 0 12px 30px rgb(31 37 34 / 8%);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141917;
+        --surface: #1c2420;
+        --surface-strong: #26312c;
+        --text: #edf3ee;
+        --muted: #aebbb3;
+        --border: #3a4740;
+        --accent: #69d0ac;
+        --accent-strong: #98e8cb;
+        --accent-soft: #203b32;
+        --danger: #ff9c92;
+        --danger-soft: #3b2322;
+        --warning: #ffd28a;
+        --warning-soft: #3a2e18;
+        --focus: #89c8ff;
+        --shadow: 0 12px 30px rgb(0 0 0 / 30%);
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 0%, var(--accent-soft), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    a {
+      color: var(--accent-strong);
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    h1:focus-visible,
+    h2:focus-visible,
+    h3:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: -5rem;
+      z-index: 20;
+      padding: 0.7rem 1rem;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      color: var(--surface);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: 1rem;
+    }
+
+    .page {
+      width: min(1120px, 100% - 2rem);
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+    }
+
+    header.site-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 0 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0;
+      padding: 0.45rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .status-dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+
+    .status-badge[data-state="ok"] .status-dot {
+      background: var(--accent);
+    }
+
+    .status-badge[data-state="error"] .status-dot {
+      background: var(--danger);
+    }
+
+    .lede {
+      max-width: 62ch;
+      margin: 1.5rem 0 2rem;
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+
+    .layout {
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .card {
+      padding: clamp(1rem, 2.5vw, 1.7rem);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .card h2,
+    .card h3 {
+      margin-top: 0;
+      letter-spacing: -0.015em;
+    }
+
+    .card h2 {
+      font-size: 1.35rem;
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+    }
+
+    .hint {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    fieldset {
+      min-width: 0;
+      margin: 0 0 1.2rem;
+      padding: 0;
+      border: 0;
+    }
+
+    legend {
+      margin-bottom: 0.55rem;
+      font-weight: 700;
+    }
+
+    .mode-options {
+      display: grid;
+      gap: 0.65rem;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    }
+
+    .choice {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      padding: 0.8rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-strong);
+      cursor: pointer;
+    }
+
+    .choice input {
+      margin-top: 0.25rem;
+      accent-color: var(--accent);
+    }
+
+    .choice strong {
+      display: block;
+    }
+
+    .choice span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .field {
+      display: grid;
+      gap: 0.35rem;
+      margin-bottom: 1.05rem;
+    }
+
+    .field > label,
+    .field > .field-label {
+      font-weight: 700;
+    }
+
+    .grid-fields {
+      display: grid;
+      gap: 0 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+      font: inherit;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 5rem;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      margin: 0.4rem 0 0.9rem;
+    }
+
+    .checkbox-row input {
+      margin-top: 0.3rem;
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 1.1rem;
+    }
+
+    button,
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 2.7rem;
+      padding: 0.6rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      color: var(--surface);
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    button:hover,
+    .button:hover {
+      background: var(--accent);
+      color: var(--surface);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .button.secondary {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .button.secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+    }
+
+    .alert {
+      margin: 0.8rem 0;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--danger);
+      border-radius: 10px;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .notice {
+      margin: 0.8rem 0;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--warning);
+      border-radius: 10px;
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .job-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .job-id {
+      margin: 0;
+      color: var(--muted);
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.86rem;
+      overflow-wrap: anywhere;
+    }
+
+    .status-pill {
+      margin: 0;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    progress {
+      width: 100%;
+      height: 0.7rem;
+      margin-top: 1rem;
+      accent-color: var(--accent);
+    }
+
+    .progress-label {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .result-grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      margin-top: 1rem;
+    }
+
+    .video-list {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .video-card {
+      margin: 0;
+      padding: 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-strong);
+    }
+
+    .video-card video {
+      display: block;
+      width: 100%;
+      max-height: 420px;
+      border-radius: 8px;
+      background: #000;
+    }
+
+    .video-card figcaption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .download-list {
+      margin: 0.4rem 0 0;
+      padding-left: 1.2rem;
+    }
+
+    .download-list li {
+      margin-bottom: 0.55rem;
+      overflow-wrap: anywhere;
+    }
+
+    .empty {
+      margin: 0.8rem 0;
+      padding: 0.9rem 1rem;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+    }
+
+    .candidate-list {
+      display: grid;
+      gap: 0.7rem;
+      margin: 0.8rem 0 1rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .candidate {
+      display: grid;
+      gap: 0.55rem;
+      grid-template-columns: minmax(0, 1fr) minmax(130px, 180px);
+      align-items: center;
+      padding: 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-strong);
+    }
+
+    .candidate-name {
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .candidate-meta {
+      margin: 0.15rem 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .candidate label {
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .candidate-plans {
+      grid-column: 1 / -1;
+    }
+
+    .candidate-plans ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.2rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    footer.site-footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 620px) {
+      .page {
+        width: min(100% - 1.1rem, 1120px);
+        padding-top: 1rem;
+      }
+
+      header.site-header {
+        align-items: flex-start;
+      }
+
+      .candidate {
+        grid-template-columns: 1fr;
+      }
+
+      button,
+      .button {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand">
+        <h1>Vidovo</h1>
+        <p>本地 360° 自动剪辑与创意发现</p>
+      </div>
+      <p class="status-badge" id="service-status" data-state="checking" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="service-status-text">正在检查本地服务…</span>
+      </p>
+    </header>
+
+    <main id="main">
+      <p class="lede">
+        选择自动成片，或先进入创意发现审阅候选片段。素材只在本机处理，不上传文件；
+        页面使用本机目录路径。
+      </p>
+
+      <div class="layout">
+        <section class="card" aria-labelledby="new-job-title">
+          <h2 id="new-job-title">新建任务</h2>
+          <form id="job-form" novalidate>
+            <div class="field" id="auth-field" hidden>
+              <label for="auth-token">访问令牌</label>
+              <input id="auth-token" name="auth_token" type="password"
+                     autocomplete="off" spellcheck="false"
+                     aria-describedby="auth-help">
+              <p class="hint" id="auth-help">
+                远程模式需要访问令牌；令牌只保存在本标签页的 sessionStorage。
+                远程预览/下载通过浏览器内存缓冲，单个文件上限 256 MB；大文件请使用本地模式。
+              </p>
+            </div>
+
+            <fieldset>
+              <legend>工作模式</legend>
+              <div class="mode-options">
+                <label class="choice">
+                  <input type="radio" name="mode" value="edit" checked>
+                  <span>
+                    <strong>自动成片 · Automatic Edit</strong>
+                    <span>直接生成高光成片、独立片段和可选工程文件。</span>
+                  </span>
+                </label>
+                <label class="choice">
+                  <input type="radio" name="mode" value="discovery">
+                  <span>
+                    <strong>创意发现 · Creative Discovery</strong>
+                    <span>先发现候选与空间证据，再由你审阅选择。</span>
+                  </span>
+                </label>
+              </div>
+              <p class="hint" id="mode-description" aria-live="polite">
+                自动模式会直接交付成片；不会在普通流程中暴露空间图编辑。
+              </p>
+            </fieldset>
+
+            <div class="field">
+              <label for="source-directory">素材目录（本机路径）</label>
+              <input id="source-directory" name="source_directory" type="text"
+                     required autocomplete="off" spellcheck="false"
+                     aria-describedby="source-help"
+                     placeholder="/Users/you/Movies/SkiTrip">
+              <p class="hint" id="source-help">填写运行 Vidovo 的电脑上的目录，不会从浏览器上传文件。</p>
+            </div>
+
+            <div class="field">
+              <label for="task">剪辑任务</label>
+              <textarea id="task" name="task" rows="3" required
+                        aria-describedby="task-help">找出所有值得保留的高光片段，选择自然的视角</textarea>
+              <p class="hint" id="task-help">用自然语言描述目标；自动模式只展示任务、进度与成片。</p>
+            </div>
+
+            <div class="grid-fields">
+              <div class="field">
+                <label for="duration">目标时长（秒）</label>
+                <input id="duration" name="duration" type="number" min="1" step="1"
+                       value="180" inputmode="numeric">
+              </div>
+              <div class="field">
+                <label for="aspect-ratio">画幅</label>
+                <select id="aspect-ratio" name="aspect_ratio">
+                  <option value="16:9">16:9 横屏</option>
+                  <option value="9:16">9:16 竖屏</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="camera-style">镜头风格</label>
+                <select id="camera-style" name="camera_style">
+                  <option value="cinematic">电影感</option>
+                  <option value="natural">自然跟随</option>
+                  <option value="documentary">纪实</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="camera-action">镜头运动</label>
+                <select id="camera-action" name="camera_action">
+                  <option value="Follow">Follow · 跟随</option>
+                  <option value="Static">Static · 固定</option>
+                  <option value="Reveal">Reveal · 揭示</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pace">节奏</label>
+                <select id="pace" name="pace">
+                  <option value="">默认</option>
+                  <option value="fast">快</option>
+                  <option value="slow">慢</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="max-shots">最多镜头数</label>
+                <input id="max-shots" name="max_shots" type="number"
+                       min="1" max="50" step="1" value="3" inputmode="numeric">
+              </div>
+            </div>
+
+            <div class="checkbox-row">
+              <input id="include-uep" name="include_uep" type="checkbox">
+              <label for="include-uep">同时导出可编辑工程（UEP / Premiere / Resolve，耗时更长）</label>
+            </div>
+
+            <div class="actions">
+              <button type="submit" id="submit-job">开始处理</button>
+              <p class="hint">任务在后台运行，可保持本页查看进度。</p>
+            </div>
+            <p class="alert" id="form-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="card" id="job-panel" aria-labelledby="job-title"
+                 tabindex="-1" hidden aria-busy="false">
+          <div class="job-head">
+            <h2 id="job-title" tabindex="-1">任务进度</h2>
+            <p class="status-pill" id="job-status">等待中</p>
+          </div>
+          <p class="job-id" id="job-id"></p>
+          <progress id="job-progress" max="1" value="0" aria-labelledby="job-progress-label"></progress>
+          <p class="progress-label" id="job-progress-label" role="status" aria-live="polite">
+            等待开始。
+          </p>
+          <p class="progress-label" id="job-message" aria-live="polite"></p>
+          <p class="alert" id="job-error" role="alert" hidden></p>
+          <p class="notice" id="job-warning" role="status" hidden></p>
+
+          <div id="result" hidden>
+            <div class="result-grid">
+              <section aria-labelledby="videos-title">
+                <h3 id="videos-title">成片预览</h3>
+                <div class="video-list" id="video-list"></div>
+                <template id="video-template">
+                  <video controls preload="metadata" playsinline></video>
+                </template>
+                <p class="empty" id="video-empty" hidden>当前任务没有可播放的成片。</p>
+              </section>
+              <section aria-labelledby="downloads-title">
+                <h3 id="downloads-title">工程与下载</h3>
+                <ul class="download-list" id="download-list"></ul>
+                <p class="empty" id="download-empty" hidden>当前任务没有可下载的工程或报告。</p>
+              </section>
+            </div>
+          </div>
+
+          <section id="discovery-panel" hidden aria-labelledby="discovery-title">
+            <h3 id="discovery-title" tabindex="-1">候选审阅</h3>
+            <p class="hint" id="discovery-help">
+              候选来自视觉变化、空间图与运动信号，未审阅前不代表语义事件。
+              选择或拒绝后提交，决策会写入候选池。Discovery 任务只保存候选选择，
+              不渲染成片（候选已保存，不渲染）；已交付的 Automatic Edit 任务提交审阅
+              会重新渲染并刷新成片。
+            </p>
+            <p class="hint" id="plan-help">
+              当前审核选择候选，系统按意图选定方案（Static / Follow / Reveal）；
+              方案信息只读展示，不做 plan-level 修改。
+            </p>
+            <ul class="candidate-list" id="candidate-list"></ul>
+            <p class="empty" id="candidate-empty" hidden>没有可审阅的候选片段。</p>
+            <div class="actions" id="review-actions" hidden>
+              <button type="button" class="button secondary" id="reload-candidates" hidden>
+                重试加载候选
+              </button>
+              <button type="button" id="submit-review">提交审阅决定</button>
+            </div>
+            <p class="progress-label" id="review-status" role="status" aria-live="polite"></p>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p id="footer-note">
+        Vidovo · 绑定地址与访问方式由服务端配置决定；素材、候选与工程不会自动上传。
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TERMINAL = new Set(["DELIVERED", "PARTIAL", "FAILED", "BLOCKED", "CANCELLED"]);
+      const STATUS_LABELS = {
+        QUEUED: "排队中",
+        RUNNING: "处理中",
+        PARTIAL: "部分完成",
+        BLOCKED: "已阻塞",
+        FAILED: "失败",
+        CANCELLED: "已取消",
+        DELIVERED: "已交付"
+      };
+
+      const byId = (id) => document.getElementById(id);
+      const form = byId("job-form");
+      const jobPanel = byId("job-panel");
+      const resultPanel = byId("result");
+      const discoveryPanel = byId("discovery-panel");
+      const submitButton = byId("submit-job");
+      const reviewButton = byId("submit-review");
+      const modeDescription = byId("mode-description");
+      const authField = byId("auth-field");
+      const tokenInput = byId("auth-token");
+      const footerNote = byId("footer-note");
+      const TOKEN_KEY = "vidovo.authToken";
+
+      let pollTimer = null;
+      let pollToken = 0;
+      let pollFailures = 0;
+      let currentJobId = null;
+      let currentJob = null;
+      let remoteMode = false;
+      let authRequired = false;
+      let objectUrls = [];
+      let candidatesJobId = null;
+      let candidatesToken = null;
+      let focusedJobId = null;
+      let reviewInFlight = false;
+      const configuredBlobLimit = Number(
+        document.querySelector('meta[name="vidovo-max-remote-blob-bytes"]').content
+      );
+      const REMOTE_BLOB_LIMIT_BYTES = Number.isFinite(configuredBlobLimit) &&
+        configuredBlobLimit > 0
+        ? configuredBlobLimit
+        : 256 * 1024 * 1024;
+
+      function setText(node, value) {
+        if (!node) {
+          return;
+        }
+        node.textContent = value === undefined || value === null ? "" : String(value);
+      }
+
+      function clear(node) {
+        while (node && node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function show(node, visible) {
+        if (node) {
+          node.hidden = !visible;
+        }
+      }
+
+      function make(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) {
+          element.className = className;
+        }
+        if (text !== undefined) {
+          element.textContent = String(text);
+        }
+        return element;
+      }
+
+      function setAlert(node, message, visible) {
+        setText(node, message);
+        show(node, Boolean(message) && visible !== false);
+      }
+
+      function statusLabel(status) {
+        return STATUS_LABELS[status] || status || "未知状态";
+      }
+
+      function formatDuration(nanoseconds) {
+        if (nanoseconds === undefined || nanoseconds === null || nanoseconds === "") {
+          return "";
+        }
+        const value = Number(nanoseconds);
+        if (!Number.isFinite(value) || value < 0) {
+          return "";
+        }
+        return `${(value / 1e9).toFixed(1)} 秒`;
+      }
+
+      function formatProgress(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) {
+          return 0;
+        }
+        return Math.min(Math.max(number, 0), 1);
+      }
+
+      function formatBytes(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0) {
+          return "未知大小";
+        }
+        if (number >= 1024 * 1024 * 1024) {
+          return `${(number / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+        }
+        return `${(number / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function jobUrl(jobId, suffix) {
+        return `/api/jobs/${encodeURIComponent(jobId)}${suffix}`;
+      }
+
+      function readToken() {
+        try {
+          return window.sessionStorage.getItem(TOKEN_KEY) || "";
+        } catch (error) {
+          return "";
+        }
+      }
+
+      function writeToken(value) {
+        try {
+          if (value) {
+            window.sessionStorage.setItem(TOKEN_KEY, value);
+          } else {
+            window.sessionStorage.removeItem(TOKEN_KEY);
+          }
+        } catch (error) {
+          return;
+        }
+      }
+
+      function authHeaders() {
+        const token = readToken();
+        return remoteMode && token ? { "Authorization": `Bearer ${token}` } : {};
+      }
+
+      async function authorizedFetch(path, options) {
+        const request = options || {};
+        return fetch(path, Object.assign({}, request, {
+          headers: Object.assign({}, request.headers || {}, authHeaders())
+        }));
+      }
+
+      function releaseObjectUrls() {
+        for (const url of objectUrls) {
+          URL.revokeObjectURL(url);
+        }
+        objectUrls = [];
+      }
+
+      async function api(path, options) {
+        const request = options || {};
+        const timeoutMs = request.timeoutMs === undefined ? 20000 : request.timeoutMs;
+        const fetchOptions = Object.assign({}, request);
+        delete fetchOptions.timeoutMs;
+        const headers = Object.assign(
+          { "Accept": "application/json" },
+          request.body ? { "Content-Type": "application/json" } : {},
+          authHeaders()
+        );
+        let controller = null;
+        let timeout = null;
+        if (timeoutMs !== null && timeoutMs > 0) {
+          controller = new AbortController();
+          timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+          fetchOptions.signal = controller.signal;
+        }
+        try {
+          const response = await fetch(path, Object.assign(fetchOptions, {
+            headers: headers
+          }));
+          const contentType = response.headers.get("Content-Type") || "";
+          let payload = null;
+          if (contentType.includes("application/json")) {
+            payload = await response.json();
+          }
+          if (!response.ok) {
+            const message = response.status === 401
+              ? "需要有效的访问令牌，请填写后再试。"
+              : payload && typeof payload.error === "string"
+                ? payload.error
+                : `请求失败（HTTP ${response.status}）`;
+            const httpError = new Error(message);
+            httpError.status = response.status;
+            throw httpError;
+          }
+          return payload;
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            const timeoutError = new Error("请求超时，请检查本地服务是否仍在运行。");
+            timeoutError.networkError = true;
+            throw timeoutError;
+          }
+          if (error && !error.status) {
+            error.networkError = true;
+          }
+          throw error;
+        } finally {
+          if (timeout !== null) {
+            window.clearTimeout(timeout);
+          }
+        }
+      }
+
+      function stopPolling() {
+        if (pollTimer !== null) {
+          window.clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function updateServiceStatus(state, message) {
+        const badge = byId("service-status");
+        if (badge) {
+          badge.dataset.state = state;
+        }
+        setText(byId("service-status-text"), message);
+      }
+
+      function applyAccessMode(health) {
+        remoteMode = Boolean(health && (health.remote || health.auth_required));
+        authRequired = Boolean(health && health.auth_required);
+        show(authField, remoteMode);
+        if (remoteMode) {
+          tokenInput.value = readToken();
+          setText(
+            footerNote,
+            "Vidovo 远程模式 · 需要访问令牌；素材、候选与工程仍只在本机处理。"
+          );
+          updateServiceStatus(
+            "ok",
+            authRequired ? "远程服务已连接 · 需要访问令牌" : "远程服务已连接"
+          );
+        } else {
+          setText(
+            footerNote,
+            "Vidovo 本地产品壳 · 仅绑定本机地址；素材、候选与工程不会自动上传。"
+          );
+        }
+      }
+
+      function focusJobHeading() {
+        const heading = byId("job-title");
+        if (heading) {
+          heading.focus({ preventScroll: true });
+        }
+      }
+
+      function focusReviewHeading() {
+        const heading = byId("discovery-title");
+        if (heading) {
+          heading.focus({ preventScroll: true });
+        }
+      }
+
+      function selectedMode() {
+        const checked = form.querySelector('input[name="mode"]:checked');
+        return checked ? checked.value : "edit";
+      }
+
+      function canReview() {
+        return Boolean(currentJob) &&
+          currentJob.status === "DELIVERED" &&
+          selectedMode() === "discovery";
+      }
+
+      function ensureCandidates(jobId, token) {
+        if (!jobId) {
+          return;
+        }
+        if (candidatesJobId === jobId && candidatesToken === token) {
+          return;
+        }
+        loadCandidates(jobId, token);
+      }
+
+      function updateModeDescription(focusReview = false) {
+        if (selectedMode() === "discovery") {
+          setText(modeDescription, "创意发现会先生成候选池与空间证据，交付前由你选择或拒绝候选。");
+        } else {
+          setText(modeDescription, "自动模式会直接交付成片；不会在普通流程中暴露空间图编辑。");
+        }
+        const reviewVisible = canReview();
+        show(discoveryPanel, reviewVisible);
+        if (reviewVisible) {
+          ensureCandidates(currentJobId, pollToken);
+          if (focusReview) {
+            focusReviewHeading();
+          }
+        }
+      }
+
+      async function loadRemoteMedia(video, url) {
+        try {
+          const response = await authorizedFetch(url);
+          if (!response.ok) {
+            throw new Error(`读取成片失败（HTTP ${response.status}）`);
+          }
+          const contentLengthHeader = response.headers.get("Content-Length");
+          if (contentLengthHeader === null || contentLengthHeader.trim() === "") {
+            throw new Error(
+              "远程成片大小未知，已拒绝内存预览；请在本地模式直接播放。"
+            );
+          }
+          const contentLength = Number(contentLengthHeader);
+          if (!Number.isFinite(contentLength)) {
+            throw new Error(
+              "远程成片大小未知，已拒绝内存预览；请在本地模式直接播放。"
+            );
+          }
+          if (contentLength > REMOTE_BLOB_LIMIT_BYTES) {
+            throw new Error(
+              `远程成片 ${formatBytes(contentLength)} 超过 ` +
+              `${formatBytes(REMOTE_BLOB_LIMIT_BYTES)} 内存预览上限；` +
+              "请在本地模式直接播放。"
+            );
+          }
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          objectUrls.push(objectUrl);
+          video.src = objectUrl;
+        } catch (error) {
+          setAlert(byId("job-warning"), error.message, true);
+        }
+      }
+
+      async function downloadRemote(url, filename) {
+        const response = await authorizedFetch(url);
+        if (!response.ok) {
+          throw new Error(`下载失败（HTTP ${response.status}）`);
+        }
+        const contentLengthHeader = response.headers.get("Content-Length");
+        if (contentLengthHeader === null || contentLengthHeader.trim() === "") {
+          throw new Error(
+            "远程文件大小未知，已拒绝内存下载；请在本地模式直接下载。"
+          );
+        }
+        const contentLength = Number(contentLengthHeader);
+        if (!Number.isFinite(contentLength)) {
+          throw new Error(
+            "远程文件大小未知，已拒绝内存下载；请在本地模式直接下载。"
+          );
+        }
+        if (contentLength > REMOTE_BLOB_LIMIT_BYTES) {
+          throw new Error(
+            `远程文件 ${formatBytes(contentLength)} 超过 ` +
+            `${formatBytes(REMOTE_BLOB_LIMIT_BYTES)} 内存下载上限；` +
+            "请在本地模式直接下载。"
+          );
+        }
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = filename || "artifact";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      }
+
+      function wireRemoteDownload(link) {
+        link.addEventListener("click", (event) => {
+          if (!remoteMode) {
+            return;
+          }
+          event.preventDefault();
+          downloadRemote(link.href, link.download).catch((error) => {
+            setAlert(byId("job-warning"), error.message, true);
+          });
+        });
+      }
+
+      function renderArtifacts(job) {
+        const videoList = byId("video-list");
+        const downloadList = byId("download-list");
+        releaseObjectUrls();
+        clear(videoList);
+        clear(downloadList);
+
+        const artifacts = Array.isArray(job.artifacts) ? job.artifacts : [];
+        const available = artifacts.filter((artifact) => artifact && artifact.status === "AVAILABLE");
+        const videos = available.filter((artifact) => artifact.kind === "mp4");
+        const downloads = available.filter((artifact) => artifact.kind !== "mp4");
+
+        for (const artifact of videos) {
+          const card = make("figure", "video-card");
+          const caption = make("figcaption");
+          caption.appendChild(make("span", "", artifact.artifact_id || "video"));
+          const meta = formatDuration(artifact.metadata && artifact.metadata.duration_ns);
+          if (meta) {
+            caption.appendChild(make("span", "", meta));
+          }
+          const video = byId("video-template").content.firstElementChild.cloneNode(true);
+          const contentUrl = jobUrl(
+            job.job_id,
+            `/artifacts/${encodeURIComponent(artifact.artifact_id)}/content`
+          );
+          if (remoteMode) {
+            loadRemoteMedia(video, contentUrl);
+          } else {
+            video.setAttribute("src", contentUrl);
+          }
+          const link = make("a", "button secondary", "下载视频");
+          link.href = jobUrl(
+            job.job_id,
+            `/artifacts/${encodeURIComponent(artifact.artifact_id)}/download`
+          );
+          link.download = `${artifact.artifact_id || "video"}.mp4`;
+          wireRemoteDownload(link);
+          card.appendChild(caption);
+          card.appendChild(video);
+          card.appendChild(link);
+          videoList.appendChild(card);
+        }
+
+        for (const artifact of downloads) {
+          const item = document.createElement("li");
+          const link = make(
+            "a",
+            "",
+            `下载 ${artifact.artifact_id || "artifact"}（${artifact.kind || "file"}）`
+          );
+          link.href = jobUrl(
+            job.job_id,
+            `/artifacts/${encodeURIComponent(artifact.artifact_id)}/download`
+          );
+          link.download = artifact.artifact_id || "artifact";
+          wireRemoteDownload(link);
+          item.appendChild(link);
+          downloadList.appendChild(item);
+        }
+
+        show(byId("video-empty"), videos.length === 0);
+        show(byId("download-empty"), downloads.length === 0);
+        if (available.length === 0) {
+          setText(byId("video-empty"), "当前任务没有可播放的成片。");
+          setText(byId("download-empty"), "当前任务没有可下载的工程或报告。");
+        }
+      }
+
+      function renderJob(job) {
+        currentJob = job;
+        currentJobId = job.job_id || currentJobId;
+        const status = job.status || "QUEUED";
+        const progress = formatProgress(job.progress);
+        setText(byId("job-id"), `任务 ${job.job_id || ""}`);
+        setText(byId("job-status"), statusLabel(status));
+        byId("job-progress").value = progress;
+        setText(
+          byId("job-progress-label"),
+          `${statusLabel(status)} · ${job.current_stage || "处理中"} · ${Math.round(progress * 100)}%`
+        );
+
+        if (status === "FAILED" || status === "BLOCKED" || status === "CANCELLED") {
+          setText(byId("job-message"), "任务已停止。");
+          setAlert(byId("job-error"), job.error || `任务${statusLabel(status)}。`, true);
+          setAlert(byId("job-warning"), "", false);
+        } else if (status === "PARTIAL") {
+          setText(byId("job-message"), "任务部分完成，已保留可用输出。");
+          setAlert(byId("job-error"), "", false);
+          setAlert(
+            byId("job-warning"),
+            job.error || "部分片段或校验未完成，请检查下载的工程与报告。",
+            true
+          );
+        } else if (status === "DELIVERED") {
+          setText(byId("job-message"), "任务已交付。");
+          setAlert(byId("job-error"), "", false);
+          setAlert(byId("job-warning"), "", false);
+        } else {
+          setText(byId("job-message"), "处理中，请保持页面打开。");
+          setAlert(byId("job-error"), "", false);
+          setAlert(byId("job-warning"), "", false);
+        }
+
+        if (TERMINAL.has(status)) {
+          jobPanel.setAttribute("aria-busy", "false");
+          show(resultPanel, true);
+          renderArtifacts(job);
+          const reviewVisible = canReview();
+          show(discoveryPanel, reviewVisible);
+          if (reviewVisible) {
+            ensureCandidates(job.job_id, pollToken);
+          }
+        } else {
+          jobPanel.setAttribute("aria-busy", "true");
+          show(resultPanel, false);
+          show(discoveryPanel, false);
+        }
+      }
+
+      function candidateKey(candidate) {
+        return candidate.review_id || candidate.candidate_id || "";
+      }
+
+      function renderCandidates(payload) {
+        const list = byId("candidate-list");
+        clear(list);
+        const candidates = payload && Array.isArray(payload.candidates) ? payload.candidates : [];
+        const plansByReview = new Map();
+        const summaries = payload && Array.isArray(payload.plan_summaries)
+          ? payload.plan_summaries
+          : [];
+        for (const summary of summaries) {
+          if (!summary || typeof summary !== "object" || !summary.review_id) {
+            continue;
+          }
+          if (!plansByReview.has(summary.review_id)) {
+            plansByReview.set(summary.review_id, []);
+          }
+          plansByReview.get(summary.review_id).push(summary);
+        }
+        let rendered = 0;
+        for (const candidate of candidates) {
+          if (!candidate || typeof candidate !== "object") {
+            continue;
+          }
+          const key = candidateKey(candidate);
+          if (!key) {
+            continue;
+          }
+          rendered += 1;
+          const item = make("li", "candidate");
+          const info = make("div");
+          info.appendChild(make("div", "candidate-name", key));
+          const range = Array.isArray(candidate.source_range_ns)
+            ? `${formatDuration(candidate.source_range_ns[0])} – ${formatDuration(candidate.source_range_ns[1])}`
+            : "";
+          const details = [
+            range,
+            candidate.status ? `状态：${candidate.status}` : "",
+            candidate.signal_strength !== undefined ? `信号：${candidate.signal_strength}` : ""
+          ].filter(Boolean).join(" · ");
+          info.appendChild(make("p", "candidate-meta", details));
+          const plans = plansByReview.get(key) || [];
+          if (plans.length > 0) {
+            const planBox = make("div", "candidate-plans");
+            planBox.appendChild(make("p", "candidate-meta", "方案（只读，系统按意图选择）："));
+            const planList = document.createElement("ul");
+            for (const plan of plans) {
+              const action = plan.camera_action || "Unknown";
+              const recommendation = plan.recommended ? "推荐" : "备选";
+              const constraint = plan.constraint_status || "UNCHECKED";
+              const budget = plan.budget_status || "INCLUDED";
+              const reason = plan.recommendation_reason ? ` · ${plan.recommendation_reason}` : "";
+              const exclusion = plan.exclusion_reason
+                ? ` · 排除：${plan.exclusion_reason}`
+                : "";
+              planList.appendChild(
+                make(
+                  "li",
+                  "",
+                  `${action} · ${recommendation} · 约束 ${constraint} · 预算 ${budget}${exclusion}${reason}`
+                )
+              );
+            }
+            planBox.appendChild(planList);
+            info.appendChild(planBox);
+          }
+
+          const field = document.createElement("div");
+          const label = make("label", "", "审阅候选决定");
+          const select = document.createElement("select");
+          select.dataset.candidateId = key;
+          const assetLabel = candidate.asset_id ? `资产 ${candidate.asset_id}，` : "";
+          select.setAttribute("aria-label", `审阅${assetLabel}候选 ${key}`);
+          for (const [value, text] of [
+            ["", "未决定"],
+            ["SELECTED", "选择"],
+            ["REJECTED", "拒绝"],
+            ["UNVERIFIED", "保持待定"]
+          ]) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = text;
+            select.appendChild(option);
+          }
+          if (["SELECTED", "REJECTED", "UNVERIFIED"].includes(candidate.status)) {
+            select.value = candidate.status;
+          }
+          label.appendChild(select);
+          field.appendChild(label);
+          item.appendChild(info);
+          item.appendChild(field);
+          list.appendChild(item);
+        }
+        show(byId("candidate-empty"), rendered === 0);
+        show(byId("review-actions"), rendered > 0);
+        return rendered;
+      }
+
+      async function loadCandidates(jobId, token) {
+        try {
+          const payload = await api(jobUrl(jobId, "/candidates"));
+          if (token !== pollToken) {
+            return false;
+          }
+          const rendered = renderCandidates(payload);
+          candidatesJobId = jobId;
+          candidatesToken = token;
+          show(byId("reload-candidates"), false);
+          show(byId("submit-review"), true);
+          setText(byId("review-status"), `已加载 ${rendered} 个候选。`);
+          return true;
+        } catch (error) {
+          if (token === pollToken) {
+            candidatesJobId = null;
+            candidatesToken = null;
+            clear(byId("candidate-list"));
+            show(byId("review-actions"), true);
+            show(byId("submit-review"), false);
+            show(byId("reload-candidates"), true);
+            setText(byId("review-status"), `候选加载失败：${error.message}`);
+            show(byId("candidate-empty"), true);
+            setText(byId("candidate-empty"), "暂时无法读取候选池；可重试加载。");
+          }
+          return false;
+        }
+      }
+
+      async function pollJob(jobId, token) {
+        if (token !== pollToken) {
+          return;
+        }
+        try {
+          const job = await api(jobUrl(jobId, ""));
+          if (token !== pollToken) {
+            return;
+          }
+          pollFailures = 0;
+          renderJob(job);
+          if (TERMINAL.has(job.status)) {
+            stopPolling();
+            return;
+          }
+          pollTimer = window.setTimeout(() => pollJob(jobId, token), 1000);
+        } catch (error) {
+          if (token !== pollToken) {
+            return;
+          }
+          pollFailures += 1;
+          setText(
+            byId("job-progress-label"),
+            `进度读取失败（${pollFailures}/5）：${error.message}`
+          );
+          if (pollFailures >= 5) {
+            stopPolling();
+            jobPanel.setAttribute("aria-busy", "false");
+            setAlert(byId("job-error"), "无法继续读取任务进度，请检查本地服务。", true);
+            return;
+          }
+          pollTimer = window.setTimeout(
+            () => pollJob(jobId, token),
+            Math.min(1000 * (2 ** pollFailures), 8000)
+          );
+        }
+      }
+
+      function startPolling(jobId) {
+        pollToken += 1;
+        const token = pollToken;
+        pollFailures = 0;
+        stopPolling();
+        pollJob(jobId, token);
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setAlert(byId("form-error"), "", false);
+        stopPolling();
+        pollToken += 1;
+
+        const sourceDirectory = byId("source-directory").value.trim();
+        const task = byId("task").value.trim();
+        if (!sourceDirectory) {
+          setAlert(byId("form-error"), "请填写素材目录。", true);
+          byId("source-directory").focus();
+          return;
+        }
+        if (!task) {
+          setAlert(byId("form-error"), "请填写剪辑任务。", true);
+          byId("task").focus();
+          return;
+        }
+        const durationValue = Number(byId("duration").value);
+        const output = {
+          aspect_ratio: byId("aspect-ratio").value,
+          individual_clips: true,
+          highlight_reel: true,
+          include_uep: byId("include-uep").checked
+        };
+        if (Number.isFinite(durationValue) && durationValue > 0) {
+          output.target_duration_seconds = Math.round(durationValue);
+        }
+        const mode = selectedMode();
+        const preferences = { style: byId("camera-style").value };
+        const cameraAction = byId("camera-action").value;
+        if (cameraAction) {
+          preferences.camera_action = cameraAction;
+        }
+        const pace = byId("pace").value;
+        if (pace) {
+          preferences.pace = pace;
+        }
+        const maxShots = Number(byId("max-shots").value);
+        if (Number.isFinite(maxShots) && maxShots > 0) {
+          preferences.max_shots = String(Math.round(maxShots));
+        }
+        const payload = {
+          source_directory: sourceDirectory,
+          task: task,
+          mode: mode,
+          preferences: preferences,
+          output: output
+        };
+
+        submitButton.disabled = true;
+        setText(submitButton, "正在提交…");
+        try {
+          const job = await api("/api/jobs", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (!job || !job.job_id) {
+            throw new Error("服务没有返回任务编号。");
+          }
+          currentJob = job;
+          currentJobId = job.job_id;
+          candidatesJobId = null;
+          candidatesToken = null;
+          show(jobPanel, true);
+          show(resultPanel, false);
+          show(discoveryPanel, false);
+          setText(byId("review-status"), "");
+          clear(byId("candidate-list"));
+          setAlert(byId("job-error"), "", false);
+          setAlert(byId("job-warning"), "", false);
+          renderJob(job);
+          startPolling(job.job_id);
+          const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          jobPanel.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "start"
+          });
+          if (focusedJobId !== job.job_id) {
+            focusedJobId = job.job_id;
+            focusJobHeading();
+          }
+        } catch (error) {
+          setAlert(byId("form-error"), `提交失败：${error.message}`, true);
+        } finally {
+          submitButton.disabled = false;
+          setText(submitButton, "开始处理");
+        }
+      });
+
+      function reviewResultMessage(discoveryJob, report) {
+        if (discoveryJob) {
+          return "候选已保存，不渲染（Creative Discovery）。";
+        }
+        const renderStatus = report && report.render_status;
+        if (renderStatus === "DELIVERED") {
+          return "审核已提交，已刷新成片。";
+        }
+        if (renderStatus === "PARTIAL") {
+          return "审核已提交，部分输出已刷新；请检查任务警告。";
+        }
+        if (renderStatus === "FAILED") {
+          return "审核已提交，但渲染失败；请检查任务错误。";
+        }
+        if (renderStatus === "NOT_REQUESTED") {
+          return "审核已保存，未请求渲染。";
+        }
+        return `审核已提交，渲染状态：${renderStatus || "未知"}。`;
+      }
+
+      async function recoverReviewAfterNetworkError(jobId, token) {
+        setText(byId("review-status"), "审阅可能仍在进行，正在确认任务状态…");
+        try {
+          const job = await api(jobUrl(jobId, ""));
+          if (token !== pollToken) {
+            return;
+          }
+          renderJob(job);
+          if (job.reviewed === true) {
+            candidatesJobId = null;
+            candidatesToken = null;
+            const loaded = await loadCandidates(jobId, token);
+            if (token !== pollToken) {
+              return;
+            }
+            if (loaded) {
+              setText(byId("review-status"), "审阅已完成，已刷新任务。");
+            } else {
+              setText(
+                byId("review-status"),
+                `审阅已完成，但${byId("review-status").textContent}`
+              );
+            }
+            focusReviewHeading();
+          } else {
+            setText(
+              byId("review-status"),
+              "审阅可能仍在进行；请稍后刷新任务查看结果。"
+            );
+          }
+        } catch (error) {
+          setText(
+            byId("review-status"),
+            `审阅可能仍在进行，但无法读取任务状态：${error.message}`
+          );
+        }
+      }
+
+      reviewButton.addEventListener("click", async () => {
+        if (!currentJobId || reviewInFlight) {
+          return;
+        }
+        const decisions = {};
+        for (const select of byId("candidate-list").querySelectorAll("select[data-candidate-id]")) {
+          if (select.value) {
+            decisions[select.dataset.candidateId] = select.value;
+          }
+        }
+        if (Object.keys(decisions).length === 0) {
+          setText(byId("review-status"), "请至少为一项候选选择或拒绝。");
+          return;
+        }
+        reviewInFlight = true;
+        reviewButton.disabled = true;
+        setText(byId("review-status"), "正在提交审阅决定…");
+        const token = pollToken;
+        const jobId = currentJobId;
+        const discoveryJob = Boolean(currentJob && currentJob.mode === "discovery");
+        try {
+          const report = await api(jobUrl(jobId, "/review"), {
+            method: "POST",
+            body: JSON.stringify({ decisions: decisions }),
+            timeoutMs: null
+          });
+          if (token !== pollToken) {
+            return;
+          }
+          const job = await api(jobUrl(jobId, ""));
+          if (token !== pollToken) {
+            return;
+          }
+          renderJob(job);
+          candidatesJobId = null;
+          candidatesToken = null;
+          const loaded = await loadCandidates(jobId, token);
+          if (token !== pollToken) {
+            return;
+          }
+          const resultMessage = reviewResultMessage(discoveryJob, report);
+          if (loaded) {
+            setText(byId("review-status"), resultMessage);
+          } else {
+            setText(
+              byId("review-status"),
+              `${byId("review-status").textContent} ${resultMessage}`
+            );
+          }
+          focusReviewHeading();
+        } catch (error) {
+          if (token === pollToken) {
+            const reviewStillRunning =
+              error.status === 409 &&
+              error.message.includes("already in progress");
+            if (
+              error.networkError ||
+              (error.status && error.status >= 500) ||
+              reviewStillRunning
+            ) {
+              await recoverReviewAfterNetworkError(jobId, token);
+            } else {
+              setText(byId("review-status"), `审阅提交失败：${error.message}`);
+            }
+          }
+        } finally {
+          reviewInFlight = false;
+          reviewButton.disabled = false;
+        }
+      });
+
+      for (const radio of form.querySelectorAll('input[name="mode"]')) {
+        radio.addEventListener("change", () => updateModeDescription(true));
+      }
+      byId("reload-candidates").addEventListener("click", () => {
+        if (!currentJobId) {
+          return;
+        }
+        candidatesJobId = null;
+        candidatesToken = null;
+        setText(byId("review-status"), "正在重新加载候选…");
+        loadCandidates(currentJobId, pollToken);
+      });
+      tokenInput.addEventListener("input", () => writeToken(tokenInput.value));
+
+      async function checkHealth() {
+        try {
+          const health = await api("/api/health");
+          const remote = Boolean(health && (health.remote || health.auth_required));
+          applyAccessMode(health);
+          if (!remote) {
+            updateServiceStatus(
+              "ok",
+              `本地服务正常${health && health.version ? ` · v${health.version}` : ""}`
+            );
+          }
+        } catch (error) {
+          updateServiceStatus("error", "无法连接本地服务");
+        }
+      }
+
+      updateModeDescription();
+      checkHealth();
+    })();
+  </script>
+</body>
+</html>

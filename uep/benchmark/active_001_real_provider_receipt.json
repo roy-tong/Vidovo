@@ -1,0 +1,67 @@
+{
+  "schema": "vidovo.active-001-real-provider-receipt/1",
+  "task_id": "ACTIVE-001",
+  "status": "PARTIAL",
+  "created_at": "2026-12-06T14:50:17+08:00",
+  "updated_at": "2026-12-06T18:45:04+08:00",
+  "scope": "REAL_CODEX_CLI_FRAME_ONLY_CONTRACT_AND_CONNECTIVITY_SMOKE",
+  "controller_established_evidence": {
+    "selected_provider": "codex-cli/openai",
+    "provider_model_version": "gpt-6.2-sol",
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "task_level_authorization": "EXPLICIT_DERIVED_VIEWPORT_FRAMES_ONLY",
+    "task_level_cloud_upload_consent": "EXPLICITLY_ENABLED_FOR_THESE_CALLS",
+    "default_cloud_upload_consent": false,
+    "original_video_and_audio_authorized": false,
+    "real_gold_set": "BLOCKED",
+    "real_gold_receipt": "uep/benchmark/eval_001_real_gold_receipt.json"
+  },
+  "real_provider_contract_test": {
+    "path": "360-agent/tests/test_real_provider_contract.py",
+    "implementation": "360-agent/src/agent360/codex_provider.py",
+    "status": "PASS",
+    "tests_collected": 15,
+    "command": ".venv/bin/python -m pytest 360-agent/tests/test_real_provider_contract.py 360-agent/tests/test_active_perception.py 360-agent/tests/test_cost.py -q",
+    "combined_result": "19 passed",
+    "real_api_calls_in_unit_tests": 0
+  },
+  "real_provider_smoke": {
+    "status": "PASS_WITH_CONCERNS",
+    "vlm_judgment_status": "UNVERIFIED",
+    "stop_path": "REAL_PROVIDER_STOP_OBSERVED",
+    "request_more_path": "REAL_PROVIDER_REQUEST_MORE_OBSERVED",
+    "abstain_path": "CONTROLLER_ABSTAIN_OBSERVED_DIRECT_PROVIDER_ABSTAIN_NOT_OBSERVED",
+    "successful_provider_calls": 5,
+    "schema_rejected_calls_before_inference": 1,
+    "provider_judgments": 5,
+    "uploads": {
+      "status": "DERIVED_FRAME_ONLY",
+      "original_video_count": 0,
+      "proxy_count": 0,
+      "frame_submission_count": 5,
+      "unique_frame_count": 2,
+      "audio_count": 0
+    },
+    "usage_totals": {
+      "input_tokens": 158647,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 703,
+      "reasoning_output_tokens": 105
+    },
+    "latency_seconds_total": 83.13727504198323,
+    "semantic_quality_claimed": false,
+    "tracked_evidence": "docs/evidence/professional-discovery/codex-cli-real-provider.json",
+    "raw_evidence": "artifacts/provider/ (ignored)"
+  },
+  "remaining_limitations": [
+    "The real model did not naturally return a direct ActivePerceptionDecision action=abstain in the clear, ambiguous, and insufficient probes. Controller abstain paths were observed and are distinguished from model decisions.",
+    "One initial active-perception request was rejected by strict response-schema validation before inference; the schema was fixed and the probes were rerun successfully.",
+    "This is connectivity and contract evidence only, not semantic-quality, Gold Set, human verification, retention, revocation, or release evidence."
+  ],
+  "required_inputs_to_unblock": [
+    "A naturally returned direct provider abstain decision if that exact path is required for gate completion; do not coerce or fabricate it.",
+    "Documented provider/local retention and revocation scope beyond this explicitly authorized smoke.",
+    "External acceptance of the smoke scope and its limitations."
+  ]
+}

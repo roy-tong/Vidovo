@@ -1,0 +1,142 @@
+{
+  "schema": "vidovo.eval-001-real-gold-receipt/1",
+  "task_id": "EVAL-001",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T14:43:20.275573+08:00",
+  "source_kind": "REAL_WORLD_GOLD",
+  "annotation_guide": "uep/fixtures/benchmark/annotation_guide.md",
+  "real_preflight": {
+    "path": "artifacts/dataset-validation/real_gold/dataset-preflight.json",
+    "status": "AWAITING_HUMAN_ANNOTATION",
+    "sha256": "3f3946fe1c52aebc91161945555fdf36ed3ee6063f79b3e10090c537fb55f798"
+  },
+  "observed_assets": {
+    "registered_asset_count": 7,
+    "physical_file_count": 10,
+    "capture_group_count": 6,
+    "total_size_bytes": 3001970397,
+    "brands": {
+      "dji": {
+        "registered_asset_count": 2,
+        "physical_file_count": 2,
+        "capture_group_count": 2,
+        "capture_group_duration_seconds": 33.72
+      },
+      "insta360": {
+        "registered_asset_count": 5,
+        "physical_file_count": 8,
+        "capture_group_count": 4,
+        "capture_group_duration_seconds": 136.096299
+      }
+    },
+    "total_duration_seconds": 169.816299,
+    "total_duration_basis": "Sum of the longest PyAV container duration in each of six capture groups; per-lens files and the ONE RS native proxy are not double-counted.",
+    "physical_file_duration_seconds": 328.314233,
+    "registered_asset_duration_seconds": 216.732966
+  },
+  "source_hashes": [
+    {
+      "file_name": "CAM_20250715191201_0003_D.OSV",
+      "relative_path": "samples/camera_raw/CAM_20250715191201_0003_D.OSV",
+      "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3"
+    },
+    {
+      "file_name": "VID_20250416_143628_00_005.insv",
+      "relative_path": "samples/camera_raw/VID_20250416_143628_00_005.insv",
+      "sha256": "d28d879d44bae5a4c37835e878b2be3e40ffa68545c36b05ad0ea01217afedc7"
+    },
+    {
+      "file_name": "CAM_20260822131942_0016_D_1.osv",
+      "relative_path": "samples/camera_raw/dji/osmo_360_ii/CAM_20260822131942_0016_D_1.osv",
+      "sha256": "c3e2c42d25858a1e108b4e8dcd138fa13c686a008e4e26dc551bdedac9aec6fb"
+    },
+    {
+      "file_name": "LRV_20220625_140410_11_008.insv",
+      "relative_path": "samples/camera_raw/insta360/one_rs_1inch/LRV_20220625_140410_11_008.insv",
+      "sha256": "314cdd68f1d1c4d8275f8b7ac61e81cc25f5894a2951b0d2f4f07892e0702498"
+    },
+    {
+      "file_name": "VID_20220625_140410_00_008.insv",
+      "relative_path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_00_008.insv",
+      "sha256": "58fd93243222001c2ad127e31467d23b7ea1367c7c6d55a7c19048c56658b247"
+    },
+    {
+      "file_name": "VID_20220625_140410_10_008.insv",
+      "relative_path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_10_008.insv",
+      "sha256": "3d1215c8601fabbb7c400405a6d8c454b8071b4dc33845ff8899a6c4ef5f2f25"
+    },
+    {
+      "file_name": "VID_20201031_094049_00_188.insv",
+      "relative_path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_00_188.insv",
+      "sha256": "ca081684b2363792b70f4247cc76f3b24f5cb72b25b1809ebbb74ec02dd2aa27"
+    },
+    {
+      "file_name": "VID_20201031_094049_10_188.insv",
+      "relative_path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_10_188.insv",
+      "sha256": "ca43dc97140478a28bfb944675533abf0de5e4ffd357749ea977010949930144"
+    },
+    {
+      "file_name": "VID_20231218_150323_00_022.insv",
+      "relative_path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_00_022.insv",
+      "sha256": "8c53b316f7ae90deed96614f7194a0b24663ccdb72a73b6086238a5be2d9ff51"
+    },
+    {
+      "file_name": "VID_20231218_150323_10_022.insv",
+      "relative_path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_10_022.insv",
+      "sha256": "f7e3dab8e8f1e955cabb8c83553541c6c9618ebd11a5a8b27eef0d4047cd601f"
+    }
+  ],
+  "independent_reviewers": [],
+  "independent_annotation_hashes": [],
+  "disagreement_count": null,
+  "resolved_disagreement_count": null,
+  "adjudication_status": "NOT_STARTED",
+  "adjudication": {
+    "status": "NOT_STARTED",
+    "record_path": null,
+    "decisions": []
+  },
+  "coverage_groups": {
+    "motion": "NOT_ASSESSED",
+    "static": "NOT_ASSESSED",
+    "close_subject": "NOT_ASSESSED",
+    "two_or_more_subjects": "NOT_ASSESSED",
+    "cross_seam": "NOT_ASSESSED",
+    "polar_regions": "NOT_ASSESSED",
+    "reappearance_after_occlusion": "NOT_ASSESSED",
+    "low_light": "NOT_ASSESSED",
+    "no_obvious_highlights": "NOT_ASSESSED"
+  },
+  "real_gold_manifest": {
+    "status": "NOT_CREATED",
+    "benchmark_manifest_validation": "NOT_RUN",
+    "reason": "No human-annotated real-Gold manifest exists to validate."
+  },
+  "missing_requirements": [
+    {
+      "requirement": "Two human reviewers must independently annotate the selected real assets without seeing each other's results.",
+      "evidence_needed": "Two anonymized reviewer IDs and separate reviewer annotation files with reproducible hashes."
+    },
+    {
+      "requirement": "Human reviewers must produce Asset, Object, Track, Event, View, Shot, and query-scoped CandidateReview annotations under the calibrated guide.",
+      "evidence_needed": "Original independent annotations, including explicit 0..3 relevance and rejection reasons where applicable; no behavior-derived negative labels."
+    },
+    {
+      "requirement": "Human visual review must confirm positive and hard-negative examples for every required coverage group, separately for DJI and Insta360.",
+      "evidence_needed": "Frozen coverage manifest; additional real assets must be acquired for any group that remains uncovered."
+    },
+    {
+      "requirement": "Event boundaries, ObjectTrack merges, duplicate candidates, view acceptability, and Shot MOS must be compared between reviewers.",
+      "evidence_needed": "Raw agreement/confusion or ordinal/raw-difference metrics as appropriate, plus temporal IoU and boundary deltas for event times."
+    },
+    {
+      "requirement": "Disagreements must be adjudicated while preserving both independent labels.",
+      "evidence_needed": "Adjudication record with final decisions and reasons; unresolved items remain CONFLICTED and excluded from deterministic-truth statistics."
+    },
+    {
+      "requirement": "A sanitized real-Gold BenchmarkManifest must be produced and validated.",
+      "evidence_needed": "Successful BenchmarkManifest.model_validate result and final coverage, disagreement, resolution, reviewer, and annotation-hash receipt fields."
+    }
+  ],
+  "human_annotation_performed": false
+}

@@ -13,10 +13,12 @@ import opentimelineio as otio
 from PIL import Image
 
 from uep.delivery import _timeline_signature
+from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, UEPProject, sha256_file
 from uep.quality import validate_mp4_output
 from uep.reproject import render_perspective
 from uep.spatial import VirtualCamera
+from uep.stream_render import validate_stream_render
 from uep.temporal import TimeBase
 
 
@@ -104,6 +106,18 @@ def _visual_metrics(
     }
 
 
+def _has_perceptual_metrics(metric: dict) -> bool:
+    sharpness = metric.get("sharpness") or {}
+    motion = metric.get("motion") or {}
+    completeness = metric.get("completeness") or {}
+    return (
+        "minimum" in sharpness
+        and "mean" in sharpness
+        and "max_angular_speed_rad_s" in motion
+        and "min_subject_completeness" in completeness
+    )
+
+
 def validate_project(project: UEPProject) -> Dict:
     integrity_errors: List[str] = []
     assets = {asset.asset_id: asset for asset in project.assets()}
@@ -155,60 +169,113 @@ def validate_project(project: UEPProject) -> Dict:
     except Exception as error:
         structural_errors.append(str(error))
 
+    technical_metrics = []
+    technical_errors: List[str] = []
+    technical_checked = False
     visual_metrics = []
     visual_errors: List[str] = []
     visual_checked = False
+    perceptual_metrics = []
+    perceptual_errors: List[str] = []
+    perceptual_warnings: List[str] = []
+    perceptual_expected_count = 0
     for shot in project.shots():
         representation = representations.get(shot.representation_id)
         asset = assets.get(shot.asset_id)
         recipe = _load_recipe_for_shot(project, shot.render_recipe_sha256)
         camera_path = project.path / "spatial" / "virtual_cameras" / f"{shot.virtual_camera_id}.json"
-        if not representation or not asset or not recipe or not camera_path.exists():
+        if not representation or not asset or not recipe:
             continue
         source_path = _path_from_uri(asset.uri)
+        output_path = _path_from_uri(representation.uri)
+        sidecar = None
+        sidecar_error = None
         try:
-            sidecar_path = _path_from_uri(representation.uri).with_suffix(".mp4.json")
+            sidecar_path = output_path.with_suffix(output_path.suffix + ".json")
             sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
-            if source_path.suffix.lower() == ".mp4":
-                metrics = validate_mp4_output(
-                    _path_from_uri(representation.uri),
-                    expected_width=recipe.output_width,
-                    expected_height=recipe.output_height,
-                    expected_fps=Fraction(recipe.frame_rate_num, recipe.frame_rate_den),
-                    expected_frames=sidecar["frame_count"],
-                    expected_has_audio=sidecar.get("audio") == "PRESERVED_AAC",
-                    expected_recipe_sha256=sidecar.get("package_render_recipe_sha256", sidecar.get("render_recipe_sha256")),
-                    expected_output_sha256=representation.sha256,
-                )
-                metrics["shot_id"] = shot.shot_id
-                visual_metrics.append(metrics)
-                visual_checked = True
-                if metrics["status"] != "PASS":
-                    visual_errors.append(f"video quality failed: {shot.shot_id}: {metrics['reasons']}")
-                continue
-            if source_path.suffix.lower() not in (".png", ".jpg", ".jpeg"):
-                continue
-            camera = VirtualCamera.model_validate_json(camera_path.read_text(encoding="utf-8"))
-            metrics = _visual_metrics(
-                source_path,
-                _path_from_uri(representation.uri),
-                camera,
-                recipe,
-                sidecar["frame_count"],
+        except Exception as error:
+            sidecar_error = error
+
+        perceptual_expected_count += 1
+        perceptual = (sidecar or {}).get("perceptual_qa") or {}
+        if perceptual.get("status") == "FAIL":
+            perceptual_errors.append(f"perceptual quality failed: {shot.shot_id}")
+        if _has_perceptual_metrics(perceptual):
+            perceptual_metrics.append({**perceptual, "shot_id": shot.shot_id})
+            perceptual_warnings.extend(perceptual.get("warnings", []))
+
+        technical_checked = True
+        try:
+            if sidecar is None:
+                raise sidecar_error
+            metrics = validate_mp4_output(
+                output_path,
+                expected_width=recipe.output_width,
+                expected_height=recipe.output_height,
+                expected_fps=Fraction(recipe.frame_rate_num, recipe.frame_rate_den),
+                expected_frames=sidecar["frame_count"],
+                expected_has_audio=sidecar.get("audio") == "PRESERVED_AAC",
+                expected_recipe_sha256=recipe.content_sha256(),
+                expected_output_sha256=representation.sha256,
             )
+            metrics["gate"] = "technical_qa"
+            metrics["shot_id"] = shot.shot_id
+            technical_metrics.append(metrics)
+            if metrics["status"] != "PASS":
+                technical_errors.append(
+                    f"technical quality failed: {shot.shot_id}: {metrics['reasons']}"
+                )
+        except Exception as error:
+            technical_errors.append(f"{shot.shot_id}: {error}")
+
+        source_suffix = source_path.suffix.lower()
+        if source_suffix not in (".mp4", ".png", ".jpg", ".jpeg"):
+            continue
+        visual_checked = True
+        try:
+            camera = VirtualCamera.model_validate_json(camera_path.read_text(encoding="utf-8"))
+            if source_suffix == ".mp4":
+                with EquirectangularSphericalStream(source_path) as stream:
+                    metrics = validate_stream_render(stream, camera, recipe, output_path)
+            else:
+                if sidecar is None:
+                    raise sidecar_error
+                metrics = _visual_metrics(
+                    source_path,
+                    output_path,
+                    camera,
+                    recipe,
+                    sidecar["frame_count"],
+                )
+                metrics["gate"] = "visual_parity"
+                metrics["status"] = (
+                    "PASS" if metrics["mean_absolute_error"] <= metrics["threshold"] else "FAIL"
+                )
             metrics["shot_id"] = shot.shot_id
             visual_metrics.append(metrics)
-            visual_checked = True
-            if metrics["mean_absolute_error"] > metrics["threshold"]:
-                visual_errors.append(f"visual error above threshold: {shot.shot_id}")
+            if metrics["status"] != "PASS":
+                visual_errors.append(f"visual parity failed: {shot.shot_id}")
         except Exception as error:
-            visual_checked = True
             visual_errors.append(f"{shot.shot_id}: {error}")
 
+    perceptual_gate = (
+        "FAIL"
+        if perceptual_errors
+        else "UNCHECKED"
+        if not perceptual_metrics or len(perceptual_metrics) != perceptual_expected_count
+        else "WARNING"
+        if any(metric.get("status") == "WARNING" for metric in perceptual_metrics)
+        else "PASS"
+        if all(metric.get("status") == "PASS" for metric in perceptual_metrics)
+        else "UNCHECKED"
+    )
     gates = {
         "schema_integrity": "FAIL" if integrity_errors else "PASS",
         "structural_roundtrip": "FAIL" if structural_errors else "PASS",
+        "technical_qa": "FAIL" if technical_errors else ("PASS" if technical_checked else "UNCHECKED"),
         "visual_parity": "FAIL" if visual_errors else ("PASS" if visual_checked else "UNCHECKED"),
+        "perceptual_qa": perceptual_gate,
+        "editorial_qa": "UNCHECKED",
         "host_verification": "UNCHECKED",
     }
     proof = {
@@ -218,8 +285,13 @@ def validate_project(project: UEPProject) -> Dict:
         "overall": "FAIL" if "FAIL" in gates.values() else "PARTIAL",
         "integrity_errors": integrity_errors,
         "structural_errors": structural_errors,
+        "technical_errors": technical_errors,
+        "technical_metrics": technical_metrics,
         "visual_errors": visual_errors,
         "visual_metrics": visual_metrics,
+        "perceptual_errors": perceptual_errors,
+        "perceptual_warnings": perceptual_warnings,
+        "perceptual_metrics": perceptual_metrics,
         "host_verification_reason": "No supported NLE host application was detected or invoked.",
         "evidence_refs": [
             "manifest.json",

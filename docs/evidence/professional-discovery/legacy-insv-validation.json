@@ -1,0 +1,424 @@
+{
+  "schema": "vidovo.legacy-insv-real-validation/1",
+  "created_at": "2026-12-06T22:00:39+0800",
+  "status": "PASS_WITH_BACKEND_LIMITATIONS",
+  "controlled_ffmpeg": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+  "IMAGEIO_FFMPEG_EXE": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+  "backend": "insv-studio",
+  "backend_version": "0.0.4",
+  "backend_executable_identity": "third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv",
+  "backend_sha256": "8e922bd87f2f823d885cc57b7237f61416fad2f86b25cd5da172e41b721ac21c",
+  "scope": "Fresh full decode of both original lenses for ONE X2, ONE RS and X3, plus the ONE RS native LRV proxy; current standalone backend inspect probes. No stitching or proxy-as-original substitution.",
+  "groups": [
+    {
+      "camera": "Insta360 ONE X2",
+      "group_id": "one_x2_courtyard_video",
+      "duration_seconds": 4.371033,
+      "original_full_resolution_full_decode": "PASS_BOTH_LENSES",
+      "native_proxy_full_decode": "NOT_PRESENT",
+      "current_backend_compatibility": "INCOMPATIBLE_TRAILER_LAYOUT",
+      "end_to_end_stitch_and_reframe": "NOT_RUN_BACKEND_INCOMPATIBLE",
+      "stitched_output_claimed": false
+    },
+    {
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "group_id": "one_rs_park_daylight_video",
+      "duration_seconds": 46.958333,
+      "original_full_resolution_full_decode": "PASS_BOTH_LENSES",
+      "native_proxy_full_decode": "PASS",
+      "current_backend_compatibility": "INCOMPATIBLE_TRAILER_LAYOUT",
+      "end_to_end_stitch_and_reframe": "NOT_RUN_BACKEND_INCOMPATIBLE",
+      "stitched_output_claimed": false
+    },
+    {
+      "camera": "Insta360 X3",
+      "group_id": "x3_ambient_lab",
+      "duration_seconds": 60.326933,
+      "original_full_resolution_full_decode": "PASS_BOTH_LENSES",
+      "native_proxy_full_decode": "NOT_PRESENT",
+      "current_backend_compatibility": "INCOMPATIBLE_TRAILER_LAYOUT",
+      "end_to_end_stitch_and_reframe": "NOT_RUN_BACKEND_INCOMPATIBLE",
+      "stitched_output_claimed": false
+    }
+  ],
+  "files": [
+    {
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "group_id": "one_rs_park_daylight_video",
+      "path": "samples/camera_raw/insta360/one_rs_1inch/LRV_20220625_140410_11_008.insv",
+      "source_sha256": "314cdd68f1d1c4d8275f8b7ac61e81cc25f5894a2951b0d2f4f07892e0702498",
+      "source_bytes": 43143617,
+      "source_role": "NATIVE_LOW_RESOLUTION_PROXY_NOT_ORIGINAL_FULL_RESOLUTION",
+      "duration_seconds": 46.916667,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "profile": "Main",
+        "width": 768,
+        "height": 384,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "24/1",
+        "avg_frame_rate": "24/1",
+        "duration": "46.916667",
+        "nb_frames": "1126"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "46.912000",
+          "nb_frames": "2199",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 1126,
+        "stderr": "",
+        "wall_clock_seconds": 1.969,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 1126,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/one_rs_1inch/LRV_20220625_140410_11_008.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (trailer index record missing)",
+        "wall_clock_seconds": 0.021
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "group_id": "one_rs_park_daylight_video",
+      "path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_00_008.insv",
+      "source_sha256": "58fd93243222001c2ad127e31467d23b7ea1367c7c6d55a7c19048c56658b247",
+      "source_bytes": 359791698,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 46.916667,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "profile": "Main",
+        "width": 3072,
+        "height": 3072,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "24/1",
+        "avg_frame_rate": "24/1",
+        "duration": "46.916667",
+        "nb_frames": "1126"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "46.912000",
+          "nb_frames": "2199",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 1126,
+        "stderr": "",
+        "wall_clock_seconds": 24.411,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 1126,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_00_008.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (trailer index record missing)",
+        "wall_clock_seconds": 0.022
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 ONE RS 1-Inch 360 Edition",
+      "group_id": "one_rs_park_daylight_video",
+      "path": "samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_10_008.insv",
+      "source_sha256": "3d1215c8601fabbb7c400405a6d8c454b8071b4dc33845ff8899a6c4ef5f2f25",
+      "source_bytes": 356515840,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 46.958333,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "profile": "Main",
+        "width": 3072,
+        "height": 3072,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "24/1",
+        "avg_frame_rate": "24/1",
+        "duration": "46.958333",
+        "nb_frames": "1127"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "46.954667",
+          "nb_frames": "2201",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 1127,
+        "stderr": "",
+        "wall_clock_seconds": 24.197,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 1127,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/one_rs_1inch/VID_20220625_140410_10_008.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (no insv trailer magic at end of file)",
+        "wall_clock_seconds": 0.021
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 ONE X2",
+      "group_id": "one_x2_courtyard_video",
+      "path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_00_188.insv",
+      "source_sha256": "ca081684b2363792b70f4247cc76f3b24f5cb72b25b1809ebbb74ec02dd2aa27",
+      "source_bytes": 44568713,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 4.371033,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "hevc",
+        "profile": "Main",
+        "width": 2880,
+        "height": 2880,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "duration": "4.371033",
+        "nb_frames": "131"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "4.352000",
+          "nb_frames": "204",
+          "sample_rate": "48000",
+          "channels": 4,
+          "channel_layout": "4.0"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 131,
+        "stderr": "",
+        "wall_clock_seconds": 4.161,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 131,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/one_x2/VID_20201031_094049_00_188.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (trailer index record missing)",
+        "wall_clock_seconds": 0.013
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 ONE X2",
+      "group_id": "one_x2_courtyard_video",
+      "path": "samples/camera_raw/insta360/one_x2/VID_20201031_094049_10_188.insv",
+      "source_sha256": "ca43dc97140478a28bfb944675533abf0de5e4ffd357749ea977010949930144",
+      "source_bytes": 41943040,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 4.337667,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "hevc",
+        "profile": "Main",
+        "width": 2880,
+        "height": 2880,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "duration": "4.337667",
+        "nb_frames": "130"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "4.330667",
+          "nb_frames": "203",
+          "sample_rate": "48000",
+          "channels": 4,
+          "channel_layout": "4.0"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 130,
+        "stderr": "",
+        "wall_clock_seconds": 4.459,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 130,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/one_x2/VID_20201031_094049_10_188.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (no insv trailer magic at end of file)",
+        "wall_clock_seconds": 0.013
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 X3",
+      "group_id": "x3_ambient_lab",
+      "path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_00_022.insv",
+      "source_sha256": "8c53b316f7ae90deed96614f7194a0b24663ccdb72a73b6086238a5be2d9ff51",
+      "source_bytes": 464299277,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 60.326933,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "profile": "Main",
+        "width": 2880,
+        "height": 2880,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "duration": "60.326933",
+        "nb_frames": "1808"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "60.309333",
+          "nb_frames": "2827",
+          "sample_rate": "48000",
+          "channels": 4,
+          "channel_layout": "4.0"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 1808,
+        "stderr": "",
+        "wall_clock_seconds": 18.843,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 1808,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_00_022.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (trailer index record missing)",
+        "wall_clock_seconds": 0.022
+      },
+      "stitched_output_created": false
+    },
+    {
+      "camera": "Insta360 X3",
+      "group_id": "x3_ambient_lab",
+      "path": "samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_10_022.insv",
+      "source_sha256": "f7e3dab8e8f1e955cabb8c83553541c6c9618ebd11a5a8b27eef0d4047cd601f",
+      "source_bytes": 461373440,
+      "source_role": "ORIGINAL_PER_LENS_FULL_RESOLUTION",
+      "duration_seconds": 60.326933,
+      "video_stream": {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "profile": "Main",
+        "width": 2880,
+        "height": 2880,
+        "pix_fmt": "yuvj420p",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "duration": "60.326933",
+        "nb_frames": "1808"
+      },
+      "audio_streams": [
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "profile": "LC",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "duration": "60.309333",
+          "nb_frames": "2827",
+          "sample_rate": "48000",
+          "channels": 4,
+          "channel_layout": "4.0"
+        }
+      ],
+      "full_decode": {
+        "status": "PASS",
+        "return_code": 0,
+        "progress": "end",
+        "decoded_video_frames": 1808,
+        "stderr": "",
+        "wall_clock_seconds": 18.61,
+        "command_scope": "FULL_VIDEO_AND_AUDIO_DECODE_TO_NULL_NO_OUTPUT_MEDIA",
+        "expected_video_frames": 1808,
+        "frame_count_matches_container": true
+      },
+      "current_backend_probe": {
+        "status": "INCOMPATIBLE",
+        "error": "backend command failed (1): third_party/insv-studio-release/INSV Studio.app/Contents/MacOS/insv inspect samples/camera_raw/insta360/x3_ambient/VID_20231218_150323_10_022.insv\nError: this isn't an Insta360 .insv recording, or its end is missing (e.g. an unfinished copy): the camera's calibration and motion data aren't there (no insv trailer magic at end of file)",
+        "wall_clock_seconds": 0.034
+      },
+      "stitched_output_created": false
+    }
+  ]
+}

@@ -1,16 +1,24 @@
 from __future__ import annotations
 
+import json
+import os
+import shutil
+from contextlib import ExitStack
+from fractions import Fraction
 from pathlib import Path
 
 from agent360.review import apply_shot_decisions, modify_shot_candidate, plans_to_render
+from agent360.review_report import write_shot_plan_review
+from agent360.spatial.critic import evaluate_render_perceptual_qa
 from agent360.spatial.graph import SpatialGraph
 from agent360.spatial.planning import ShotCandidatePlan, compile_camera_trajectory, generate_viewpoint_candidates
 from agent360.spatial.render import build_render_recipe_for_plan
 from uep.media import EquirectangularSphericalStream
-from uep.project import UEPProject
+from uep.project import RenderRecipe, UEPProject, sha256_file
+from uep.project_delivery import export_project_delivery, register_project_shots
 from uep.quality import validate_mp4_output
-from uep.stream_render import render_stream_shot
-from uep.validation import _path_from_uri
+from uep.stream_render import render_stream_shot, validate_stream_render
+from uep.validation import _path_from_uri, validate_project
 
 NAMESPACE = "org.ovolab.vidovo"
 
@@ -23,10 +31,12 @@ def plan_shots_for_project(
 ) -> dict:
     graph = SpatialGraph.model_validate(project.read_extension(NAMESPACE, graph_document_id))
     candidates = generate_viewpoint_candidates(graph, target_subject, aspect_ratio)
+    review_path = write_shot_plan_review(project.path / "shot-plan-review.html", candidates)
     payload = {
         "schema": "org.ovolab.vidovo.shot-plan-set/1",
         "graph_document_id": graph_document_id,
         "candidates": [candidate.model_dump(mode="json", by_alias=True) for candidate in candidates],
+        "review_path": str(review_path),
     }
     project.save_extension(NAMESPACE, "shot_plans", payload)
     return payload
@@ -42,54 +52,571 @@ def review_project_shot_plans(
     for shot_id, changes in (modifications or {}).items():
         candidates = modify_shot_candidate(candidates, shot_id, changes)
     candidates = apply_shot_decisions(candidates, decisions)
+    review_path = write_shot_plan_review(project.path / "shot-plan-review.html", candidates)
     payload["candidates"] = [candidate.model_dump(mode="json", by_alias=True) for candidate in candidates]
+    payload["review_path"] = str(review_path)
     project.save_extension(NAMESPACE, "shot_plans", payload)
     return {
         "selected_shot_ids": [candidate.plan.shot_id for candidate in plans_to_render(candidates)],
         "candidates": payload["candidates"],
+        "review_path": payload["review_path"],
     }
 
 
-def render_selected_project_shots(project: UEPProject, output_directory: Path) -> dict:
+def _quality_payload(technical: dict, visual: dict, perceptual: dict | None = None) -> dict:
+    perceptual = perceptual or {
+        "gate": "perceptual_qa",
+        "status": "UNCHECKED",
+        "delivery_blocking": False,
+    }
+    deterministic_failure = (
+        technical["status"] != "PASS"
+        or visual["status"] != "PASS"
+        or perceptual["status"] == "FAIL"
+    )
+    status = (
+        "FAIL"
+        if deterministic_failure
+        else "WARNING"
+        if perceptual["status"] == "WARNING"
+        else "UNCHECKED"
+        if perceptual["status"] == "UNCHECKED"
+        else "PASS"
+    )
+    return {
+        "status": status,
+        "technical": technical,
+        "visual": visual,
+        "perceptual": perceptual,
+        "mean_absolute_error": visual.get("mean_absolute_error"),
+        "video_duration_ns": technical.get("video_duration_ns"),
+        "audio_duration_ns": technical.get("audio_duration_ns"),
+        "av_duration_delta_ns": technical.get("av_duration_delta_ns"),
+    }
+
+
+def _failed_quality(error: str) -> dict:
+    return _quality_payload(
+        {"gate": "technical_qa", "status": "FAIL", "reasons": [error]},
+        {"gate": "visual_parity", "status": "FAIL", "error": error},
+        {"gate": "perceptual_qa", "status": "UNCHECKED", "delivery_blocking": False},
+    )
+
+
+def _output_path_for_recipe(
+    project: UEPProject,
+    plan,
+    recipe: RenderRecipe,
+    output_directory: Path,
+) -> Path:
+    binding = next((shot for shot in project.shots() if shot.shot_id == plan.shot_id), None)
+    if binding is None:
+        return output_directory / f"{plan.shot_id}.mp4"
+    current_recipe = None
+    for path in (project.path / "spatial" / "render_recipes").glob("*.json"):
+        candidate_recipe = RenderRecipe.model_validate_json(path.read_text(encoding="utf-8"))
+        if candidate_recipe.content_sha256() == binding.render_recipe_sha256:
+            current_recipe = candidate_recipe
+            break
+    if current_recipe is not None:
+        comparable = current_recipe.model_copy(update={"asset_id": recipe.asset_id})
+        if comparable.content_sha256() == recipe.content_sha256():
+            representation = project.representations()[binding.representation_id]
+            return _path_from_uri(representation.uri)
+    return output_directory / f"{plan.shot_id}_{recipe.content_sha256()[:12]}.mp4"
+
+
+def _reusable_shot(
+    previous_project: UEPProject,
+    plan,
+    recipe: RenderRecipe,
+) -> tuple[Path, Path, dict, int] | None:
+    binding = next(
+        (shot for shot in previous_project.shots() if shot.shot_id == plan.shot_id),
+        None,
+    )
+    if binding is None:
+        return None
+    previous_recipe = None
+    for path in (previous_project.path / "spatial" / "render_recipes").glob("*.json"):
+        candidate = RenderRecipe.model_validate_json(path.read_text(encoding="utf-8"))
+        if candidate.content_sha256() == binding.render_recipe_sha256:
+            previous_recipe = candidate
+            break
+    if previous_recipe is None:
+        return None
+    comparable = recipe.model_copy(update={"asset_id": previous_recipe.asset_id})
+    if comparable.content_sha256() != binding.render_recipe_sha256:
+        return None
+    representation = previous_project.representations().get(binding.representation_id)
+    if representation is None:
+        return None
+    output = _path_from_uri(representation.uri)
+    sidecar_path = output.with_suffix(output.suffix + ".json")
+    if not output.is_file() or not sidecar_path.is_file():
+        return None
+    if sha256_file(output) != representation.sha256:
+        return None
+    try:
+        sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        frame_count = sidecar["frame_count"]
+        if sidecar["output_sha256"] != representation.sha256:
+            return None
+    except (KeyError, ValueError, json.JSONDecodeError):
+        return None
+    return output, sidecar_path, sidecar, frame_count
+
+
+def _restore_file(path: Path, content: bytes | None) -> None:
+    if content is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_bytes(content)
+
+
+def _commit_rendered_shot(
+    project: UEPProject,
+    shot: dict,
+    recipe: RenderRecipe,
+    camera,
+    output: Path,
+    temporary_output: Path,
+) -> dict:
+    temporary_sidecar = temporary_output.with_suffix(temporary_output.suffix + ".json")
+    output_sidecar = output.with_suffix(output.suffix + ".json")
+    backup_output = output.with_name(f"{output.stem}.rollback{output.suffix}")
+    backup_sidecar = output.with_name(f"{output.name}.rollback.json")
+    metadata_paths = {
+        project.path / "assets" / "registry.json",
+        project.path / "assets" / "representations.json",
+        project.path / "bindings" / "shot_media_map.json",
+        project.path / "timelines" / "main.otio",
+        project.path / "spatial" / "virtual_cameras" / f"{camera.camera_id}.json",
+        project.path / "spatial" / "render_recipes" / f"{recipe.recipe_id}.json",
+    }
+    metadata = {path: path.read_bytes() if path.exists() else None for path in metadata_paths}
+    output_existed = output.exists()
+    sidecar_existed = output_sidecar.exists()
+    try:
+        if output_existed:
+            shutil.copy2(output, backup_output)
+        if sidecar_existed:
+            shutil.copy2(output_sidecar, backup_sidecar)
+        os.replace(temporary_output, output)
+        os.replace(temporary_sidecar, output_sidecar)
+        return register_project_shots(project, [shot])[0]
+    except Exception:
+        for path, content in metadata.items():
+            _restore_file(path, content)
+        if output_existed:
+            os.replace(backup_output, output)
+        else:
+            output.unlink(missing_ok=True)
+        if sidecar_existed:
+            os.replace(backup_sidecar, output_sidecar)
+        else:
+            output_sidecar.unlink(missing_ok=True)
+        raise
+    finally:
+        temporary_output.unlink(missing_ok=True)
+        temporary_sidecar.unlink(missing_ok=True)
+        backup_output.unlink(missing_ok=True)
+        backup_sidecar.unlink(missing_ok=True)
+
+
+def _has_perceptual_metrics(metric: dict) -> bool:
+    sharpness = metric.get("sharpness") or {}
+    motion = metric.get("motion") or {}
+    completeness = metric.get("completeness") or {}
+    return (
+        "minimum" in sharpness
+        and "mean" in sharpness
+        and "max_angular_speed_rad_s" in motion
+        and "min_subject_completeness" in completeness
+    )
+
+
+def _perceptual_gate(metrics: list[dict], expected_count: int) -> str:
+    if any(metric.get("status") == "FAIL" for metric in metrics):
+        return "FAIL"
+    actual = [metric for metric in metrics if _has_perceptual_metrics(metric)]
+    if not actual or len(actual) != expected_count:
+        return "UNCHECKED"
+    if any(metric.get("status") == "WARNING" for metric in actual):
+        return "WARNING"
+    return "PASS" if all(metric.get("status") == "PASS" for metric in actual) else "UNCHECKED"
+
+
+def _shot_checkpoint_proof(project: UEPProject, shots: list[dict]) -> dict:
+    technical_metrics = [
+        {**shot["quality"]["technical"], "shot_id": shot["shot_id"]}
+        for shot in shots
+    ]
+    visual_metrics = [
+        {**shot["quality"]["visual"], "shot_id": shot["shot_id"]}
+        for shot in shots
+    ]
+    perceptual_metrics = [
+        {**shot["quality"]["perceptual"], "shot_id": shot["shot_id"]}
+        for shot in shots
+        if shot["quality"].get("perceptual", {}).get("status") != "UNCHECKED"
+    ]
+
+    def gate(metrics: list[dict]) -> str:
+        if not metrics:
+            return "UNCHECKED"
+        return "FAIL" if any(value["status"] != "PASS" for value in metrics) else "PASS"
+
+    gates = {
+        "schema_integrity": "UNCHECKED",
+        "structural_roundtrip": "UNCHECKED",
+        "technical_qa": gate(technical_metrics),
+        "visual_parity": gate(visual_metrics),
+        "perceptual_qa": _perceptual_gate(perceptual_metrics, len(shots)),
+        "editorial_qa": "UNCHECKED",
+        "host_verification": "UNCHECKED",
+    }
+    return {
+        "schema": "uep.proof-bundle/1",
+        "project_id": project.manifest.project_id,
+        "gates": gates,
+        "overall": "FAIL" if "FAIL" in gates.values() else "PARTIAL",
+        "integrity_errors": [],
+        "structural_errors": [],
+        "technical_errors": [
+            f"{shot['shot_id']}: {shot.get('error')}"
+            for shot in shots
+            if shot["quality"]["technical"]["status"] != "PASS"
+        ],
+        "technical_metrics": technical_metrics,
+        "visual_errors": [
+            f"{shot['shot_id']}: {shot.get('error')}"
+            for shot in shots
+            if shot["quality"]["visual"]["status"] != "PASS"
+        ],
+        "visual_metrics": visual_metrics,
+        "perceptual_errors": [
+            f"{metric['shot_id']}: deterministic perceptual QA failed"
+            for metric in perceptual_metrics
+            if metric["status"] == "FAIL"
+        ],
+        "perceptual_warnings": [
+            warning
+            for metric in perceptual_metrics
+            for warning in metric.get("warnings", [])
+        ],
+        "perceptual_metrics": perceptual_metrics,
+        "host_verification_reason": "No supported NLE host application was detected or invoked.",
+        "evidence_refs": [
+            "manifest.json",
+            "assets/registry.json",
+            "assets/representations.json",
+            "timelines/main.otio",
+            "bindings/shot_media_map.json",
+        ],
+    }
+
+
+def _overlay_shot_perceptual_qa(proof: dict, shots: list[dict]) -> dict:
+    current = [
+        {**shot["quality"]["perceptual"], "shot_id": shot["shot_id"]}
+        for shot in shots
+        if shot["quality"].get("perceptual", {}).get("status") != "UNCHECKED"
+    ]
+    if not current:
+        return proof
+    current_gate = _perceptual_gate(current, len(shots))
+    if proof["gates"].get("perceptual_qa") != "FAIL":
+        proof["gates"]["perceptual_qa"] = current_gate
+    existing = {
+        metric["shot_id"]: metric
+        for metric in proof.get("perceptual_metrics", [])
+        if metric.get("shot_id") not in {value["shot_id"] for value in current}
+    }
+    proof["perceptual_metrics"] = [*existing.values(), *current]
+    proof["perceptual_errors"] = [
+        f"{metric['shot_id']}: deterministic perceptual QA failed"
+        for metric in proof["perceptual_metrics"]
+        if metric["status"] == "FAIL"
+    ]
+    proof["perceptual_warnings"] = [
+        warning
+        for metric in proof["perceptual_metrics"]
+        for warning in metric.get("warnings", [])
+    ]
+    proof["overall"] = "FAIL" if "FAIL" in proof["gates"].values() else "PARTIAL"
+    return proof
+
+
+def _persist_render_checkpoint(
+    project: UEPProject,
+    payload: dict,
+    shots: list[dict],
+    selected_count: int,
+    include_nle: bool,
+    exports: dict | None = None,
+    full_qa: bool = True,
+    validated_proof: dict | None = None,
+) -> tuple[str, dict, str]:
+    successful = [shot for shot in shots if shot["render_status"] == "RENDERED"]
+    failed = [shot for shot in shots if shot["render_status"] == "FAILED"]
+    status = (
+        "DELIVERED"
+        if full_qa and selected_count > 0 and len(successful) == selected_count and not failed
+        else "PARTIAL"
+    )
+    payload["render_status"] = status
+    payload["rendered_shot_ids"] = [shot["shot_id"] for shot in successful]
+    payload["shot_results"] = [
+        {
+            "shot_id": shot["shot_id"],
+            "review_id": shot.get("review_id"),
+            "render_status": shot["render_status"],
+            "error": shot.get("error"),
+            "output": shot.get("output"),
+            "sha256": shot.get("sha256"),
+        }
+        for shot in shots
+    ]
+    project.save_extension(NAMESPACE, "shot_plans", payload)
+    proof = validated_proof or (
+        validate_project(project) if full_qa else _shot_checkpoint_proof(project, shots)
+    )
+    proof = _overlay_shot_perceptual_qa(proof, shots)
+    required_gates = ("schema_integrity", "structural_roundtrip", "technical_qa", "visual_parity")
+    perceptual_gate = proof["gates"].get("perceptual_qa")
+    if full_qa and (
+        any(proof["gates"][gate] != "PASS" for gate in required_gates)
+        or perceptual_gate not in ("PASS", "WARNING")
+    ):
+        status = "PARTIAL"
+        payload["render_status"] = status
+        project.save_extension(NAMESPACE, "shot_plans", payload)
+    proof["render_status"] = status
+    proof["render_errors"] = [
+        {"shot_id": shot["shot_id"], "error": shot.get("error")} for shot in failed
+    ]
+    for name in ("validation.json", "proof_bundle.json"):
+        (project.path / "receipts" / name).write_text(
+            json.dumps(proof, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    receipt = {
+        "schema": "org.ovolab.vidovo.spatial-render-delivery/1",
+        "status": status,
+        "shot_count": len(successful),
+        "failed_shot_count": len(failed),
+        "shot_ids": [shot["shot_id"] for shot in successful],
+        "failed_shot_ids": [shot["shot_id"] for shot in failed],
+        "shot_results": payload["shot_results"],
+        "include_nle": include_nle,
+        "exports": {target: str(path) for target, path in (exports or {}).items()},
+        "proof": str(project.path / "receipts" / "proof_bundle.json"),
+    }
+    receipt_path = project.path / "receipts" / "spatial_render_delivery.json"
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    return status, proof, str(receipt_path)
+
+
+def render_selected_project_shots(
+    project: UEPProject,
+    output_directory: Path,
+    include_nle: bool = False,
+    reuse_from_project: UEPProject | None = None,
+) -> dict:
     payload = project.read_extension(NAMESPACE, "shot_plans")
-    graph = SpatialGraph.model_validate(project.read_extension(NAMESPACE, payload["graph_document_id"]))
-    if graph.source_uri is None:
-        raise ValueError("spatial graph has no spherical source URI")
-    source = _path_from_uri(graph.source_uri)
+    graph_document_ids = payload.get("graph_document_ids") or {
+        value["plan"]["graph_id"]: payload["graph_document_id"]
+        for value in payload["candidates"]
+    }
+    graphs = {
+        graph_id: SpatialGraph.model_validate(project.read_extension(NAMESPACE, document_id))
+        for graph_id, document_id in graph_document_ids.items()
+    }
     candidates = [ShotCandidatePlan.model_validate(value) for value in payload["candidates"]]
     selected = plans_to_render(candidates)
     shots = []
     output_directory.mkdir(parents=True, exist_ok=True)
-    with EquirectangularSphericalStream(source) as stream:
+    status = "PARTIAL"
+    proof = {}
+    receipt_path = str(project.path / "receipts" / "spatial_render_delivery.json")
+    with ExitStack() as stack:
+        streams = {}
+        source_hashes = {}
         for candidate in selected:
             plan = candidate.plan
-            camera = compile_camera_trajectory(plan, graph)
-            recipe = build_render_recipe_for_plan(
-                plan,
-                camera,
-                source,
-                graph.source_asset_hash,
-                stream.duration_ns,
-                stream.frame_rate,
+            shot = {
+                "shot_id": plan.shot_id,
+                "clip_instance_id": f"clip_{plan.shot_id}",
+                "candidate_id": plan.candidate_id,
+                "local_candidate_id": plan.local_candidate_id,
+                "review_id": plan.review_id,
+                "plan": plan.model_dump(mode="json", by_alias=True),
+                "render_status": "FAILED",
+                "status": "FAILED",
+                "error": None,
+                "frame_count": 0,
+                "cached": False,
+                "reused": False,
+            }
+            temporary_output = None
+            try:
+                graph = graphs[plan.graph_id]
+                if graph.source_uri is None:
+                    raise ValueError("spatial graph has no spherical source URI")
+                source = _path_from_uri(graph.source_uri)
+                shot["spherical_source"] = str(source.resolve())
+                if plan.graph_id not in streams:
+                    streams[plan.graph_id] = stack.enter_context(EquirectangularSphericalStream(source))
+                    source_hashes[plan.graph_id] = sha256_file(source)
+                stream = streams[plan.graph_id]
+                camera = compile_camera_trajectory(plan, graph)
+                shot["plan"] = plan.model_dump(mode="json", by_alias=True)
+                recipe = build_render_recipe_for_plan(
+                    plan,
+                    camera,
+                    source,
+                    source_hashes[plan.graph_id],
+                    stream.duration_ns,
+                    stream.frame_rate,
+                )
+                shot["camera"] = camera.model_dump(mode="json", by_alias=True)
+                shot["recipe"] = recipe.model_dump(mode="json", by_alias=True)
+                output = _output_path_for_recipe(project, plan, recipe, output_directory)
+                shot["output"] = str(output)
+                if output.exists():
+                    shot["sha256"] = sha256_file(output)
+                temporary_output = output.with_name(
+                    f"{output.stem}.{recipe.content_sha256()[:12]}.tmp{output.suffix}"
+                )
+                temporary_sidecar = temporary_output.with_suffix(temporary_output.suffix + ".json")
+                reusable = (
+                    _reusable_shot(reuse_from_project, plan, recipe)
+                    if reuse_from_project is not None
+                    else None
+                )
+                if reusable is not None:
+                    previous_output, previous_sidecar, sidecar, frame_count = reusable
+                    shutil.copy2(previous_output, temporary_output)
+                    shutil.copy2(previous_sidecar, temporary_sidecar)
+                    shot["sha256"] = sha256_file(temporary_output)
+                    shot["frame_count"] = frame_count
+                    shot["cached"] = True
+                    shot["reused"] = True
+                else:
+                    if output.exists():
+                        shutil.copy2(output, temporary_output)
+                        output_sidecar = output.with_suffix(output.suffix + ".json")
+                        if output_sidecar.exists():
+                            shutil.copy2(output_sidecar, temporary_sidecar)
+                    result = render_stream_shot(stream, camera, recipe, temporary_output)
+                    shot["sha256"] = result.sha256
+                    shot["frame_count"] = result.frame_count
+                    shot["cached"] = result.cached
+                    sidecar = json.loads(temporary_sidecar.read_text(encoding="utf-8"))
+                sidecar.pop("package_render_recipe_sha256", None)
+                temporary_sidecar.write_text(json.dumps(sidecar, indent=2) + "\n", encoding="utf-8")
+                try:
+                    technical = validate_mp4_output(
+                        temporary_output,
+                        expected_width=recipe.output_width,
+                        expected_height=recipe.output_height,
+                        expected_fps=Fraction(recipe.frame_rate_num, recipe.frame_rate_den),
+                        expected_frames=shot["frame_count"],
+                        expected_has_audio=stream.has_audio,
+                        expected_recipe_sha256=recipe.content_sha256(),
+                        expected_output_sha256=shot["sha256"],
+                    )
+                except Exception as error:
+                    technical = {"status": "FAIL", "reasons": [str(error)]}
+                technical["gate"] = "technical_qa"
+                try:
+                    visual = validate_stream_render(stream, camera, recipe, temporary_output)
+                except Exception as error:
+                    visual = {"gate": "visual_parity", "status": "FAIL", "error": str(error)}
+                try:
+                    perceptual = evaluate_render_perceptual_qa(
+                        temporary_output,
+                        shot["frame_count"],
+                        camera,
+                        plan,
+                        graph,
+                    )
+                except Exception as error:
+                    perceptual = {
+                        "gate": "perceptual_qa",
+                        "status": "FAIL",
+                        "error": str(error),
+                        "delivery_blocking": True,
+                    }
+                sidecar["perceptual_qa"] = perceptual
+                temporary_sidecar.write_text(json.dumps(sidecar, indent=2) + "\n", encoding="utf-8")
+                shot["quality"] = _quality_payload(technical, visual, perceptual)
+                if technical["status"] != "PASS":
+                    raise RuntimeError(f"technical_qa failed: {technical.get('reasons')}")
+                if visual["status"] != "PASS":
+                    raise RuntimeError(f"visual_parity failed: {visual.get('error', visual)}")
+                if perceptual["status"] == "FAIL":
+                    raise RuntimeError(f"perceptual_qa failed: {perceptual.get('error', perceptual)}")
+                shot = _commit_rendered_shot(
+                    project,
+                    shot,
+                    recipe,
+                    camera,
+                    output,
+                    temporary_output,
+                )
+                shot["render_status"] = "RENDERED"
+                shot["status"] = "RENDERED"
+                shot["error"] = None
+            except Exception as error:
+                shot["render_status"] = "FAILED"
+                shot["status"] = "FAILED"
+                shot["error"] = str(error)
+                if "quality" not in shot:
+                    shot["quality"] = _failed_quality(str(error))
+            finally:
+                if temporary_output is not None:
+                    temporary_output.unlink(missing_ok=True)
+                    temporary_output.with_suffix(temporary_output.suffix + ".json").unlink(missing_ok=True)
+            shots.append(shot)
+            status, proof, receipt_path = _persist_render_checkpoint(
+                project,
+                payload,
+                shots,
+                len(selected),
+                include_nle,
+                full_qa=False,
             )
-            output = output_directory / f"{plan.shot_id}.mp4"
-            result = render_stream_shot(stream, camera, recipe, output)
-            quality = validate_mp4_output(
-                output,
-                expected_width=recipe.output_width,
-                expected_height=recipe.output_height,
-                expected_fps=stream.frame_rate,
-                expected_frames=result.frame_count,
-                expected_has_audio=stream.has_audio,
-                expected_recipe_sha256=recipe.content_sha256(),
-                expected_output_sha256=result.sha256,
-            )
-            shots.append(
-                {
-                    "shot_id": plan.shot_id,
-                    "output": str(output),
-                    "sha256": result.sha256,
-                    "quality": quality,
-                }
-            )
-    return {"status": "DELIVERED" if shots else "PARTIAL", "shots": shots}
+
+    status, proof, receipt_path = _persist_render_checkpoint(
+        project,
+        payload,
+        shots,
+        len(selected),
+        include_nle,
+    )
+    exports = {}
+    if include_nle and status == "DELIVERED":
+        delivery = export_project_delivery(project, output_directory / "exports")
+        exports = {target: value["path"] for target, value in delivery["exports"].items()}
+        status, proof, receipt_path = _persist_render_checkpoint(
+            project,
+            payload,
+            shots,
+            len(selected),
+            include_nle,
+            exports,
+            validated_proof=delivery["proof"],
+        )
+    successful_shots = [shot for shot in shots if shot["render_status"] == "RENDERED"]
+    return {
+        "status": status,
+        "shots": shots,
+        "successful_shots": successful_shots,
+        "reused_shot_ids": [shot["shot_id"] for shot in successful_shots if shot.get("reused")],
+        "proof": proof,
+        "exports": exports,
+        "receipt": receipt_path,
+        "project_path": str(project.path),
+    }

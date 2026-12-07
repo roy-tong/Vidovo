@@ -12,7 +12,7 @@ def test_release_version():
     result = runner.invoke(app, ["version"])
 
     assert result.exit_code == 0
-    assert result.stdout.strip() == "1.5.0"
+    assert result.stdout.strip() == "1.5.1"
 
 
 def test_inspect_marks_private_camera_backend_unchecked(tmp_path):

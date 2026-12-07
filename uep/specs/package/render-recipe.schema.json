@@ -103,7 +103,7 @@
       "type": "integer"
     },
     "codec": {
-      "default": "libx264",
+      "description": "Deserialization default for legacy recipes: libx264. New production constructors select the codec explicitly.",
       "title": "Codec",
       "type": "string"
     },

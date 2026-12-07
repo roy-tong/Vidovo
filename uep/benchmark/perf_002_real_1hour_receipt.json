@@ -1,0 +1,46 @@
+{
+  "schema": "vidovo.perf-002-real-1hour-receipt/1",
+  "task_id": "PERF-002",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T15:03:08+08:00",
+  "scope": "LOCAL_PREFLIGHT_ONLY",
+  "prerequisites": {
+    "PERF-001": "BLOCKED",
+    "authorized_1_hour_input": "MISSING"
+  },
+  "authorized_input": {
+    "status": "MISSING",
+    "required_source_duration_seconds": 3600,
+    "controller_reported_real_capture_group_footage_total_seconds": 169.816299,
+    "reason": "No authorized 1-hour real input is available; the available real capture-group footage totals 169.816299 seconds."
+  },
+  "real_1_hour_run": {
+    "status": "NOT_RUN",
+    "normal_completion": "NOT_RUN",
+    "cancellation_during_analysis": "NOT_RUN",
+    "recovery": "NOT_RUN",
+    "disk_budget_limited_run": "NOT_RUN",
+    "analysis_wall_clock": "NOT_MEASURED",
+    "render_wall_clock": "NOT_MEASURED",
+    "total_wall_clock": "NOT_MEASURED",
+    "peak_memory": "NOT_MEASURED",
+    "disk": "NOT_MEASURED",
+    "vlm_calls": "NOT_MEASURED",
+    "per_source_hour_cost": "NOT_MEASURED",
+    "no_duplicate_concatenation": "UNCHECKED",
+    "no_duplicate_billing": "UNCHECKED",
+    "correct_graph_revision_reuse": "UNCHECKED"
+  },
+  "extrapolation": {
+    "performed": false,
+    "policy": "Do not substitute synthetic segmentation tests or short-run measurements for a real 1-hour completion, cancellation, recovery, disk-budget, or cost run."
+  },
+  "deterministic_regression_report": ".superpowers/sdd/task-6-report.md",
+  "required_to_unblock": [
+    "Complete PERF-001 with authorized real 10-minute cold/warm Discovery measurements.",
+    "Provide authorized real source material with a 1-hour benchmark duration.",
+    "Run normal completion, cancellation during analysis, recovery, and disk-budget-limited scenarios on the real 1-hour input.",
+    "Verify recovery does not duplicate concatenation or billing and does not reuse an incorrect Graph Revision.",
+    "Measure wall-clock time, peak memory, disk, model calls, and per-source-hour cost without claiming identical performance on other hardware."
+  ]
+}

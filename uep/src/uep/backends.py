@@ -233,6 +233,57 @@ def extract_openosv_imu(source_path: Path, output_path: Path) -> dict:
     }
 
 
+def render_openosv_sphere_frames(
+    source_path: Path,
+    output_directory: Path,
+    output_size: str,
+    frame_count: int,
+    device: str,
+) -> dict:
+    if frame_count <= 0:
+        raise ValueError("frame count must be positive")
+    executable = osvtool_executable()
+    output_directory.mkdir(parents=True, exist_ok=True)
+    output_pattern = output_directory / "%05d.png"
+    command = [
+        str(executable),
+        "render",
+        str(source_path.resolve()),
+        "--mode",
+        "equirect",
+        "--size",
+        output_size,
+        "--stab",
+        "off",
+        "--color",
+        "709",
+        "--device",
+        device,
+        "--out",
+        str(output_pattern),
+        "--range",
+        f"0-{frame_count - 1}",
+    ]
+    result = _run(command, timeout=1800, env=_openosv_environment())
+    expected = [output_directory / f"{index:05d}.png" for index in range(frame_count)]
+    created = sorted(output_directory.glob("*.png"))
+    if created != expected:
+        missing = [path.name for path in expected if not path.is_file()]
+        if missing:
+            raise RuntimeError(f"osvtool missing expected frames: {', '.join(missing)}")
+        raise RuntimeError(
+            f"osvtool frame count mismatch: expected {frame_count}, got {len(created)}"
+        )
+    return {
+        "backend": "openosv",
+        "operation": "equirect_frame_sequence",
+        "frame_count": frame_count,
+        "frames": [str(path) for path in expected],
+        "stdout": result.stdout,
+        "stderr": result.stderr,
+    }
+
+
 def render_openosv_sphere(
     source_path: Path,
     output_path: Path,

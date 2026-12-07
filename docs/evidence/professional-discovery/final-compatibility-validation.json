@@ -1,0 +1,39 @@
+{
+  "schema": "vidovo.final-compatibility-validation/1",
+  "date": "2026-12-07",
+  "status": "PASS_LOCAL_SELF_AUDIT",
+  "fixes": {
+    "legacy_render_recipe": {
+      "status": "PASS",
+      "legacy_codec": "libx264",
+      "legacy_content_sha256": "5cb3cd63925d7b6ac27ace039f8e7c9f150443dc25993dffb39f9d33a2b79a2c",
+      "coverage": "Missing-codec schema v1 payloads are stable across macOS/Linux and VIDOVO_VIDEO_CODEC overrides; production constructors explicitly select the current platform codec."
+    },
+    "provider_submission_accounting": {
+      "status": "PASS",
+      "coverage": "cloud_submission distinguishes NOT_ATTEMPTED, ATTEMPTED, CONFIRMED and UNKNOWN; router preserves failed submission state; fake-runner tests cover disabled, executable failure, timeout, provider error, malformed JSON and schema failure."
+    },
+    "cache_identity": {
+      "status": "PASS",
+      "coverage": "RAW sphere, still render and stream render sidecars include source/operation/frame geometry/rate, codec/arguments, backend and FFmpeg executable/version/SHA-256 as applicable; old or changed sidecars are cache misses."
+    },
+    "minor_hardening": {
+      "status": "PASS",
+      "coverage": "Official FFmpeg signing fingerprint pinned via VALIDSIG; synthetic libx264 preset remains veryfast; derived source is hashed once per selected-render workflow."
+    }
+  },
+  "tests": {
+    "focused_command": "IMAGEIO_FFMPEG_EXE=<controlled> .venv312/bin/python -m pytest uep/tests/test_encoding.py uep/tests/test_openosv_frames.py uep/tests/test_project.py uep/tests/test_render.py uep/tests/test_stream_render.py 360-agent/tests/test_real_provider_contract.py -q",
+    "focused_result": "52 passed",
+    "uep": {"passed": 124, "failed": 0, "warnings": 12},
+    "agent360": {"passed": 127, "failed": 0},
+    "total_passed": 251,
+    "total_failed": 0,
+    "ffmpeg_environment": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg"
+  },
+  "limitations": [
+    "Python 3.10/3.11 interpreter execution was not available; only the file-only resource API compatibility unit evidence exists.",
+    "Real provider direct abstain and monetary cost remain incomplete.",
+    "Human Gold/blind/user research, long footage, real NLE, GPU/vendor Studio, legal and release Gates remain blocked."
+  ]
+}

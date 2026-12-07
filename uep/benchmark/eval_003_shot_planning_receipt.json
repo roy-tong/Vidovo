@@ -1,0 +1,98 @@
+{
+  "schema": "vidovo.eval-003-shot-planning-receipt/1",
+  "task_id": "EVAL-003",
+  "status": "BLOCKED",
+  "created_at": "2026-12-06T15:16:20+08:00",
+  "scope": "LOCAL_PREFLIGHT_ONLY",
+  "protocol_manifest": "artifacts/dataset-validation/shot_blind_review/blind-manifest.json",
+  "prerequisites": [
+    {
+      "task_id": "EVAL-001",
+      "status": "BLOCKED",
+      "reason": "The validated human-annotated real Gold Set and the human acceptable/best viewpoints needed for method B are unavailable.",
+      "receipt": "uep/benchmark/eval_001_real_gold_receipt.json"
+    },
+    {
+      "task_id": "EVAL-002",
+      "status": "BLOCKED",
+      "reason": "Real perception results needed for comparable Shot Planning outputs are unavailable.",
+      "receipt": "uep/benchmark/eval_002_perception_receipt.json"
+    },
+    {
+      "task_id": "HUMAN_BLIND_REVIEW",
+      "status": "BLOCKED",
+      "reason": "Actual human reviewers and a real blinded A–E package are unavailable; no human judgment has occurred."
+    }
+  ],
+  "human_reviewers": [],
+  "methods": [
+    {
+      "id": "A",
+      "method": "固定中心视角",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "B",
+      "method": "人工可接受/最佳视角",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "C",
+      "method": "主体位置规则",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D",
+      "method": "Shot Planning + Spatial Engine",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "E",
+      "method": "多方案加用户选择",
+      "status": "NOT_RUN"
+    }
+  ],
+  "blind_package": {
+    "status": "NOT_CREATED",
+    "randomization": "NOT_RUN",
+    "blinding": "NOT_RUN",
+    "private_mapping": "NOT_CREATED"
+  },
+  "benchmark": {
+    "status": "NOT_RUN",
+    "statistics_entry_point": "uep/src/uep/evaluation.py::evaluate_shot_planning_methods",
+    "mos": "NOT_RUN",
+    "pairwise_preference": "NOT_RUN",
+    "technical_defects": "NOT_RUN",
+    "raw_distributions": "NOT_RUN",
+    "per_content_results": "NOT_RUN",
+    "sample_sizes": "NOT_RUN",
+    "confidence_intervals": "NOT_RUN",
+    "reviewer_disagreement": "NOT_RUN",
+    "group_breakdowns": "NOT_RUN"
+  },
+  "automatic_generation_decision": "NOT_RUN",
+  "human_judgment_performed": false,
+  "scores_generated": false,
+  "pairwise_outcomes_generated": false,
+  "random_assignments_generated": false,
+  "standards_non_claims": {
+    "P.910": "ITU-T P.910 is only a methodological reference for conventional reframed video. No P.910 compliance, full-standard compliance, or certification is claimed.",
+    "P.919": "The current evaluation is not an HMD 360 test. ITU-T P.919 is not directly applied, and no P.919 compliance, full-standard compliance, or certification is claimed."
+  },
+  "local_test": {
+    "command": ".venv312/bin/python -m pytest uep/tests/test_evaluation.py -v",
+    "status": "PASS",
+    "result": "4 passed in 0.05s",
+    "evidence_scope": "Existing deterministic evaluation tests only; this is not a real Shot Planning benchmark or human-review result."
+  },
+  "required_to_unblock": [
+    "Complete EVAL-001 with the validated real Gold Set, frozen annotations, and human acceptable/best viewpoints required by method B.",
+    "Complete EVAL-002 with real perception results, then generate and freeze comparable A–E outputs and Static/Follow/Reveal Shot Plans on the same content.",
+    "Build the real blind package according to the protocol, removing method names, generation order, and model identifiers; randomize display order and retain a private mapping without exposing it to reviewers.",
+    "Recruit actual human reviewers and collect independent technical-defect records first, followed by MOS 1–5 and pairwise preference records.",
+    "Preserve per-content, per-reviewer raw records and report raw distributions, per-content results, sample sizes, mean confidence intervals, pairwise preferences, reviewer disagreement, and every required Static/Follow/Reveal, aspect-ratio, motion/static, close-subject, cross-seam, and polar group.",
+    "Run evaluate_shot_planning_methods only with real nonempty MOS inputs and positive pairwise-comparison denominators; do not create averages from empty MOS data.",
+    "Measure shot-finding time and compare human blind-review results with low-cost rules before deciding whether to retain or reduce automatic generation."
+  ]
+}

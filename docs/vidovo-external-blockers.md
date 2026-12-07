@@ -8,11 +8,11 @@
 | 授权 10 分钟真实素材 | 当前只有短垂直切片；性能回执明确不外推 | PERF-001 | 提供素材并完成冷/热缓存 Benchmark |
 | 授权 1 小时真实素材 | 分段/恢复代码测试通过，但没有小时级实测 | PERF-002 | 提供素材，记录耗时、内存、磁盘、模型调用和恢复 |
 | 双人独立真实标注 | Schema 和标注规范已完成，尚无两名 reviewer 的真实 Gold Set | EVAL-001、EVAL-002、EVAL-003、DISC-003 | 双人独立标注、分歧解决、盲评与原始记录 |
-| 真实 VLM Provider 与授权 | 当前返回 UNAVAILABLE；主动循环使用测试 Provider，未调用真实模型 | ACTIVE-001、EVAL-002、COST-001 的实测成本 | 配置 Provider，按任务授权帧/音频并执行真实小样本 |
+| 真实 VLM Provider 与授权 | 已实现 Codex CLI 适配器并完成 OpenAI `gpt-6.2-sol` 派生视口帧真实小样本；观察到真实 stop/request_more，直接 provider abstain 未自然出现；EVAL-002 仍缺真实 Gold，COST-001 仍缺价格证据 | ACTIVE-001、EVAL-002、COST-001 的实测成本 | 保留任务级授权与调用回执；如需直接 abstain 须自然观察；A–E 需真实 Gold，货币成本需真实价格/账单 |
 | Premiere / Resolve 宿主 | `/Applications` 未检测到应用；只有 OTIO/XML 文件级回读 | NLE-001、ROUND-002 的宿主部分 | 在指定版本/OS 上执行真实打开、编辑、保存和回读 |
-| 全局 Codex 注册 | 仅完成项目内 Skill 安装和官方 MCP Client 验证 | AGENT-001 | 在用户明确授权的全局目录安装并执行自然语言任务 |
+| 全局 Codex 注册 | 已在授权全局目录安装 Skill 并注册 Vidovo MCP；Discovery、Shot Plan、只读冲突回读各 3 次真实 Codex 自然语言 trial 全部通过（9/9） | AGENT-001 | 已验证；NLE 宿主仍单独由 NLE-001 管理 |
 | GPU 与原厂 Studio 对照 | CPU 有实测；GPU/Studio 标记 UNCHECKED | GPU-001 | 在受支持硬件上完成画质、吞吐、显存和功耗对照 |
-| 分发许可证 | FFmpeg 与 INSV Studio 的发行决策尚未完成 | REL-001、REL-002 | 完成 LGPL/GPL、后端分发与隐私审计 |
+| 分发许可证 | FFmpeg GPL 二进制技术问题已由受控 LGPL-only 构建解决；FFmpeg/INSV Studio 的实际发行模式与正式法务/所有者决定尚未完成 | REL-001、REL-002 | 审查受控构建证据，完成实际发布包源码提供、后端分发与隐私审计 |
 | 真实用户和商业验证 | 未开展用户测试，无付费或复用结论 | USER-001、USER-002、REL-002 | 封闭测试后预注册指标并扩大测试 |
 
 ## 不得作出的结论
@@ -23,3 +23,23 @@
 - 不把项目内 Skill 复制当成全局 Codex 注册。
 - 不把源码安装和测试通过当成商业发布许可。
 - 不把候选或模型推断当成人工确认的高光事件。
+
+## Task 1–11 本地执行补记（2026-12-06）
+
+AGENT-001A、DISC-003A、DISC-003B 仅本地研发 Done。当前可合并证据索引为 `docs/evidence/professional-discovery/README.md`；此前干净非 editable 修复前基线为 UEP 98 + Agent 89 = 187 项通过，包资源/doctor 修复与隐私事实已汇总到 `docs/evidence/professional-discovery/validation-summary.json`；兼容性修复阶段的回归为 UEP 124 + Agent 127 = 251 项通过，见 `docs/evidence/professional-discovery/final-compatibility-validation.json`；此前的修复前与中间阶段计数保留为历史基线，最终 v1.5.1 全量与安装回执见 `docs/release-v1.5.1.md`。真实 23.4 秒 DJI 运行的归一化相对路径、哈希和实测值见 `docs/evidence/professional-discovery/short-dji-run.json`；原始日志和回执仍保留在 `artifacts/performance/short-dji-runtime-2/`，仅作本地支持证据。这些结果不解除下表任何外部 Gate。
+
+| 外部 Gate / 阻塞 | 当前状态与解除条件 | 回执路径 |
+|---|---|---|
+| EVAL-001 | **Blocked**；需两名实际独立 reviewer、授权真实素材、原始标注、分歧解决、覆盖确认和验证后的 real-Gold manifest。 | `uep/benchmark/eval_001_real_gold_receipt.json` |
+| ACTIVE-001 / EVAL-002 / COST-001 | **Partial / Blocked**；真实 OpenAI `gpt-6.2-sol` 派生帧 smoke 已通过，实测 5 次成功调用的 Token/延迟，真实 stop/request_more 已观察；直接 provider abstain 未自然出现。EVAL-002 仍被真实 Gold Set 阻塞，COST-001 仍被实际价格/账单及端到端单位成本输入阻塞。 | `uep/benchmark/active_001_real_provider_receipt.json`；`uep/benchmark/eval_002_perception_receipt.json`；`uep/benchmark/cost_001_real_cost_receipt.json`；`docs/evidence/professional-discovery/codex-cli-real-provider.json` |
+| EVAL-003 | **Blocked**；需先通过 EVAL-001/002，再冻结真实 A–E 输出、人工最佳视角并执行随机化真人盲评；无 MOS/成对结果。 | `docs/evidence/professional-discovery/external-gates.md`；`uep/benchmark/eval_003_shot_planning_receipt.json` |
+| PERF-001 | **Blocked**；23.4 秒短片已实测，但 10 分钟授权输入、冷/热缓存运行和输出一致性仍缺失，不外推。 | `docs/evidence/professional-discovery/short-dji-run.json`；`uep/benchmark/perf_001_real_10min_receipt.json`；本地原始回执 `artifacts/performance/short-dji-runtime-2/short-performance-receipt.json` |
+| PERF-002 | **Blocked**；需授权 1 小时素材的完成、取消、恢复、磁盘、内存、模型调用和成本实测。 | `uep/benchmark/perf_002_real_1hour_receipt.json` |
+| GPU-001 | **P1 / Blocked**；需受支持 GPU 和原厂 Studio 的画质、吞吐、显存、功耗对照；不得宣称对应 GPU 已验证。 | `uep/benchmark/gpu_001_backend_receipt.json` |
+| NLE-001（含 ROUND-002 宿主范围） | **Blocked**；仅在已检查路径未发现宿主，不作全机不存在声明。需在指定 OS/真实 Premiere 或 Resolve 版本完成打开、编辑、保存和受限回读；文件级 XML/OTIO 不算宿主通过。 | `docs/evidence/professional-discovery/external-gates.md`；本地原始回执 `artifacts/discovery/nle_001_host_matrix_receipt.json` |
+| AGENT-001 | **Done（9/9）**；全局 Skill 与 Vidovo MCP 已注册，Discovery、Shot Plan、只读冲突回读各 3 次真实自然语言 trial 的首轮全成功。此前 0/3 的失败实验与直接 stdio workaround 保留在历史回执中，未覆盖。文件级回读不代表 NLE 宿主通过。 | `docs/evidence/professional-discovery/agent-001-discovery-trusted-trials.json`；`agent-001-shot-plan-fixed-trials.json`；`agent-001-readback-trials.json` |
+| REL-001 | **Blocked / REVIEW_REQUIRED**；本地安装回归已通过，FFmpeg GPL 二进制的来源/对应源码技术问题已由受控 FFmpeg 9.0.3 LGPL-only 构建解决，真实 OpenOSV RAW Discovery 已使用 h264_videotoolbox 交付，并通过 228 项完整回归。PERF-002、实际发布包源码提供、FFmpeg/INSV 分发模式和正式 owner/legal 决定仍未完成。 | `docs/evidence/professional-discovery/ffmpeg-lgpl-build.md`；`docs/evidence/professional-discovery/openosv-controlled-ffmpeg-run.json`；`docs/evidence/professional-discovery/validation-summary.json`；`docs/evidence/professional-discovery/external-gates.md`；本地原始回执 `artifacts/discovery/rel_001_release_receipt.json` |
+| DISC-003 / USER-001 | **Blocked**；实际参与者为 0，三组任务 NOT_RUN。需五名目标创作者、授权素材、手动 baseline、全部指定首次尝试/重试原始记录及结果核验。 | `docs/evidence/professional-discovery/user-research-protocol.md`；`docs/evidence/professional-discovery/external-gates.md`；本地原始回执 `artifacts/discovery/user-001/summary-receipt.json` |
+| USER-002 | **Blocked / NOT_MADE**；无指标结果或 Go/商业验证。需 USER-001、必需工程 Gate、商业约束和干系人签字，在扩大测试前冻结九项数值门槛，且禁止事后改线。 | `docs/evidence/professional-discovery/README.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/user-002/gate-decision.json` |
+| DATA-001 | **NOT_RELEASED**；实际用户授权 NOT_OBTAINED。须另获明确授权并先定义范围、撤回、删除、保留期限及偏好/客观质量分离；未选候选不自动作负样本。 | `docs/evidence/professional-discovery/README.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/user-002/gate-decision.json` |
+| REL-002 | **Blocked**；USER-002 未通过，真实安装升级和回滚均 NOT_RUN，也无正式发布批准。 | `docs/evidence/professional-discovery/README.md`；`docs/evidence/professional-discovery/external-gates.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/rel_001_release_receipt.json`、`artifacts/discovery/user-002/gate-decision.json` |

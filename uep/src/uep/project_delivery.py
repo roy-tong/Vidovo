@@ -12,17 +12,35 @@ from uep.timeline import build_timeline
 from uep.validation import validate_project
 
 
-def create_project_from_shots(path: Path, shots: Iterable[dict], name: str) -> UEPProject:
-    project = UEPProject.create(path, name)
-    assets_by_source = {}
+def _upsert_registry(path: Path, collection: str, key: str, value) -> None:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    serialized = value.model_dump(mode="json", by_alias=True)
+    values = payload[collection]
+    for index, existing in enumerate(values):
+        if existing[key] == serialized[key]:
+            if existing != serialized:
+                values[index] = serialized
+                path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            return
+    values.append(serialized)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def register_project_shots(project: UEPProject, shots: Iterable[dict]) -> list[dict]:
+    registered_shots = []
     for shot in shots:
         source = Path(shot["spherical_source"]).resolve()
-        if source not in assets_by_source:
-            assets_by_source[source] = project.register_asset(source)
-        asset = assets_by_source[source]
+        original_recipe = RenderRecipe.model_validate(shot["recipe"])
+        asset = next(
+            (value for value in project.assets() if value.uri == source.as_uri()),
+            None,
+        )
+        if asset is None:
+            asset = project.register_asset(source)
+        if asset.sha256 != original_recipe.asset_sha256:
+            raise ValueError(f"shot source hash does not match registered asset: {shot['shot_id']}")
         camera = VirtualCamera.model_validate(shot["camera"])
         project.save_virtual_camera(camera)
-        original_recipe = RenderRecipe.model_validate(shot["recipe"])
         recipe = original_recipe.model_copy(update={"asset_id": asset.asset_id})
         project.save_render_recipe(recipe)
         output = Path(shot["output"]).resolve()
@@ -44,21 +62,37 @@ def create_project_from_shots(path: Path, shots: Iterable[dict], name: str) -> U
             sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
             sidecar["package_render_recipe_sha256"] = recipe.content_sha256()
             sidecar_path.write_text(json.dumps(sidecar, indent=2) + "\n", encoding="utf-8")
-        project.add_representation(representation)
-        project.add_shot(
-            ShotBinding(
-                shot_id=shot["shot_id"],
-                clip_instance_id=shot["clip_instance_id"],
-                asset_id=asset.asset_id,
-                representation_id=representation.representation_id,
-                virtual_camera_id=camera.camera_id,
-                render_recipe_sha256=recipe.content_sha256(),
-                source_range_ns=recipe.source_range_ns,
-                handle_before_ns=recipe.handle_before_ns,
-                handle_after_ns=recipe.handle_after_ns,
-            )
+        _upsert_registry(
+            project.path / "assets" / "representations.json",
+            "representations",
+            "representation_id",
+            representation,
         )
+        binding = ShotBinding(
+            shot_id=shot["shot_id"],
+            clip_instance_id=shot["clip_instance_id"],
+            asset_id=asset.asset_id,
+            representation_id=representation.representation_id,
+            virtual_camera_id=camera.camera_id,
+            render_recipe_sha256=recipe.content_sha256(),
+            source_range_ns=recipe.source_range_ns,
+            handle_before_ns=recipe.handle_before_ns,
+            handle_after_ns=recipe.handle_after_ns,
+        )
+        _upsert_registry(
+            project.path / "bindings" / "shot_media_map.json",
+            "shots",
+            "shot_id",
+            binding,
+        )
+        registered_shots.append({**shot, "recipe": recipe.model_dump(mode="json", by_alias=True)})
     build_timeline(project)
+    return registered_shots
+
+
+def create_project_from_shots(path: Path, shots: Iterable[dict], name: str) -> UEPProject:
+    project = UEPProject.create(path, name)
+    register_project_shots(project, shots)
     return project
 
 

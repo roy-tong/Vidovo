@@ -1,0 +1,134 @@
+{
+  "schema": "vidovo.openosv-controlled-ffmpeg-integration/1",
+  "scope": "REAL_SHORT_RAW_DISCOVERY_ONLY",
+  "status": "PASS",
+  "job_id": "job_261ee272c9bf4a95",
+  "job_status": "DELIVERED",
+  "mode": "discovery",
+  "source": {
+    "path": "samples/camera_raw/CAM_20250715191201_0003_D.OSV",
+    "duration_seconds": 23.4,
+    "sha256": "d3e5402d2a9a98671c879dbe54755a36026d1cc5cfe43f59d7f95043a8d74ce3",
+    "unchanged": true
+  },
+  "execution": {
+    "backend": "OpenOSV 0.6.5",
+    "backend_sha256": "7656961f202a9e74c3a6614fb6bd9d71633b38e2d08243752694e3c9f19c2254",
+    "ffmpeg": "third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+    "ffmpeg_sha256": "e36f5efd458985c1e9ee37ab595a55a8cc9430c6c29a5e7c7dc9546e5f884b49",
+    "runtime": "artifacts/performance/short-dji-controlled-ffmpeg/runtime",
+    "raw_frame_count": 50,
+    "frame_sequence_pattern": "%05d.png",
+    "codec_arguments_removed_from_osvtool": ["--codec", "--ffmpeg", "-crf"],
+    "production_encoder": "h264_videotoolbox",
+    "temporary_frame_directory_cleanup": "PASS"
+  },
+  "sphere": {
+    "codec_name": "h264",
+    "encoder": "Lavc63.1.103 h264_videotoolbox",
+    "width": 1440,
+    "height": 720,
+    "pix_fmt": "yuv420p",
+    "frame_count": 50,
+    "audio_codec": "aac",
+    "sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a"
+  },
+  "quality": {
+    "status": "PASS",
+    "frame_count": 50,
+    "mean_absolute_error": 1.73094741298011,
+    "threshold": 20.0,
+    "audio_present": true,
+    "video_duration_ns": 2000000000,
+    "audio_duration_ns": 1984000000,
+    "av_duration_delta_ns": 16000000
+  },
+  "discovery": {
+    "candidate_count": 26,
+    "selected_highlights": [],
+    "graph_id": "graph_dji",
+    "graph_object_count": 20,
+    "viewport_status": "OBSERVED",
+    "viewport_file_count": 2,
+    "delivery_status": "PASS",
+    "artifact_kinds": ["candidate_pool", "spatial_graph", "viewport_evidence"],
+    "mp4_outputs": ["sphere-1440.mp4", "uep-dynamic-1080p.mp4"],
+    "per_candidate_mp4_count": 0,
+    "full_candidate_render_set": false,
+    "temporary_frame_directories_remaining": 0
+  },
+  "measurements": {
+    "measurement_tool": "/usr/bin/time -l",
+    "wall_clock_seconds": 146.15,
+    "user_cpu_seconds": 107.25,
+    "system_cpu_seconds": 13.68,
+    "maximum_resident_set_size_bytes": 1413971968,
+    "scope": "THIS_SHORT_RUN_ONLY_NO_LONG_PERFORMANCE_CLAIM"
+  },
+  "initial_failure_preserved": {
+    "job_id": "job_23ee18a3b5ce46d6",
+    "path": "artifacts/agent-acceptance/runtime-discovery-1/job_23ee18a3b5ce46d6/job.json",
+    "status": "FAILED",
+    "error": "OpenOSV supplied libx265/CRF; controlled FFmpeg exited with Unrecognized option 'crf'"
+  },
+  "artifacts": [
+    {
+      "artifact_id": "job_manifest",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/job.json",
+      "bytes": 3054,
+      "sha256": "066de454c57b388e88e5f2d02463fb12dcd150c9dff68b9b847b5168e0d17cfe"
+    },
+    {
+      "artifact_id": "delivery_receipt",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/delivery.json",
+      "bytes": 163,
+      "sha256": "686a490132268c0c5f4c8b7e539d8fbc5fac984535b1c46dcd791643106718d2"
+    },
+    {
+      "artifact_id": "candidate_pool",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/discovery_pool.json",
+      "bytes": 12736,
+      "sha256": "833d0b987de78d68116b3cdb313ac7876632509c1502974a7493b077b00508c2"
+    },
+    {
+      "artifact_id": "spatial_graph",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/discovery.uep/extensions/org.ovolab.vidovo/spatial_graph_r1.json",
+      "bytes": 99319,
+      "sha256": "631e556491f2a027cd91a8d6c75daa3295b384c001ba15cea07881401d6c3556"
+    },
+    {
+      "artifact_id": "viewport_evidence",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/viewport_evidence.json",
+      "bytes": 1156,
+      "sha256": "65dcc63a05b4e4e3bea512ae29c98d4f5d7811be7b5fd90a4504c5a7c286a2d6"
+    },
+    {
+      "artifact_id": "workflow_receipt",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/workflow-receipt.json",
+      "bytes": 1870,
+      "sha256": "b2ce01cc23779e725106957e9fd138287ef6dc525e9acd75b59fc985c80eeee8"
+    },
+    {
+      "artifact_id": "sphere",
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4",
+      "bytes": 2160628,
+      "sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a"
+    }
+  ],
+  "regression_tests": {
+    "ffmpeg_environment": "IMAGEIO_FFMPEG_EXE=third_party/ffmpeg/9.0.3-lgpl-arm64/bin/ffmpeg",
+    "focused": "25 passed in 12.91s",
+    "uep_complete": "110 passed, 12 warnings in 98.66s",
+    "agent_complete": "118 passed in 107.88s",
+    "total_passed": 228,
+    "failed": 0
+  },
+  "gate_scope": {
+    "real_10_minute_gate": "BLOCKED",
+    "real_10_minute_run": "NOT_RUN",
+    "real_1_hour_run": "NOT_RUN",
+    "gpu_benchmark": "NOT_RUN",
+    "release_approval": false,
+    "extrapolation_performed": false
+  }
+}

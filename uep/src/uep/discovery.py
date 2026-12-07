@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from concurrent.futures import CancelledError
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -49,8 +50,17 @@ def _candidates_from_scores(observations: List[dict], threshold: float) -> List[
     return candidates
 
 
-def _sample_frames(stream: SphericalStream, media_times_ns: List[int]):
-    source_frames = stream.iter_frames()
+def _sample_frames(
+    stream: SphericalStream,
+    media_times_ns: List[int],
+    start_ns: int = 0,
+    end_ns: int | None = None,
+):
+    if start_ns:
+        for media_time_ns in media_times_ns:
+            yield media_time_ns, stream.read_frame(media_time_ns)
+        return
+    source_frames = stream.iter_frames(start_ns=start_ns, end_ns=end_ns)
     current = None
     following = next(source_frames, None)
     try:
@@ -66,44 +76,87 @@ def _sample_frames(stream: SphericalStream, media_times_ns: List[int]):
         source_frames.close()
 
 
-def scan_spherical_stream(
+def scan_spherical_observations(
     stream: SphericalStream,
     asset_id: str,
     sample_interval_ns: int = 200_000_000,
+    start_ns: int = 0,
+    end_ns: int | None = None,
+    cancelled=None,
 ) -> dict:
     if sample_interval_ns <= 0:
         raise ValueError("sample interval must be positive")
+    end_ns = stream.duration_ns if end_ns is None else min(end_ns, stream.duration_ns)
+    if start_ns < 0 or end_ns <= start_ns:
+        raise ValueError("observation range must be positive and non-empty")
+    cancelled = cancelled or (lambda: False)
     observations = []
-    previous = None
-    media_times = list(range(0, stream.duration_ns, sample_interval_ns))
-    for media_time_ns, frame in _sample_frames(stream, media_times):
+    first_sample_ns = (
+        (start_ns + sample_interval_ns - 1) // sample_interval_ns * sample_interval_ns
+    )
+    media_times = list(range(first_sample_ns, end_ns, sample_interval_ns))
+    for media_time_ns, frame in _sample_frames(stream, media_times, start_ns, end_ns):
+        if cancelled():
+            raise CancelledError("spherical observation scan cancelled")
         signature = _signature(frame.rgb, sample_interval_ns)
-        change_score = (
-            float(np.mean(np.abs(np.asarray(signature["views"]) - np.asarray(previous["views"]))))
-            if previous is not None
-            else 0.0
-        )
         observations.append(
             {
                 "media_time_ns": media_time_ns,
                 "sample_interval_ns": sample_interval_ns,
                 "pts_ticks": frame.pts_ticks,
                 "time_base": str(frame.time_base),
-                "change_score": change_score,
+                "views": np.asarray(signature["views"]).tolist(),
             }
         )
-        previous = signature
-    scores = [observation["change_score"] for observation in observations]
+    return {
+        "schema": "uep.spherical-observations/1",
+        "asset_id": asset_id,
+        "source_duration_ns": stream.duration_ns,
+        "sample_interval_ns": sample_interval_ns,
+        "start_ns": start_ns,
+        "end_ns": end_ns,
+        "observation_count": len(observations),
+        "observations": observations,
+    }
+
+
+def build_candidate_pool(
+    asset_id: str,
+    source_duration_ns: int,
+    sample_interval_ns: int,
+    observations,
+) -> dict:
+    if sample_interval_ns <= 0:
+        raise ValueError("sample interval must be positive")
+    fused_observations = []
+    previous_views = None
+    for source_observation in sorted(observations, key=lambda item: item["media_time_ns"]):
+        observation = dict(source_observation)
+        views = observation.get("views")
+        if views is not None:
+            observation["change_score"] = (
+                float(np.mean(np.abs(np.asarray(views) - previous_views)))
+                if previous_views is not None
+                else 0.0
+            )
+            previous_views = np.asarray(views)
+        else:
+            observation["change_score"] = observation.get("change_score", 0.0)
+        fused_observations.append(observation)
+    scores = [observation["change_score"] for observation in fused_observations]
     median = float(np.median(scores)) if scores else 0.0
     mad = float(np.median(np.abs(np.asarray(scores) - median))) if scores else 0.0
     threshold = max(0.001, median + 3 * mad)
     candidates = []
-    for index, candidate in enumerate(_candidates_from_scores(observations, threshold)):
+    for index, candidate in enumerate(_candidates_from_scores(fused_observations, threshold)):
         candidates.append(
             {
                 "candidate_id": f"candidate_{index + 1:04d}",
                 "asset_id": asset_id,
-                "source_range_ns": [candidate["media_time_ns"], candidate["end_ns"]],
+                "source_range_ns": [
+                    candidate["media_time_ns"],
+                    min(candidate["end_ns"], source_duration_ns),
+                ],
                 "event": {"type": "visual_change", "description": "Low-cost multi-direction visual change signal"},
                 "subjects": [],
                 "viewpoint": None,
@@ -117,17 +170,33 @@ def scan_spherical_stream(
     return {
         "schema": "uep.candidate-pool/1",
         "asset_id": asset_id,
-        "source_duration_ns": stream.duration_ns,
+        "source_duration_ns": source_duration_ns,
         "sample_interval_ns": sample_interval_ns,
         "planned_temporal_coverage": 1.0,
         "coverage_semantics": "Every source time interval is included in the scan plan; frames may be skipped by the sampling interval.",
-        "observation_count": len(observations),
+        "observation_count": len(fused_observations),
         "adaptive_change_threshold": threshold,
-        "observations": observations,
+        "observations": fused_observations,
         "candidates": candidates,
         "selected_highlights": [],
         "selection_status": "NOT_STARTED",
     }
+
+
+def scan_spherical_stream(
+    stream: SphericalStream,
+    asset_id: str,
+    sample_interval_ns: int = 200_000_000,
+) -> dict:
+    observation_report = scan_spherical_observations(
+        stream, asset_id, sample_interval_ns
+    )
+    return build_candidate_pool(
+        asset_id,
+        stream.duration_ns,
+        sample_interval_ns,
+        observation_report["observations"],
+    )
 
 
 def _write_contact_sheet(stream: SphericalStream, candidate: dict, output_path: Path) -> None:

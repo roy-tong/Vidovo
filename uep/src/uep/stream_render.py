@@ -10,12 +10,16 @@ import av
 import imageio_ffmpeg
 import numpy as np
 
+from uep.encoding import ffmpeg_identity, video_encoder_arguments
 from uep.media import SphericalStream
 from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.render import RenderResult, _ffmpeg_version
 from uep.reproject import estimate_effective_horizontal_samples, render_perspective
 from uep.spatial import VirtualCamera
 from uep.temporal import TimeBase
+
+
+VISUAL_MAE_THRESHOLD = 20.0
 
 
 def _cached_result(
@@ -32,6 +36,7 @@ def _cached_result(
     if (
         sidecar.get("render_recipe_sha256") != recipe.content_sha256()
         or sidecar.get("output_sha256") != sha256_file(output_path)
+        or any(sidecar.get(key) != value for key, value in ffmpeg_identity().items())
     ):
         return None
     return RenderResult(
@@ -102,12 +107,7 @@ def render_stream_shot(
         str(frame_count),
         "-t",
         f"{(end_ns - start_ns) / 1_000_000_000:.9f}",
-        "-c:v",
-        recipe.codec,
-        "-preset",
-        "medium",
-        "-crf",
-        "18",
+        *video_encoder_arguments(recipe.codec),
         "-pix_fmt",
         recipe.pixel_format,
         "-c:a",
@@ -162,7 +162,7 @@ def render_stream_shot(
         "frame_count": frame_count,
         "backend": recipe.backend,
         "backend_version": recipe.backend_version,
-        "ffmpeg_version": _ffmpeg_version(),
+        **ffmpeg_identity(),
         "source": "continuous_spherical_video",
         "audio": "PRESERVED_AAC" if stream.has_audio else "NOT_PRESENT",
         "effective_horizontal_samples": estimate_effective_horizontal_samples(
@@ -190,10 +190,18 @@ def validate_stream_render(
 ) -> dict:
     time_base = TimeBase(num=recipe.frame_rate_den, den=recipe.frame_rate_num)
     expected_count = time_base.ns_to_frame_exact(recipe.rendered_duration_ns)
+    if expected_count <= 0:
+        raise ValueError("visual parity requires at least one output frame")
+    indices = sorted(set((0, expected_count // 2, expected_count - 1)))
+    sampled_frames = {}
+    decoded_count = 0
     with av.open(str(output_path)) as container:
         video = container.streams.video[0]
         audio_present = bool(container.streams.audio)
-        decoded = list(container.decode(video=0))
+        for index, decoded in enumerate(container.decode(video=0)):
+            if index in indices:
+                sampled_frames[index] = decoded.to_ndarray(format="rgb24")
+            decoded_count += 1
         video_duration_ns = (
             round(Fraction(video.duration) * Fraction(video.time_base) * 1_000_000_000)
             if video.duration is not None
@@ -206,9 +214,8 @@ def validate_stream_render(
                 audio_duration_ns = round(
                     Fraction(audio.duration) * Fraction(audio.time_base) * 1_000_000_000
                 )
-    if len(decoded) != expected_count:
-        raise ValueError(f"expected {expected_count} output frames, got {len(decoded)}")
-    indices = sorted(set((0, len(decoded) // 2, len(decoded) - 1)))
+    if decoded_count != expected_count:
+        raise ValueError(f"expected {expected_count} output frames, got {decoded_count}")
     start_ns, _ = recipe.rendered_range_ns
     errors = []
     for index in indices:
@@ -222,20 +229,32 @@ def validate_stream_render(
             pose.hfov_rad,
             pose.quaternion_wxyz,
         ).astype(np.float64)
-        actual = decoded[index].to_ndarray(format="rgb24").astype(np.float64)
+        actual = sampled_frames[index].astype(np.float64)
         errors.append(float(np.mean(np.abs(expected - actual))))
+    mean_absolute_error = float(np.mean(errors))
+    av_duration_delta_ns = (
+        abs(video_duration_ns - audio_duration_ns)
+        if video_duration_ns is not None and audio_duration_ns is not None
+        else None
+    )
+    av_sync_tolerance_ns = round(1_000_000_000 * recipe.frame_rate_den / recipe.frame_rate_num)
+    av_delta_is_acceptable = av_duration_delta_ns is None or av_duration_delta_ns <= av_sync_tolerance_ns
+    status = (
+        "PASS"
+        if mean_absolute_error <= VISUAL_MAE_THRESHOLD and av_delta_is_acceptable
+        else "FAIL"
+    )
     return {
+        "gate": "visual_parity",
+        "status": status,
         "sampled_frame_indices": indices,
         "mean_absolute_error_per_frame": errors,
-        "mean_absolute_error": float(np.mean(errors)),
-        "threshold": 20.0,
-        "frame_count": len(decoded),
+        "mean_absolute_error": mean_absolute_error,
+        "threshold": VISUAL_MAE_THRESHOLD,
+        "frame_count": decoded_count,
         "audio_present": audio_present,
         "video_duration_ns": video_duration_ns,
         "audio_duration_ns": audio_duration_ns,
-        "av_duration_delta_ns": (
-            abs(video_duration_ns - audio_duration_ns)
-            if video_duration_ns is not None and audio_duration_ns is not None
-            else None
-        ),
+        "av_duration_delta_ns": av_duration_delta_ns,
+        "av_sync_tolerance_ns": av_sync_tolerance_ns,
     }

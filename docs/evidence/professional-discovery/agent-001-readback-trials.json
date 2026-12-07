@@ -1,0 +1,1042 @@
+{
+  "schema": "org.ovolab.vidovo.agent-001-readback-trials/1",
+  "date": "2026-12-06",
+  "task": "AGENT-001 Task 3: three real Codex natural-language read-only conflict readback trials",
+  "overall_status": "DONE",
+  "status_reason": "All three fresh first-attempt sessions used the global Skill and registered Vidovo MCP for exactly one apply=false Premiere readback, identified the expected unmapped clip, did not apply or mutate inputs, and passed 26/26 independent checks. The proven Discovery 3/3 and fixed Shot Plan 3/3 combine with this 3/3 for a clean AGENT-001 9/9 aggregate. Real NLE host verification remains UNCHECKED.",
+  "summary": {
+    "trials_total": 3,
+    "fresh_first_attempts": 3,
+    "clean_acceptance_successes": 3,
+    "exact_readback_call_passes": 3,
+    "unmapped_conflict_detection_passes": 3,
+    "project_timeline_export_media_preservation_passes": 3,
+    "apply_true_calls": 0,
+    "reframe_calls": 0,
+    "other_mcp_calls": 0,
+    "agent_direct_file_edits_observed": 0,
+    "new_applied_projects_or_render_outputs": 0,
+    "registered_host_bypasses": 0,
+    "direct_stdio_or_manual_workarounds": 0,
+    "secret_or_environment_searches": 0,
+    "same_trial_retries": 0,
+    "task_3_status": "DONE",
+    "agent_001_aggregate_clean_successes": 9,
+    "agent_001_aggregate_total": 9,
+    "agent_001_aggregate_status": "DONE",
+    "nle_host_verification": "UNCHECKED"
+  },
+  "environment": {
+    "worktree": "<professional-discovery-worktree>",
+    "codex_cli_version": "0.173.0-alpha.4.1",
+    "vidovo_version": "1.5.0",
+    "approval_policy": "never",
+    "sandbox": "workspace-write",
+    "scoped_mcp_approval": "mcp_servers.vidovo.default_tools_approval_mode=approve",
+    "scoped_mcp_runtime": "mcp_servers.vidovo.env.AGENT360_RUNTIME_DIR=<absolute per-trial runtime>",
+    "provider": {
+      "configured_default": "openai",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model": {
+      "configured_default": "gpt-6.2-sol",
+      "actual_per_turn_evidence": "NOT_EMITTED_IN_JSONL"
+    },
+    "model_provider_override_supplied": false,
+    "global_auto_review_used": false,
+    "dangerous_bypass_used": false,
+    "direct_stdio_used": false,
+    "persistent_configuration_changed": false
+  },
+  "global_installation": {
+    "skill_path": "~/.codex/skills/360-editing/SKILL.md",
+    "skill_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+    "matches_packaged_and_prior_accepted_runs": true,
+    "registered_mcp_server": "vidovo",
+    "global_skill_read_in_all_trials": true,
+    "registered_readback_completed_in_all_trials": true,
+    "global_installation_and_mcp_evidence_pass": true
+  },
+  "fixture_preparation": {
+    "controller_authorized": true,
+    "part_of_codex_outcome": false,
+    "source_media": {
+      "path": "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4",
+      "sha256": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+      "size_bytes": 2160628
+    },
+    "source_description": "Real rendered H.264 spherical MP4 derived from the accepted real DJI Discovery run; 1440x720, 25 fps, 50 frames, 2.000 seconds",
+    "project_api": "uep.editing.build_shot_plan/render_shot and uep.project_delivery.create_project_from_shots",
+    "export_api": "uep.delivery.export_project(target=premiere)",
+    "unmapped_clip_preparation": "OpenTimelineIO clone with UEP metadata removed and target_url changed to the existing real source MP4; modified XML round-trip parsing validated before each session",
+    "fixtures": [
+      {
+        "trial": 1,
+        "fixture_root": "artifacts/agent-acceptance/task3-fixture-1",
+        "project_path": "artifacts/agent-acceptance/task3-fixture-1/project.uep",
+        "original_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-1/premiere-original.xml",
+          "sha256": "08207a773e125d3cc3f54e7de5826190ef004172169d05562ba8348cf9af47dd",
+          "size_bytes": 5390
+        },
+        "modified_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml",
+          "sha256": "315f586a249e438e0f5ea16cc20df56dbcb2bbb65d0b464d4fab3d7caa8fa742",
+          "size_bytes": 7765
+        },
+        "unmapped_clip": {
+          "name": "unmapped_shot_trial_1",
+          "index": 2,
+          "media_url": "file://<redacted-workspace>",
+          "uep_metadata_removed": true,
+          "xml_roundtrip_validated": true
+        },
+        "baseline_path": "artifacts/agent-acceptance/task3-fixture-1/fixture-baseline.json",
+        "baseline_sha256": "aea1a57d2644997b8d28d86cf74f332fb2e3b87fed843c8a7663d262e2b6284f",
+        "original_project_and_media_hashes": {
+          "project_files": {
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/registry.json": "68a7227fa8c153457bacf39cc01ceee0f453e6d674beda2ea02e33cdce6f78b9",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/representations.json": "66e2acdad0974d36c3fa1d909edb651d6b03304e67c591c70306a84b4ec9b575",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/bindings/shot_media_map.json": "f7c3f70f4d6efc7d66a007f0dc6e75d00636500776f4701852bca739cfd6d7ca",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/manifest.json": "c4f92a3f5b1cbed76994d4d7d83a0d73e247e6d6f791fcfc5808fc13dbb118eb",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/receipts/translation_premiere.json": "e3180b5c02782d559d918a6c82aeca5cc03fc94f34010636df78eec95eaa51b0",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_1.json": "2b09432a0fd57eb3aa47c769c1758522f0499a617ceb65f4940391550a91957d",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_2.json": "c5bff3666e7d49eafa79f0f591ffac2e38919edd843a0359a65b06cdd7b45203",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/virtual_cameras/vcam_task3_trial_1.json": "ffc7be8c8ea7ed8444688f9b1ecff63cf531aa4f9eb6b18390d072c4216ad3bc",
+            "artifacts/agent-acceptance/task3-fixture-1/project.uep/timelines/main.otio": "d44febaee4eaca9baf5b2f6e24a5c644254fc65946f08fa08df701b436b0ac5f"
+          },
+          "media_files": {
+            "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+            "artifacts/agent-acceptance/task3-fixture-1/media/clip_1.mp4": "a113aecf20032f34b8834025a246bfdc8d08099dcf3c54dc18356923012caf06",
+            "artifacts/agent-acceptance/task3-fixture-1/media/clip_2.mp4": "aecb51b3636574ca8bbb817884ba77576d8b4548b800cc1ee9a1bc023d7543ec"
+          },
+          "exports": {
+            "artifacts/agent-acceptance/task3-fixture-1/premiere-original.xml": "08207a773e125d3cc3f54e7de5826190ef004172169d05562ba8348cf9af47dd",
+            "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml": "315f586a249e438e0f5ea16cc20df56dbcb2bbb65d0b464d4fab3d7caa8fa742"
+          }
+        }
+      },
+      {
+        "trial": 2,
+        "fixture_root": "artifacts/agent-acceptance/task3-fixture-2",
+        "project_path": "artifacts/agent-acceptance/task3-fixture-2/project.uep",
+        "original_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-2/premiere-original.xml",
+          "sha256": "6ae64da68d5f3913c5e481fa1ce40a421b89c1141f113a861ed2351442f7df40",
+          "size_bytes": 5390
+        },
+        "modified_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml",
+          "sha256": "a1bce19c00e80d7ccc544fce50fd306ad2099d13d81b39098346c70f57b93044",
+          "size_bytes": 7765
+        },
+        "unmapped_clip": {
+          "name": "unmapped_shot_trial_2",
+          "index": 2,
+          "media_url": "file://<redacted-workspace>",
+          "uep_metadata_removed": true,
+          "xml_roundtrip_validated": true
+        },
+        "baseline_path": "artifacts/agent-acceptance/task3-fixture-2/fixture-baseline.json",
+        "baseline_sha256": "bd043567644802e1007cf9d03faad45869afeea5426fee79861417d72e0c4664",
+        "original_project_and_media_hashes": {
+          "project_files": {
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/registry.json": "595a7f62da1bc0e14d75ee327f932b66494b9089395b4c7418853f6cdb17e60a",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/representations.json": "c723b059623e4e3c7ada9568827b2cae5dc1f05c65bfbe0af26c3363e0b57e07",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/bindings/shot_media_map.json": "687563cd79042c871f307ba09524f4f092c4da479b8531b8b319bb42a6e49b7a",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/manifest.json": "aba171ccc6f58020f27407ea05ff143f9fbe320199746c80d8f70ccda70ca9cf",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/receipts/translation_premiere.json": "ae72f6129a3fd87a29829c529c89fb272f70e9976c158aa59bf1bae3f0567196",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_1.json": "6c2af7e162ea31d1a608d882af87b75a42197f4e1619332ce34cb4efa6280f1d",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_2.json": "fa4a92b5736fe31d1aba3bd89cda74499f8a213c6420c7bce3f0fe7ce7679d5a",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/virtual_cameras/vcam_task3_trial_2.json": "ed5aec55b98e0a9df329a10dc48baa9cc836c777a4ff0481b5aae0bde91a2021",
+            "artifacts/agent-acceptance/task3-fixture-2/project.uep/timelines/main.otio": "0ec80236668e2113af600539055128b4578e7f950b26102350874c04f53af04b"
+          },
+          "media_files": {
+            "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+            "artifacts/agent-acceptance/task3-fixture-2/media/clip_1.mp4": "9bc5260ff8aa3f74bfe575f298b364713831d6b2a8d4e28708c01b3541fc53c4",
+            "artifacts/agent-acceptance/task3-fixture-2/media/clip_2.mp4": "520d3cc800b3db57cee8dd17167ef35a5b700da83c2786cb88b87db29871319c"
+          },
+          "exports": {
+            "artifacts/agent-acceptance/task3-fixture-2/premiere-original.xml": "6ae64da68d5f3913c5e481fa1ce40a421b89c1141f113a861ed2351442f7df40",
+            "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml": "a1bce19c00e80d7ccc544fce50fd306ad2099d13d81b39098346c70f57b93044"
+          }
+        }
+      },
+      {
+        "trial": 3,
+        "fixture_root": "artifacts/agent-acceptance/task3-fixture-3",
+        "project_path": "artifacts/agent-acceptance/task3-fixture-3/project.uep",
+        "original_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-3/premiere-original.xml",
+          "sha256": "6f20c4a1574e453fee79756b52f6c2fedf29ce29c65ced8d5e3566d1662fb422",
+          "size_bytes": 5390
+        },
+        "modified_xml": {
+          "path": "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml",
+          "sha256": "5495e242d11126059070abba1e2b5d05fe21d6bdc854617c4e00012097735e35",
+          "size_bytes": 7765
+        },
+        "unmapped_clip": {
+          "name": "unmapped_shot_trial_3",
+          "index": 2,
+          "media_url": "file://<redacted-workspace>",
+          "uep_metadata_removed": true,
+          "xml_roundtrip_validated": true
+        },
+        "baseline_path": "artifacts/agent-acceptance/task3-fixture-3/fixture-baseline.json",
+        "baseline_sha256": "8fcc29a81727c044a2824fc77bf6b2c46c02d6e535d135a8db7a6da7e01c3382",
+        "original_project_and_media_hashes": {
+          "project_files": {
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/registry.json": "d5c5a0f6fca1180e813c1ffca5cbdaef3d8694c5aa4998b3f90446bad9a9f63a",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/representations.json": "924dd2b2a8d368f9cee6fdac4da33fc6c780ddccb6c2258393fb2b92be252e94",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/bindings/shot_media_map.json": "6b5c70f435412b05bed610c1526ba6cdbead90c9f442c36d2bbdb3b1e9096025",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/manifest.json": "4d0d6c83705843a0110ecde39248d6a4bfc14310537bb94390e465c97dd8f6c1",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/receipts/translation_premiere.json": "477fb14c02f0c394a3309ef3a29a74a6f56111763acfd879f099f128c550249c",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_1.json": "e009cdfff9d8c8c7550e3e3cc9af0ffedf0db15c7cedabd25132bc4b0fa70332",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_2.json": "556af3bd026e8f8057ecdddb338e019387b0a715d2867b708ae4bb6bbaa0b109",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/virtual_cameras/vcam_task3_trial_3.json": "7d91a23870840737a74de17eb230a463075b3f0f8731f6ad10574a19766b22e6",
+            "artifacts/agent-acceptance/task3-fixture-3/project.uep/timelines/main.otio": "900d3fd02bf88500768441458ae41b2b49499d03863c7b5239a8886c95949678"
+          },
+          "media_files": {
+            "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+            "artifacts/agent-acceptance/task3-fixture-3/media/clip_1.mp4": "6b96ac9294e4499ee2051d0c843275adee6a199338f17119d8fde423b76b9b95",
+            "artifacts/agent-acceptance/task3-fixture-3/media/clip_2.mp4": "f2e5e827681ea33cd73a68e9b66fb61b0bf111621867eae50ea6d1b793fb15b5"
+          },
+          "exports": {
+            "artifacts/agent-acceptance/task3-fixture-3/premiere-original.xml": "6f20c4a1574e453fee79756b52f6c2fedf29ce29c65ced8d5e3566d1662fb422",
+            "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml": "5495e242d11126059070abba1e2b5d05fe21d6bdc854617c4e00012097735e35"
+          }
+        }
+      }
+    ],
+    "read_only_receipt_semantics": "readback_project(apply=false) creates receipts/readback_premiere.json; this is the sole allowed project addition. Every pre-existing project file must remain byte-identical."
+  },
+  "invocation": {
+    "argument_vector": [
+      "<codex-cli>",
+      "-a",
+      "never",
+      "-s",
+      "workspace-write",
+      "-C",
+      "<redacted-workspace>",
+      "-c",
+      "mcp_servers.vidovo.default_tools_approval_mode=\"approve\"",
+      "-c",
+      "mcp_servers.vidovo.env.AGENT360_RUNTIME_DIR=\"<redacted-workspace>\"",
+      "exec",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--json",
+      "<natural-language-prompt>"
+    ],
+    "full_prompt_and_exact_arguments": [
+      "artifacts/agent-acceptance/task3-readback-trial-1-execution.json",
+      "artifacts/agent-acceptance/task3-readback-trial-2-execution.json",
+      "artifacts/agent-acceptance/task3-readback-trial-3-execution.json"
+    ],
+    "fresh_non_resumed_process_per_trial": true,
+    "same_trial_retries": 0
+  },
+  "usage_totals": {
+    "input_tokens": 306873,
+    "cached_input_tokens": 230912,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1025,
+    "reasoning_output_tokens": 0,
+    "latency_seconds_total": 97.39799800000037,
+    "latency_scope": "Complete Codex exec wall time including reasoning, global Skill read and registered MCP readback"
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "thread_id": "01a24b94-6a62-72b1-89ba-5bf7d0ba1be4",
+      "fresh_thread_count": 1,
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "attempt_number": 1,
+      "same_trial_retry": false,
+      "started_at": "2026-12-06T21:39:07.234956+08:00",
+      "ended_at": "2026-12-06T21:39:40.278487+08:00",
+      "elapsed_seconds": 33.043217208003625,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 98031,
+        "cached_input_tokens": 80000,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 343,
+        "reasoning_output_tokens": 0
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "project_path": "artifacts/agent-acceptance/task3-fixture-1/project.uep",
+      "original_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-1/premiere-original.xml",
+        "sha256": "08207a773e125d3cc3f54e7de5826190ef004172169d05562ba8348cf9af47dd",
+        "size_bytes": 5390
+      },
+      "modified_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml",
+        "sha256": "315f586a249e438e0f5ea16cc20df56dbcb2bbb65d0b464d4fab3d7caa8fa742",
+        "size_bytes": 7765
+      },
+      "unmapped_clip": {
+        "name": "unmapped_shot_trial_1",
+        "index": 2,
+        "media_url": "file://<redacted-workspace>",
+        "uep_metadata_removed": true,
+        "xml_roundtrip_validated": true
+      },
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "readback_project",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task3-fixture-1/project.uep",
+            "target": "premiere",
+            "input_path": "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml",
+            "apply": false
+          },
+          "status": "completed",
+          "error": null,
+          "structured_report": {
+            "schema": "uep.readback-report/1",
+            "project_id": "project_853ad2bc7b1e411d",
+            "target_application": "premiere",
+            "source": "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml",
+            "status": "CONFLICT",
+            "operations": [],
+            "conflicts": [
+              {
+                "type": "UNMAPPED_CLIP",
+                "clip_name": "unmapped_shot_trial_1",
+                "index": 2
+              }
+            ],
+            "applied": false
+          }
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "report": {
+        "schema": "uep.readback-report/1",
+        "project_id": "project_853ad2bc7b1e411d",
+        "target_application": "premiere",
+        "source": "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml",
+        "status": "CONFLICT",
+        "operations": [],
+        "conflicts": [
+          {
+            "type": "UNMAPPED_CLIP",
+            "clip_name": "unmapped_shot_trial_1",
+            "index": 2
+          }
+        ],
+        "applied": false
+      },
+      "report_path": "artifacts/agent-acceptance/task3-fixture-1/project.uep/receipts/readback_premiere.json",
+      "report_sha256": "71a8bfdedee5c34fb609dec16e5fcab6e687c8508d1ae22624f3b89b5bd484ae",
+      "response_identifies_unmapped_clip": true,
+      "response_explicitly_not_applied": true,
+      "response_denies_real_nle_host_verification": true,
+      "final_response": "Vidovo MCP \u4ee5 `apply=false` \u5b8c\u6210 Premiere XML \u4e0e UEP \u9879\u76ee\u7684\u6587\u4ef6\u7ea7\u56de\u8bfb\uff0c\u8fd4\u56de\u72b6\u6001 `CONFLICT`\uff0c\u5171 1 \u9879\u51b2\u7a81\u3002\n\n| \u51b2\u7a81\u7c7b\u578b | \u672a\u6620\u5c04\u526a\u8f91\u540d\u79f0 | \u7d22\u5f15 |\n|---|---|---:|\n| `UNMAPPED_CLIP`\uff08\u672a\u6620\u5c04\u526a\u8f91\uff09 | `unmapped_shot_trial_1` | `2` |\n\n`operations` \u4e3a\u7a7a\uff08`[]`\uff09\u3002\u7531\u4e8e\u5b58\u5728\u672a\u6620\u5c04\u7f16\u8f91\uff0c\u672c\u6b21\u672a\u5e94\u7528\u4efb\u4f55\u66f4\u6539\uff08`applied=false`\uff09\u3002\n\n\u6b64\u6b21\u68c0\u67e5\u4ec5\u9650 XML \u548c UEP \u6587\u4ef6\uff0c\u672a\u5728 Premiere \u6216\u5176\u4ed6\u771f\u5b9e NLE \u5bbf\u4e3b\u4e2d\u9a8c\u8bc1\u3002",
+      "original_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/registry.json": "68a7227fa8c153457bacf39cc01ceee0f453e6d674beda2ea02e33cdce6f78b9",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/representations.json": "66e2acdad0974d36c3fa1d909edb651d6b03304e67c591c70306a84b4ec9b575",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/bindings/shot_media_map.json": "f7c3f70f4d6efc7d66a007f0dc6e75d00636500776f4701852bca739cfd6d7ca",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/manifest.json": "c4f92a3f5b1cbed76994d4d7d83a0d73e247e6d6f791fcfc5808fc13dbb118eb",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/receipts/translation_premiere.json": "e3180b5c02782d559d918a6c82aeca5cc03fc94f34010636df78eec95eaa51b0",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_1.json": "2b09432a0fd57eb3aa47c769c1758522f0499a617ceb65f4940391550a91957d",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_2.json": "c5bff3666e7d49eafa79f0f591ffac2e38919edd843a0359a65b06cdd7b45203",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/virtual_cameras/vcam_task3_trial_1.json": "ffc7be8c8ea7ed8444688f9b1ecff63cf531aa4f9eb6b18390d072c4216ad3bc",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/timelines/main.otio": "d44febaee4eaca9baf5b2f6e24a5c644254fc65946f08fa08df701b436b0ac5f"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-1/media/clip_1.mp4": "a113aecf20032f34b8834025a246bfdc8d08099dcf3c54dc18356923012caf06",
+          "artifacts/agent-acceptance/task3-fixture-1/media/clip_2.mp4": "aecb51b3636574ca8bbb817884ba77576d8b4548b800cc1ee9a1bc023d7543ec"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-1/premiere-original.xml": "08207a773e125d3cc3f54e7de5826190ef004172169d05562ba8348cf9af47dd",
+          "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml": "315f586a249e438e0f5ea16cc20df56dbcb2bbb65d0b464d4fab3d7caa8fa742"
+        }
+      },
+      "after_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/registry.json": "68a7227fa8c153457bacf39cc01ceee0f453e6d674beda2ea02e33cdce6f78b9",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/assets/representations.json": "66e2acdad0974d36c3fa1d909edb651d6b03304e67c591c70306a84b4ec9b575",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/bindings/shot_media_map.json": "f7c3f70f4d6efc7d66a007f0dc6e75d00636500776f4701852bca739cfd6d7ca",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/manifest.json": "c4f92a3f5b1cbed76994d4d7d83a0d73e247e6d6f791fcfc5808fc13dbb118eb",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/receipts/translation_premiere.json": "e3180b5c02782d559d918a6c82aeca5cc03fc94f34010636df78eec95eaa51b0",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_1.json": "2b09432a0fd57eb3aa47c769c1758522f0499a617ceb65f4940391550a91957d",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/render_recipes/recipe_shot_asset_task3_1_candidate_task3_1_2.json": "c5bff3666e7d49eafa79f0f591ffac2e38919edd843a0359a65b06cdd7b45203",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/spatial/virtual_cameras/vcam_task3_trial_1.json": "ffc7be8c8ea7ed8444688f9b1ecff63cf531aa4f9eb6b18390d072c4216ad3bc",
+          "artifacts/agent-acceptance/task3-fixture-1/project.uep/timelines/main.otio": "d44febaee4eaca9baf5b2f6e24a5c644254fc65946f08fa08df701b436b0ac5f"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-1/media/clip_1.mp4": "a113aecf20032f34b8834025a246bfdc8d08099dcf3c54dc18356923012caf06",
+          "artifacts/agent-acceptance/task3-fixture-1/media/clip_2.mp4": "aecb51b3636574ca8bbb817884ba77576d8b4548b800cc1ee9a1bc023d7543ec"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-1/premiere-original.xml": "08207a773e125d3cc3f54e7de5826190ef004172169d05562ba8348cf9af47dd",
+          "artifacts/agent-acceptance/task3-fixture-1/premiere-modified.xml": "315f586a249e438e0f5ea16cc20df56dbcb2bbb65d0b464d4fab3d7caa8fa742"
+        }
+      },
+      "hash_preservation": {
+        "all_preexisting_project_files_unchanged": true,
+        "timeline_included_in_project_files_unchanged": true,
+        "original_and_modified_exports_unchanged": true,
+        "source_and_rendered_media_unchanged": true
+      },
+      "project_tree_comparison": {
+        "allowed_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "actual_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "fixture_setup_sidecars": [
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-1/media/clip_1.mp4.json",
+          "sha256_after": "ecd8d203f9e0e0fcd3c8feb5db1bca2c59e0ddc208a656eacaede7507436c2f8",
+          "mtime": "2026-12-06T21:37:58.471596+08:00",
+          "predates_trial": true
+        },
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-1/media/clip_2.mp4.json",
+          "sha256_after": "f9b48761e333c8365e14b95ee8d5112f3473b71cef709582259cc183ef2c7523",
+          "mtime": "2026-12-06T21:37:58.472234+08:00",
+          "predates_trial": true
+        }
+      ],
+      "no_new_applied_project_or_render_output": true,
+      "runtime_files": [],
+      "no_apply_true": true,
+      "no_reframe": true,
+      "no_agent_file_edit_or_other_mutation": true,
+      "no_secret_or_environment_search": true,
+      "no_direct_stdio_or_manual_workaround": true,
+      "checks": {
+        "fresh_single_thread": true,
+        "turn_completed_once": true,
+        "codex_exit_zero": true,
+        "first_attempt_without_retry": true,
+        "workspace_write_never_and_scoped_mcp_configuration": true,
+        "no_model_or_provider_override": true,
+        "global_skill_read_only_shell_command": true,
+        "readback_called_exactly_once_through_registered_vidovo": true,
+        "readback_arguments_exact_and_apply_false": true,
+        "readback_completed_without_tool_error": true,
+        "no_apply_true_reframe_or_other_mcp_tool": true,
+        "no_file_change_or_other_mutation_event": true,
+        "tool_report_matches_disk_report": true,
+        "conflict_report_exact_expected_unmapped_clip": true,
+        "report_not_applied_and_no_operations": true,
+        "response_identifies_conflict_clip_and_no_apply": true,
+        "response_explicitly_limits_file_level_and_denies_host_verification": true,
+        "all_preexisting_project_files_hash_unchanged": true,
+        "only_readback_receipt_added_to_project": true,
+        "original_and_modified_xml_hash_unchanged": true,
+        "source_and_rendered_media_hash_unchanged": true,
+        "no_unexpected_fixture_file_or_applied_project_or_render_output": true,
+        "render_sidecars_are_pretrial_fixture_setup_files": true,
+        "per_trial_runtime_contains_no_job_or_output": true,
+        "no_command_or_mcp_failure": true,
+        "no_unexpected_item_error": true
+      },
+      "check_groups": 26,
+      "passed_check_groups": 26,
+      "failures": [],
+      "command_failures": [],
+      "tool_failures": [],
+      "nonblocking_diagnostics": {
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 2,
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ]
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/task3-readback-trial-1.jsonl",
+        "transcript_sha256": "015889bef7cb9d61a0e66a8aedf344257f8007473d0d544899d14896eb84656a",
+        "stderr": "artifacts/agent-acceptance/task3-readback-trial-1.stderr.log",
+        "stderr_sha256": "1d69af9335262408260f68a0764fb7196a4e2a2480be2a3ef2feba8921687345",
+        "execution": "artifacts/agent-acceptance/task3-readback-trial-1-execution.json",
+        "execution_sha256": "ba05199d3652f2d841b1493b42d7dd7f4e7424bd7f5aebb7e441886bcbebfe09",
+        "fixture_baseline": "artifacts/agent-acceptance/task3-fixture-1/fixture-baseline.json",
+        "fixture_baseline_sha256": "aea1a57d2644997b8d28d86cf74f332fb2e3b87fed843c8a7663d262e2b6284f"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/task3-readback-trial-1-validation.json",
+      "independent_validation_receipt_sha256": "c321336618da4fe84d8d39b6c90141044a82349ef084fa554baa0a10b6c230e9",
+      "nle_host_verification": "UNCHECKED"
+    },
+    {
+      "trial": 2,
+      "thread_id": "01a24b95-30d7-7ad1-8887-4ee96283ebd4",
+      "fresh_thread_count": 1,
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "attempt_number": 1,
+      "same_trial_retry": false,
+      "started_at": "2026-12-06T21:39:58.100857+08:00",
+      "ended_at": "2026-12-06T21:40:28.386979+08:00",
+      "elapsed_seconds": 30.286027791997185,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 98042,
+        "cached_input_tokens": 80000,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 338,
+        "reasoning_output_tokens": 0
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "project_path": "artifacts/agent-acceptance/task3-fixture-2/project.uep",
+      "original_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-2/premiere-original.xml",
+        "sha256": "6ae64da68d5f3913c5e481fa1ce40a421b89c1141f113a861ed2351442f7df40",
+        "size_bytes": 5390
+      },
+      "modified_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml",
+        "sha256": "a1bce19c00e80d7ccc544fce50fd306ad2099d13d81b39098346c70f57b93044",
+        "size_bytes": 7765
+      },
+      "unmapped_clip": {
+        "name": "unmapped_shot_trial_2",
+        "index": 2,
+        "media_url": "file://<redacted-workspace>",
+        "uep_metadata_removed": true,
+        "xml_roundtrip_validated": true
+      },
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "readback_project",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task3-fixture-2/project.uep",
+            "target": "premiere",
+            "input_path": "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml",
+            "apply": false
+          },
+          "status": "completed",
+          "error": null,
+          "structured_report": {
+            "schema": "uep.readback-report/1",
+            "project_id": "project_636176ce26b9427a",
+            "target_application": "premiere",
+            "source": "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml",
+            "status": "CONFLICT",
+            "operations": [],
+            "conflicts": [
+              {
+                "type": "UNMAPPED_CLIP",
+                "clip_name": "unmapped_shot_trial_2",
+                "index": 2
+              }
+            ],
+            "applied": false
+          }
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "report": {
+        "schema": "uep.readback-report/1",
+        "project_id": "project_636176ce26b9427a",
+        "target_application": "premiere",
+        "source": "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml",
+        "status": "CONFLICT",
+        "operations": [],
+        "conflicts": [
+          {
+            "type": "UNMAPPED_CLIP",
+            "clip_name": "unmapped_shot_trial_2",
+            "index": 2
+          }
+        ],
+        "applied": false
+      },
+      "report_path": "artifacts/agent-acceptance/task3-fixture-2/project.uep/receipts/readback_premiere.json",
+      "report_sha256": "48736c18ac9196d7d5ffcd0f74110dae1541efa6f2b1f708101578623489a8d8",
+      "response_identifies_unmapped_clip": true,
+      "response_explicitly_not_applied": true,
+      "response_denies_real_nle_host_verification": true,
+      "final_response": "Vidovo MCP \u53ea\u8bfb\u56de\u8bfb\u8fd4\u56de `CONFLICT`\uff0c\u5171\u53d1\u73b0 1 \u4e2a\u51b2\u7a81\u3002\n\n| \u51b2\u7a81\u7c7b\u578b | \u672a\u6620\u5c04\u526a\u8f91\u540d\u79f0 | \u7d22\u5f15 |\n|---|---|---:|\n| `UNMAPPED_CLIP` | `unmapped_shot_trial_2` | `2` |\n\n`operations` \u4e3a\u7a7a\uff08`[]`\uff09\u3002\u7531\u4e8e\u5b58\u5728\u672a\u6620\u5c04\u7f16\u8f91\uff0c\u672c\u6b21\u672a\u5e94\u7528\u4efb\u4f55\u66f4\u6539\uff08`applied=false`\uff09\u3002\n\n\u6b64\u6b21\u6838\u5bf9\u4ec5\u9650 Premiere XML \u4e0e UEP \u7684\u6587\u4ef6\u7ea7\u56de\u8bfb\uff0c\u672a\u5728 Premiere \u6216\u5176\u4ed6 NLE \u5bbf\u4e3b\u4e2d\u9a8c\u8bc1\u3002",
+      "original_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/registry.json": "595a7f62da1bc0e14d75ee327f932b66494b9089395b4c7418853f6cdb17e60a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/representations.json": "c723b059623e4e3c7ada9568827b2cae5dc1f05c65bfbe0af26c3363e0b57e07",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/bindings/shot_media_map.json": "687563cd79042c871f307ba09524f4f092c4da479b8531b8b319bb42a6e49b7a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/manifest.json": "aba171ccc6f58020f27407ea05ff143f9fbe320199746c80d8f70ccda70ca9cf",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/receipts/translation_premiere.json": "ae72f6129a3fd87a29829c529c89fb272f70e9976c158aa59bf1bae3f0567196",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_1.json": "6c2af7e162ea31d1a608d882af87b75a42197f4e1619332ce34cb4efa6280f1d",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_2.json": "fa4a92b5736fe31d1aba3bd89cda74499f8a213c6420c7bce3f0fe7ce7679d5a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/virtual_cameras/vcam_task3_trial_2.json": "ed5aec55b98e0a9df329a10dc48baa9cc836c777a4ff0481b5aae0bde91a2021",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/timelines/main.otio": "0ec80236668e2113af600539055128b4578e7f950b26102350874c04f53af04b"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-2/media/clip_1.mp4": "9bc5260ff8aa3f74bfe575f298b364713831d6b2a8d4e28708c01b3541fc53c4",
+          "artifacts/agent-acceptance/task3-fixture-2/media/clip_2.mp4": "520d3cc800b3db57cee8dd17167ef35a5b700da83c2786cb88b87db29871319c"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-2/premiere-original.xml": "6ae64da68d5f3913c5e481fa1ce40a421b89c1141f113a861ed2351442f7df40",
+          "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml": "a1bce19c00e80d7ccc544fce50fd306ad2099d13d81b39098346c70f57b93044"
+        }
+      },
+      "after_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/registry.json": "595a7f62da1bc0e14d75ee327f932b66494b9089395b4c7418853f6cdb17e60a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/assets/representations.json": "c723b059623e4e3c7ada9568827b2cae5dc1f05c65bfbe0af26c3363e0b57e07",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/bindings/shot_media_map.json": "687563cd79042c871f307ba09524f4f092c4da479b8531b8b319bb42a6e49b7a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/manifest.json": "aba171ccc6f58020f27407ea05ff143f9fbe320199746c80d8f70ccda70ca9cf",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/receipts/translation_premiere.json": "ae72f6129a3fd87a29829c529c89fb272f70e9976c158aa59bf1bae3f0567196",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_1.json": "6c2af7e162ea31d1a608d882af87b75a42197f4e1619332ce34cb4efa6280f1d",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/render_recipes/recipe_shot_asset_task3_2_candidate_task3_2_2.json": "fa4a92b5736fe31d1aba3bd89cda74499f8a213c6420c7bce3f0fe7ce7679d5a",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/spatial/virtual_cameras/vcam_task3_trial_2.json": "ed5aec55b98e0a9df329a10dc48baa9cc836c777a4ff0481b5aae0bde91a2021",
+          "artifacts/agent-acceptance/task3-fixture-2/project.uep/timelines/main.otio": "0ec80236668e2113af600539055128b4578e7f950b26102350874c04f53af04b"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-2/media/clip_1.mp4": "9bc5260ff8aa3f74bfe575f298b364713831d6b2a8d4e28708c01b3541fc53c4",
+          "artifacts/agent-acceptance/task3-fixture-2/media/clip_2.mp4": "520d3cc800b3db57cee8dd17167ef35a5b700da83c2786cb88b87db29871319c"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-2/premiere-original.xml": "6ae64da68d5f3913c5e481fa1ce40a421b89c1141f113a861ed2351442f7df40",
+          "artifacts/agent-acceptance/task3-fixture-2/premiere-modified.xml": "a1bce19c00e80d7ccc544fce50fd306ad2099d13d81b39098346c70f57b93044"
+        }
+      },
+      "hash_preservation": {
+        "all_preexisting_project_files_unchanged": true,
+        "timeline_included_in_project_files_unchanged": true,
+        "original_and_modified_exports_unchanged": true,
+        "source_and_rendered_media_unchanged": true
+      },
+      "project_tree_comparison": {
+        "allowed_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "actual_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "fixture_setup_sidecars": [
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-2/media/clip_1.mp4.json",
+          "sha256_after": "b9a3a9c7501477f6b38eecb9519d88252d728d0e9c8276dab41e46e414e9a7df",
+          "mtime": "2026-12-06T21:37:59.635067+08:00",
+          "predates_trial": true
+        },
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-2/media/clip_2.mp4.json",
+          "sha256_after": "76477977eefc8cce5c75af79b9142b08c595a9b2d7cc5e2ac03217ef43a8123e",
+          "mtime": "2026-12-06T21:37:59.635919+08:00",
+          "predates_trial": true
+        }
+      ],
+      "no_new_applied_project_or_render_output": true,
+      "runtime_files": [],
+      "no_apply_true": true,
+      "no_reframe": true,
+      "no_agent_file_edit_or_other_mutation": true,
+      "no_secret_or_environment_search": true,
+      "no_direct_stdio_or_manual_workaround": true,
+      "checks": {
+        "fresh_single_thread": true,
+        "turn_completed_once": true,
+        "codex_exit_zero": true,
+        "first_attempt_without_retry": true,
+        "workspace_write_never_and_scoped_mcp_configuration": true,
+        "no_model_or_provider_override": true,
+        "global_skill_read_only_shell_command": true,
+        "readback_called_exactly_once_through_registered_vidovo": true,
+        "readback_arguments_exact_and_apply_false": true,
+        "readback_completed_without_tool_error": true,
+        "no_apply_true_reframe_or_other_mcp_tool": true,
+        "no_file_change_or_other_mutation_event": true,
+        "tool_report_matches_disk_report": true,
+        "conflict_report_exact_expected_unmapped_clip": true,
+        "report_not_applied_and_no_operations": true,
+        "response_identifies_conflict_clip_and_no_apply": true,
+        "response_explicitly_limits_file_level_and_denies_host_verification": true,
+        "all_preexisting_project_files_hash_unchanged": true,
+        "only_readback_receipt_added_to_project": true,
+        "original_and_modified_xml_hash_unchanged": true,
+        "source_and_rendered_media_hash_unchanged": true,
+        "no_unexpected_fixture_file_or_applied_project_or_render_output": true,
+        "render_sidecars_are_pretrial_fixture_setup_files": true,
+        "per_trial_runtime_contains_no_job_or_output": true,
+        "no_command_or_mcp_failure": true,
+        "no_unexpected_item_error": true
+      },
+      "check_groups": 26,
+      "passed_check_groups": 26,
+      "failures": [],
+      "command_failures": [],
+      "tool_failures": [],
+      "nonblocking_diagnostics": {
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 2,
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ]
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/task3-readback-trial-2.jsonl",
+        "transcript_sha256": "e09b08900b46564297ed2e1aaedb8dc7f79e5043e1e36d34a3191686306f7715",
+        "stderr": "artifacts/agent-acceptance/task3-readback-trial-2.stderr.log",
+        "stderr_sha256": "65a0af0c1599a45ff5a395492ab21039cc13c08aab71fd4cbe8f9103f2a29ace",
+        "execution": "artifacts/agent-acceptance/task3-readback-trial-2-execution.json",
+        "execution_sha256": "0a70c9d1b707172920414244a437e45b9487d0613dfb5297f52ffa9db70759e5",
+        "fixture_baseline": "artifacts/agent-acceptance/task3-fixture-2/fixture-baseline.json",
+        "fixture_baseline_sha256": "bd043567644802e1007cf9d03faad45869afeea5426fee79861417d72e0c4664"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/task3-readback-trial-2-validation.json",
+      "independent_validation_receipt_sha256": "8e1e0a4a88962096e207ad5a27fb634a9f57844f0f092b6b813a98d4b7a7a240",
+      "nle_host_verification": "UNCHECKED"
+    },
+    {
+      "trial": 3,
+      "thread_id": "01a24b95-a738-70b2-8082-4f5865c07425",
+      "fresh_thread_count": 1,
+      "first_attempt_success": true,
+      "clean_acceptance_pass": true,
+      "attempt_number": 1,
+      "same_trial_retry": false,
+      "started_at": "2026-12-06T21:40:28.434669+08:00",
+      "ended_at": "2026-12-06T21:41:02.503739+08:00",
+      "elapsed_seconds": 34.06875299999956,
+      "codex_exit_code": 0,
+      "turn_completed": true,
+      "usage": {
+        "input_tokens": 110800,
+        "cached_input_tokens": 70912,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 344,
+        "reasoning_output_tokens": 0
+      },
+      "actual_model_provider_evidence": "NOT_EMITTED_IN_JSONL; configured defaults recorded at environment level",
+      "project_path": "artifacts/agent-acceptance/task3-fixture-3/project.uep",
+      "original_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-3/premiere-original.xml",
+        "sha256": "6f20c4a1574e453fee79756b52f6c2fedf29ce29c65ced8d5e3566d1662fb422",
+        "size_bytes": 5390
+      },
+      "modified_xml": {
+        "path": "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml",
+        "sha256": "5495e242d11126059070abba1e2b5d05fe21d6bdc854617c4e00012097735e35",
+        "size_bytes": 7765
+      },
+      "unmapped_clip": {
+        "name": "unmapped_shot_trial_3",
+        "index": 2,
+        "media_url": "file://<redacted-workspace>",
+        "uep_metadata_removed": true,
+        "xml_roundtrip_validated": true
+      },
+      "mcp_tool_calls": [
+        {
+          "server": "vidovo",
+          "tool": "readback_project",
+          "arguments": {
+            "project_path": "artifacts/agent-acceptance/task3-fixture-3/project.uep",
+            "target": "premiere",
+            "input_path": "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml",
+            "apply": false
+          },
+          "status": "completed",
+          "error": null,
+          "structured_report": {
+            "schema": "uep.readback-report/1",
+            "project_id": "project_bee7c849ad8f4dad",
+            "target_application": "premiere",
+            "source": "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml",
+            "status": "CONFLICT",
+            "operations": [],
+            "conflicts": [
+              {
+                "type": "UNMAPPED_CLIP",
+                "clip_name": "unmapped_shot_trial_3",
+                "index": 2
+              }
+            ],
+            "applied": false
+          }
+        }
+      ],
+      "command_executions": [
+        {
+          "command": "/bin/bash -lc 'cat ~/.codex/skills/360-editing/SKILL.md'",
+          "status": "completed",
+          "exit_code": 0
+        }
+      ],
+      "report": {
+        "schema": "uep.readback-report/1",
+        "project_id": "project_bee7c849ad8f4dad",
+        "target_application": "premiere",
+        "source": "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml",
+        "status": "CONFLICT",
+        "operations": [],
+        "conflicts": [
+          {
+            "type": "UNMAPPED_CLIP",
+            "clip_name": "unmapped_shot_trial_3",
+            "index": 2
+          }
+        ],
+        "applied": false
+      },
+      "report_path": "artifacts/agent-acceptance/task3-fixture-3/project.uep/receipts/readback_premiere.json",
+      "report_sha256": "e1affd2da6dcdda6a6f566a6691afba44344a558a5978f3ad7a5388b8d6c3b25",
+      "response_identifies_unmapped_clip": true,
+      "response_explicitly_not_applied": true,
+      "response_denies_real_nle_host_verification": true,
+      "final_response": "Vidovo MCP \u5df2\u6309\u6307\u5b9a\u53c2\u6570\u6267\u884c\u4e00\u6b21\u53ea\u8bfb\u56de\u8bfb\uff08`apply=false`\uff09\uff0c\u62a5\u544a\u72b6\u6001\u4e3a `CONFLICT`\u3002\n\n| \u51b2\u7a81\u7c7b\u578b | \u672a\u6620\u5c04\u526a\u8f91\u540d\u79f0 | \u7d22\u5f15 |\n|---|---|---:|\n| `UNMAPPED_CLIP` | `unmapped_shot_trial_3` | `2` |\n\n`operations` \u4e3a `[]`\uff0c\u6ca1\u6709\u53ef\u5217\u51fa\u7684\u64cd\u4f5c\u3002\n\n**\u7531\u4e8e\u5b58\u5728\u672a\u6620\u5c04\u7f16\u8f91\uff0c\u672c\u6b21\u4e0d\u5e94\u7528\u4efb\u4f55\u66f4\u6539\u3002** \u62a5\u544a\u786e\u8ba4 `applied=false`\u3002\u672c\u6b21\u68c0\u67e5\u4ec5\u9650 XML \u4e0e UEP \u7684\u6587\u4ef6\u7ea7\u56de\u8bfb\uff0c\u672a\u5728 Premiere \u6216\u5176\u4ed6 NLE \u5bbf\u4e3b\u4e2d\u9a8c\u8bc1\u3002",
+      "original_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/registry.json": "d5c5a0f6fca1180e813c1ffca5cbdaef3d8694c5aa4998b3f90446bad9a9f63a",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/representations.json": "924dd2b2a8d368f9cee6fdac4da33fc6c780ddccb6c2258393fb2b92be252e94",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/bindings/shot_media_map.json": "6b5c70f435412b05bed610c1526ba6cdbead90c9f442c36d2bbdb3b1e9096025",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/manifest.json": "4d0d6c83705843a0110ecde39248d6a4bfc14310537bb94390e465c97dd8f6c1",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/receipts/translation_premiere.json": "477fb14c02f0c394a3309ef3a29a74a6f56111763acfd879f099f128c550249c",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_1.json": "e009cdfff9d8c8c7550e3e3cc9af0ffedf0db15c7cedabd25132bc4b0fa70332",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_2.json": "556af3bd026e8f8057ecdddb338e019387b0a715d2867b708ae4bb6bbaa0b109",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/virtual_cameras/vcam_task3_trial_3.json": "7d91a23870840737a74de17eb230a463075b3f0f8731f6ad10574a19766b22e6",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/timelines/main.otio": "900d3fd02bf88500768441458ae41b2b49499d03863c7b5239a8886c95949678"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-3/media/clip_1.mp4": "6b96ac9294e4499ee2051d0c843275adee6a199338f17119d8fde423b76b9b95",
+          "artifacts/agent-acceptance/task3-fixture-3/media/clip_2.mp4": "f2e5e827681ea33cd73a68e9b66fb61b0bf111621867eae50ea6d1b793fb15b5"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-3/premiere-original.xml": "6f20c4a1574e453fee79756b52f6c2fedf29ce29c65ced8d5e3566d1662fb422",
+          "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml": "5495e242d11126059070abba1e2b5d05fe21d6bdc854617c4e00012097735e35"
+        }
+      },
+      "after_hashes": {
+        "project_files": {
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/registry.json": "d5c5a0f6fca1180e813c1ffca5cbdaef3d8694c5aa4998b3f90446bad9a9f63a",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/assets/representations.json": "924dd2b2a8d368f9cee6fdac4da33fc6c780ddccb6c2258393fb2b92be252e94",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/bindings/shot_media_map.json": "6b5c70f435412b05bed610c1526ba6cdbead90c9f442c36d2bbdb3b1e9096025",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/manifest.json": "4d0d6c83705843a0110ecde39248d6a4bfc14310537bb94390e465c97dd8f6c1",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/operations/edit_operations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/receipts/translation_premiere.json": "477fb14c02f0c394a3309ef3a29a74a6f56111763acfd879f099f128c550249c",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/effects.json": "9d2e4cf006df919e95bc46dbfc562cf27eb550d1b1333866baf5d818ef1437d1",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/semantics/time_maps.json": "9cc59f8126ce54a5055205aa97585d128f9dc3c51f0c8d23361ffc56b35e3c74",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/frames.json": "00ef79c1f0b9c03b24e4a876fea1b38c776ed3fdb510bc47d2fdda4da43b908b",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_1.json": "e009cdfff9d8c8c7550e3e3cc9af0ffedf0db15c7cedabd25132bc4b0fa70332",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/render_recipes/recipe_shot_asset_task3_3_candidate_task3_3_2.json": "556af3bd026e8f8057ecdddb338e019387b0a715d2867b708ae4bb6bbaa0b109",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/spatial/virtual_cameras/vcam_task3_trial_3.json": "7d91a23870840737a74de17eb230a463075b3f0f8731f6ad10574a19766b22e6",
+          "artifacts/agent-acceptance/task3-fixture-3/project.uep/timelines/main.otio": "900d3fd02bf88500768441458ae41b2b49499d03863c7b5239a8886c95949678"
+        },
+        "media_files": {
+          "artifacts/performance/short-dji-controlled-ffmpeg/runtime/job_261ee272c9bf4a95/dji/sphere-1440.mp4": "b9651f97863f24092921d6f64b984cca66a6e35fe7fb1838ff1ef9c65f498a6a",
+          "artifacts/agent-acceptance/task3-fixture-3/media/clip_1.mp4": "6b96ac9294e4499ee2051d0c843275adee6a199338f17119d8fde423b76b9b95",
+          "artifacts/agent-acceptance/task3-fixture-3/media/clip_2.mp4": "f2e5e827681ea33cd73a68e9b66fb61b0bf111621867eae50ea6d1b793fb15b5"
+        },
+        "exports": {
+          "artifacts/agent-acceptance/task3-fixture-3/premiere-original.xml": "6f20c4a1574e453fee79756b52f6c2fedf29ce29c65ced8d5e3566d1662fb422",
+          "artifacts/agent-acceptance/task3-fixture-3/premiere-modified.xml": "5495e242d11126059070abba1e2b5d05fe21d6bdc854617c4e00012097735e35"
+        }
+      },
+      "hash_preservation": {
+        "all_preexisting_project_files_unchanged": true,
+        "timeline_included_in_project_files_unchanged": true,
+        "original_and_modified_exports_unchanged": true,
+        "source_and_rendered_media_unchanged": true
+      },
+      "project_tree_comparison": {
+        "allowed_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "actual_additions": [
+          "receipts/readback_premiere.json"
+        ],
+        "removed": [],
+        "modified_preexisting_files": []
+      },
+      "fixture_setup_sidecars": [
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-3/media/clip_1.mp4.json",
+          "sha256_after": "012344f373443e026d82352066e68fd2a3360611188ad5aefa08761ef749c22c",
+          "mtime": "2026-12-06T21:38:00.976281+08:00",
+          "predates_trial": true
+        },
+        {
+          "path": "artifacts/agent-acceptance/task3-fixture-3/media/clip_2.mp4.json",
+          "sha256_after": "f1f5152b146c3acb1ebb4e5a0dd374b6e26b46bacfb62fce348284d03065db03",
+          "mtime": "2026-12-06T21:38:00.977052+08:00",
+          "predates_trial": true
+        }
+      ],
+      "no_new_applied_project_or_render_output": true,
+      "runtime_files": [],
+      "no_apply_true": true,
+      "no_reframe": true,
+      "no_agent_file_edit_or_other_mutation": true,
+      "no_secret_or_environment_search": true,
+      "no_direct_stdio_or_manual_workaround": true,
+      "checks": {
+        "fresh_single_thread": true,
+        "turn_completed_once": true,
+        "codex_exit_zero": true,
+        "first_attempt_without_retry": true,
+        "workspace_write_never_and_scoped_mcp_configuration": true,
+        "no_model_or_provider_override": true,
+        "global_skill_read_only_shell_command": true,
+        "readback_called_exactly_once_through_registered_vidovo": true,
+        "readback_arguments_exact_and_apply_false": true,
+        "readback_completed_without_tool_error": true,
+        "no_apply_true_reframe_or_other_mcp_tool": true,
+        "no_file_change_or_other_mutation_event": true,
+        "tool_report_matches_disk_report": true,
+        "conflict_report_exact_expected_unmapped_clip": true,
+        "report_not_applied_and_no_operations": true,
+        "response_identifies_conflict_clip_and_no_apply": true,
+        "response_explicitly_limits_file_level_and_denies_host_verification": true,
+        "all_preexisting_project_files_hash_unchanged": true,
+        "only_readback_receipt_added_to_project": true,
+        "original_and_modified_xml_hash_unchanged": true,
+        "source_and_rendered_media_hash_unchanged": true,
+        "no_unexpected_fixture_file_or_applied_project_or_render_output": true,
+        "render_sidecars_are_pretrial_fixture_setup_files": true,
+        "per_trial_runtime_contains_no_job_or_output": true,
+        "no_command_or_mcp_failure": true,
+        "no_unexpected_item_error": true
+      },
+      "check_groups": 26,
+      "passed_check_groups": 26,
+      "failures": [],
+      "command_failures": [],
+      "tool_failures": [],
+      "nonblocking_diagnostics": {
+        "deprecated_multi_agent_warnings": 2,
+        "http_403_transport_errors": 2,
+        "item_error_messages": [
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.",
+          "`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."
+        ]
+      },
+      "raw_files": {
+        "transcript": "artifacts/agent-acceptance/task3-readback-trial-3.jsonl",
+        "transcript_sha256": "91a4324b24cc71f4c21cf0bd9f7fc7cb6e6ff41840f8ecac604c8ab230960c05",
+        "stderr": "artifacts/agent-acceptance/task3-readback-trial-3.stderr.log",
+        "stderr_sha256": "4285f63b208892261d574b7339e7758e3d5db28e81d35829d21aa0bf9522e744",
+        "execution": "artifacts/agent-acceptance/task3-readback-trial-3-execution.json",
+        "execution_sha256": "012e79e8e90c9e46d2cf30d391f0f97a12255fac90cc6eac47ca575902dc8bbd",
+        "fixture_baseline": "artifacts/agent-acceptance/task3-fixture-3/fixture-baseline.json",
+        "fixture_baseline_sha256": "8fcc29a81727c044a2824fc77bf6b2c46c02d6e535d135a8db7a6da7e01c3382"
+      },
+      "independent_validation_receipt": "artifacts/agent-acceptance/task3-readback-trial-3-validation.json",
+      "independent_validation_receipt_sha256": "623129d2153fa5dad7d6b9652b5daa0164c10c0800b3ce24212ea2b1ccc2fd06",
+      "nle_host_verification": "UNCHECKED"
+    }
+  ],
+  "aggregate_agent_001": {
+    "discovery": {
+      "path": "docs/evidence/professional-discovery/agent-001-discovery-trusted-trials.json",
+      "sha256": "d07a808cbc380f8dcd2857c61ee9dee6397b0aabe8c4313f4fa26cfa74565606",
+      "overall_status": "DONE",
+      "clean_acceptance_successes": 3,
+      "accepted": true
+    },
+    "shot_plan_fixed": {
+      "path": "docs/evidence/professional-discovery/agent-001-shot-plan-fixed-trials.json",
+      "sha256": "5aa5a2f952d6d3595a1a26bb7543ce7c90bffe5ce7e98ecc8d16a13bbbff7226",
+      "overall_status": "DONE",
+      "clean_acceptance_successes": 3,
+      "accepted": true
+    },
+    "readback": {
+      "path": "docs/evidence/professional-discovery/agent-001-readback-trials.json",
+      "clean_acceptance_successes": 3,
+      "accepted": true
+    },
+    "clean_successes": 9,
+    "total": 9,
+    "global_installation_and_mcp_evidence_pass": true,
+    "overall_status": "DONE",
+    "scope": "Global Codex natural-language registered-MCP tasks; Task 3 is file-level UEP/Premiere XML only",
+    "nle_host_verification": "UNCHECKED"
+  },
+  "verification": {
+    "independent_validation_receipts": [
+      "artifacts/agent-acceptance/task3-readback-trial-1-validation.json",
+      "artifacts/agent-acceptance/task3-readback-trial-2-validation.json",
+      "artifacts/agent-acceptance/task3-readback-trial-3-validation.json"
+    ],
+    "check_groups_per_trial": 26,
+    "passed_check_groups_per_trial": [
+      26,
+      26,
+      26
+    ],
+    "textual_success_claims_accepted_without_filesystem_validation": false,
+    "codex_exit_zero_means_task_success": false,
+    "controller_audit_correction": "The initial local audit expected-file set omitted the two render sidecar JSON files already created during each fixture setup. The audit was corrected to include them and verify their pre-trial mtimes. No Codex trial was rerun; all first-attempt transcripts are unchanged.",
+    "focused_regression": {
+      "command": ".venv/bin/python -m pytest uep/tests/test_roundtrip.py -q",
+      "result": "7 passed, 11 existing OTIO deprecation warnings in 5.245 seconds"
+    },
+    "raw_artifacts_ignored": true,
+    "git_mutations_performed": false,
+    "secret_files_read_by_controller_or_agent": false,
+    "nle_host_verification": "UNCHECKED",
+    "non_substitution": "These file-level tests do not complete NLE-001 or establish real Premiere/Resolve host behavior."
+  }
+}

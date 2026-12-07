@@ -1,0 +1,63 @@
+{
+  "schema": "vidovo.professional-discovery-validation/1",
+  "scope": "SANITIZED_TRACKED_SUMMARY",
+  "pre_final_fix_clean_non_editable_baseline": {
+    "status": "PASS",
+    "python": "3.12.14",
+    "install_mode": "NON_EDITABLE_WHEEL_INSTALL",
+    "uep": {
+      "collected": 98,
+      "passed": 98,
+      "failed": 0,
+      "result": "98 passed"
+    },
+    "agent360": {
+      "collected": 89,
+      "passed": 89,
+      "failed": 0,
+      "result": "89 passed"
+    },
+    "total": {
+      "collected": 187,
+      "passed": 187,
+      "failed": 0,
+      "result": "UEP 98 + Agent 89 = 187 passed"
+    },
+    "local_supporting_receipts": [
+      "artifacts/release-check/final/uep-tests.log",
+      "artifacts/release-check/final/agent360-tests.log"
+    ]
+  },
+  "packaging_remediation": {
+    "initial_non_editable_result": "2 failed, 82 passed in Agent 84 collected; UEP 98 passed",
+    "initial_failure": "The Skill installer derived a source-tree path and the wheel omitted SKILL.md and references/follow-shot.md.",
+    "fix": "Use importlib.resources with agent360 package-data as the canonical Skill source; extract package resources instead of relying on a source checkout path.",
+    "final_non_editable_resource_checks": {
+      "skill_md_sha256": "7dc8241bf296a74bf66118251b8a2cd52327387eb94da626de88c5d49699f441",
+      "follow_shot_md_sha256": "374438cdfa7fdedd888340be095dd8af3b01f659095d6ccd48380994054fe1c3",
+      "wheel_metadata_contains_both_resources": true,
+      "installed_skill_extraction": "PASS"
+    },
+    "local_supporting_receipt": "artifacts/release-check/final/resource-and-backend-validation.log"
+  },
+  "doctor_remediation": {
+    "initial_problem": "Static backend availability strings disagreed with executable resolution.",
+    "fix": "Return structured AVAILABLE/UNAVAILABLE results from the actual OpenOSV and INSV Studio resolvers.",
+    "final_unconfigured_clean_environment": {
+      "dji": "UNAVAILABLE",
+      "insta360": "UNAVAILABLE",
+      "resolver_agreement": "PASS_EXACT_DICT_COMPARISON"
+    },
+    "scope": "Resolution diagnostics only; not release approval or host validation."
+  },
+  "privacy_and_degradation": {
+    "focused_result": "15 passed (UEP 11 + Agent 4)",
+    "media_uploaded": false,
+    "secret_values_inspected": false,
+    "real_cloud_provider_called": false,
+    "scope": "Local contract tests, not a network-level guarantee or real-provider validation."
+  },
+  "local_supporting_receipt": "artifacts/discovery/rel_001_release_receipt.json",
+  "distribution_approved": false,
+  "external_gates_unblocked_by_this_summary": false
+}
