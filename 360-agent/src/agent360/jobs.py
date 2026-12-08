@@ -59,6 +59,7 @@ class JobManifest(JobModel):
     status: Literal[
         "QUEUED",
         "RUNNING",
+        "INTERRUPTED",
         "PARTIAL",
         "BLOCKED",
         "FAILED",
@@ -89,7 +90,7 @@ class JobManifest(JobModel):
             action = {"kind": "instruction", "description": detail, "requires_user": True}
             missing.append({"code": "business_acceptance_pending", "detail": detail,
                             "scope": scope, "blocking": True})
-        elif self.status in ("PARTIAL", "BLOCKED", "FAILED", "CANCELLED"):
+        elif self.status in ("INTERRUPTED", "PARTIAL", "BLOCKED", "FAILED", "CANCELLED"):
             if self.status == "PARTIAL" and (completed or evidence):
                 status = "partial_result"
             elif self.status == "BLOCKED":
@@ -97,6 +98,7 @@ class JobManifest(JobModel):
             else:
                 status = "unable_to_complete"
             detail = self.error or {
+                "INTERRUPTED": "任务在进程中断时停留在 RUNNING；完成恢复检查后可继续或修复。",
                 "PARTIAL": "仍有请求的输出待生成。",
                 "BLOCKED": "当前步骤需要可用的输入或运行环境。",
                 "FAILED": "当前步骤失败。",
@@ -104,9 +106,15 @@ class JobManifest(JobModel):
             }[self.status]
             missing.append({"code": self.status.lower(), "detail": detail,
                             "scope": scope, "blocking": True})
-            action = {"kind": "instruction",
-                      "description": "核对所需输出和任务范围后，提交对应的新任务。",
-                      "requires_user": True}
+            if self.status == "INTERRUPTED":
+                action = {"kind": "command",
+                          "command": f"vidovo job {self.job_id} --recover --action auto",
+                          "description": "先做恢复检查；可安全继续或进入局部修复。",
+                          "requires_user": False}
+            else:
+                action = {"kind": "instruction",
+                          "description": "核对所需输出和任务范围后，提交对应的新任务。",
+                          "requires_user": True}
         return {
             "schema": "ovo.task-result/1", "task_id": self.job_id, "product": "vidovo",
             "status": status, "completed": completed, "observations": [detail],

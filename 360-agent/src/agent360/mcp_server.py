@@ -70,6 +70,18 @@ def get_job(job_id: str, task_result: bool = False) -> dict[str, object]:
 
 
 @mcp.tool()
+def check_job_recovery(job_id: str) -> dict[str, object]:
+    """Read-only check of an interrupted job: resume, repair, wait or blocked."""
+    return _service_instance().recovery_check(job_id)
+
+
+@mcp.tool()
+def recover_job(job_id: str, action: str = "auto") -> dict[str, object]:
+    """Resume, mark repair-ready or block an interrupted job after a recovery check."""
+    return _service_instance().recover_job(job_id, action)
+
+
+@mcp.tool()
 def cancel_job(job_id: str) -> dict[str, object]:
     return _service_instance().cancel_job(job_id).model_dump(mode="json", by_alias=True)
 

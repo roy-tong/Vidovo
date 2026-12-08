@@ -1,9 +1,29 @@
 import json
+import os
 import time
 from pathlib import Path
 
-from agent360.jobs import ArtifactRef
+from agent360.jobs import ArtifactRef, JobManifest
 from agent360.runtime import JobService
+
+
+def _persist_running_job(storage, tmp_path, *, job_id="job_interrupted", pid=999999,
+                          source=True, project_path=None, mode="edit"):
+    source_dir = tmp_path / "source"
+    if source:
+        source_dir.mkdir(exist_ok=True)
+    job = JobManifest(
+        job_id=job_id, source_directory=str(source_dir), task="test",
+        status="RUNNING", current_stage="RENDER", mode=mode,
+    )
+    if project_path:
+        job.stage_refs["project_path"] = str(project_path)
+    directory = storage / job_id
+    directory.mkdir(parents=True)
+    (directory / "job.json").write_text(
+        job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    (directory / "runner.json").write_text(json.dumps({"pid": pid}), encoding="utf-8")
+    return job
 
 
 def test_job_persists_delivered_artifacts(tmp_path):
@@ -178,3 +198,90 @@ def test_failed_edit_review_does_not_mark_active_job_reviewed(tmp_path, monkeypa
 
     assert result["status"] == "PARTIAL"
     assert service.get_job(job.job_id).model_dump(mode="json", by_alias=True) == before
+
+
+def test_dead_running_job_becomes_interrupted_and_can_resume(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path)
+    service = JobService(storage, executor)
+    interrupted = service.get_job("job_interrupted")
+    assert interrupted.status == "INTERRUPTED"
+    assert interrupted.stage_refs["previous_stage"] == "RENDER"
+    check = service.recovery_check("job_interrupted")
+    assert check["can_resume"] is True
+    assert check["recommended_action"] == "resume"
+    result = service.recover_job("job_interrupted", "resume")
+    assert result["action"] == "resume"
+    deadline = time.monotonic() + 3
+    while service.get_job("job_interrupted").status == "QUEUED" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert service.get_job("job_interrupted").status == "DELIVERED"
+    service.close()
+
+
+def test_live_runner_keeps_the_job_running(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_live", pid=os.getpid())
+    service = JobService(storage, executor)
+    assert service.get_job("job_live").status == "RUNNING"
+    assert service.recovery_check("job_live")["owner_alive"] is True
+    service.close()
+
+
+def test_recovery_marks_a_saved_project_repair_ready(tmp_path, monkeypatch):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    class FakeProject:
+        @classmethod
+        def open(cls, path):
+            return cls()
+
+        def read_extension(self, namespace, name):
+            return {"shot_results": [
+                {"shot_id": "shot_1", "render_status": "FAILED"},
+                {"shot_id": "shot_2", "render_status": "DONE"},
+            ]}
+
+    monkeypatch.setattr("uep.project.UEPProject.open", FakeProject.open)
+    project_path = tmp_path / "project.uep"
+    project_path.write_text("{}", encoding="utf-8")
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_repair", project_path=project_path)
+    service = JobService(storage, executor)
+    check = service.recovery_check("job_repair")
+    assert check["can_repair"] is True
+    assert check["failed_shots"] == ["shot_1"]
+    result = service.recover_job("job_repair", "auto")
+    assert result["action"] == "repair"
+    assert service.get_job("job_repair").status == "PARTIAL"
+    assert service.get_job("job_repair").current_stage == "RECOVERY_REPAIR"
+    service.close()
+
+
+def test_recovery_blocks_when_neither_source_nor_project_exists(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_blocked", source=False)
+    service = JobService(storage, executor)
+    result = service.recover_job("job_blocked", "auto")
+    assert result["action"] == "blocked"
+    assert service.get_job("job_blocked").status == "BLOCKED"
+    service.close()
+
+
+def test_interrupted_task_result_names_the_recovery_command(tmp_path):
+    job = JobManifest(job_id="job_task", source_directory=str(tmp_path),
+                      task="test", status="INTERRUPTED", current_stage="INTERRUPTED",
+                      error="process_interrupted")
+    result = job.task_result()
+    assert result["status"] == "unable_to_complete"
+    assert result["next_actions"][0]["command"].endswith("--recover --action auto")

@@ -23,6 +23,7 @@ from uep.discovery import write_candidate_pool
 from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
+from agent360 import camera_profiles
 from agent360.runtime import create_job_service
 from agent360.jobs import OutputTarget
 
@@ -47,7 +48,9 @@ def edit_command(
     individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
     highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
     include_uep: bool = typer.Option(False, "--uep"),
-    camera_profile: Path = typer.Option(None, "--camera-profile", exists=True),
+    camera_profile: Optional[str] = typer.Option(
+        None, "--camera-profile",
+        help="Saved profile name or a JSON profile path."),
 ) -> None:
     service = _job_service()
     output = OutputTarget(
@@ -59,14 +62,12 @@ def edit_command(
     )
     preferences = {}
     if camera_profile is not None:
-        document = json.loads(camera_profile.read_text(encoding="utf-8"))
-        if not isinstance(document, dict) or not isinstance(document.get("owner"), str) or not document["owner"].strip():
-            raise typer.BadParameter("camera profile needs a named owner")
-        action = document.get("camera_action")
-        if action is not None:
-            if action not in ("Static", "Follow", "Reveal"):
-                raise typer.BadParameter("invalid camera action in profile")
-            preferences["learned_camera_action"] = action
+        try:
+            document = camera_profiles.resolve(camera_profile)
+        except (ValueError, OSError, json.JSONDecodeError) as exc:
+            raise typer.BadParameter(str(exc))
+        preferences["learned_camera_action"] = document["camera_action"]
+        preferences["camera_profile_owner"] = document["owner"]
     job = service.submit(str(source), task, preferences=preferences, output=output)
     typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
     while True:
@@ -80,8 +81,26 @@ def edit_command(
 
 
 @app.command("job")
-def job_command(job_id: str, task_result: bool = typer.Option(False, "--task-result")) -> None:
-    job = _job_service().get_job(job_id)
+def job_command(
+    job_id: str,
+    task_result: bool = typer.Option(False, "--task-result"),
+    recovery: bool = typer.Option(False, "--recovery", help="Read-only recovery check."),
+    recover: bool = typer.Option(False, "--recover", help="Apply a recovery action."),
+    action: str = typer.Option("auto", "--action",
+                               help="auto, resume, repair, blocked or wait"),
+) -> None:
+    service = _job_service()
+    if recovery:
+        typer.echo(json.dumps(service.recovery_check(job_id), ensure_ascii=False, indent=2))
+        return
+    if recover:
+        try:
+            result = service.recover_job(job_id, action)
+        except (ValueError, KeyError) as exc:
+            raise typer.BadParameter(str(exc))
+        typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+    job = service.get_job(job_id)
     if task_result:
         typer.echo(json.dumps(job.task_result(), ensure_ascii=False, indent=2))
     else:
@@ -111,11 +130,39 @@ def artifact_command(job_id: str, artifact_id: str) -> None:
 
 
 @app.command("learn-camera")
-def learn_camera_command(job_ids: list[str] = typer.Argument(...),
-                         owner: str = typer.Option(..., "--owner")) -> None:
+def learn_camera_command(
+    job_ids: list[str] = typer.Argument(...),
+    owner: str = typer.Option(..., "--owner"),
+    save_name: Optional[str] = typer.Option(
+        None, "--save", help="Persist the learned preference under this profile name."),
+    force: bool = typer.Option(False, "--force", help="Replace an existing saved profile."),
+) -> None:
     try:
         result = _job_service().learn_camera_preference(job_ids, owner)
-    except (ValueError, KeyError) as exc:
+        if save_name:
+            profile = camera_profiles.from_learning(result, job_ids)
+            path = camera_profiles.save(save_name, profile, force=force)
+            result["saved_profile"] = save_name
+            result["saved_path"] = str(path)
+    except (ValueError, KeyError, OSError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@app.command("camera-profiles")
+def camera_profiles_command() -> None:
+    try:
+        result = camera_profiles.list_all()
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@app.command("camera-profile")
+def camera_profile_command(name: str = typer.Argument(...)) -> None:
+    try:
+        result = camera_profiles.resolve(name)
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
         raise typer.BadParameter(str(exc))
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
 
