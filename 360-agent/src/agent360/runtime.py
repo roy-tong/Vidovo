@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Dict, Optional
@@ -185,6 +186,59 @@ class JobService:
             job.stage_refs["reviewed"] = "true"
         self._write(job)
         return report
+
+    def repair_shots(self, job_id: str, shot_ids: Optional[list[str]] = None) -> dict:
+        from agent360.review_pipeline import apply_candidate_review
+        from agent360.spatial.workflows import NAMESPACE
+        from uep.project import UEPProject
+
+        job = self.get_job(job_id)
+        if job.mode != "edit" or not job.stage_refs.get("project_path"):
+            raise ValueError("repair requires an edit job with a saved project")
+        if shot_ids is None:
+            project = UEPProject.open(Path(job.stage_refs["project_path"]))
+            checkpoint = project.read_extension(NAMESPACE, "shot_plans")
+            shot_ids = [row["shot_id"] for row in checkpoint.get("shot_results", [])
+                        if row.get("render_status") == "FAILED"]
+            if not shot_ids:
+                raise ValueError("no failed shots in the current render checkpoint; specify shot IDs to force repair")
+        if not shot_ids or any(not isinstance(shot_id, str) or not shot_id.strip() for shot_id in shot_ids):
+            raise ValueError("repair requires one or more shot IDs")
+        # A failed repair leaves the selected version and prior delivery available.
+        revised = job.model_copy(deep=True)
+        result = apply_candidate_review(revised, self._job_directory(job_id), {},
+                                        repair_shot_ids=frozenset(shot_ids))
+        if result["status"] == "DELIVERED":
+            self._write(revised)
+        return result
+
+    def learn_camera_preference(self, job_ids: list[str], owner: str) -> dict:
+        """Use explicitly selected, reviewed local jobs as opt-in preference examples."""
+        from agent360.spatial.workflows import NAMESPACE
+        from uep.project import UEPProject
+
+        if not owner.strip() or len(set(job_ids)) < 2:
+            raise ValueError("learning requires a named owner and at least two different reviewed jobs")
+        votes = Counter()
+        examples = []
+        for job_id in dict.fromkeys(job_ids):
+            job = self.get_job(job_id)
+            if (job.mode != "edit" or job.status != "DELIVERED" or
+                    job.stage_refs.get("reviewed") != "true" or not job.stage_refs.get("project_path")):
+                raise ValueError(f"{job_id}: requires a delivered, reviewed edit")
+            project = UEPProject.open(Path(job.stage_refs["project_path"]))
+            plans = project.read_extension(NAMESPACE, "shot_plans")["candidates"]
+            actions = {row["plan"]["camera_action"] for row in plans
+                       if row.get("selected") and row["plan"].get("status") == "HUMAN_VERIFIED"}
+            if len(actions) == 1:
+                action = next(iter(actions))
+                votes[action] += 1
+                examples.append({"job_id": job_id, "camera_action": action})
+        ranked = votes.most_common()
+        preference = None
+        if ranked and ranked[0][1] >= 2 and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
+            preference = ranked[0][0]
+        return {"owner": owner.strip(), "camera_action": preference, "examples": examples}
 
     def close(self) -> None:
         self.pool.shutdown(wait=True)

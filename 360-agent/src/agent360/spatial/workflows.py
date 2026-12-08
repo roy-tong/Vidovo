@@ -423,6 +423,7 @@ def render_selected_project_shots(
     output_directory: Path,
     include_nle: bool = False,
     reuse_from_project: UEPProject | None = None,
+    repair_shot_ids: frozenset[str] = frozenset(),
 ) -> dict:
     payload = project.read_extension(NAMESPACE, "shot_plans")
     graph_document_ids = payload.get("graph_document_ids") or {
@@ -435,6 +436,9 @@ def render_selected_project_shots(
     }
     candidates = [ShotCandidatePlan.model_validate(value) for value in payload["candidates"]]
     selected = plans_to_render(candidates)
+    unknown = repair_shot_ids - {candidate.plan.shot_id for candidate in selected}
+    if unknown:
+        raise ValueError("repair requires selected shot IDs: " + ", ".join(sorted(unknown)))
     shots = []
     output_directory.mkdir(parents=True, exist_ok=True)
     status = "PARTIAL"
@@ -492,7 +496,7 @@ def render_selected_project_shots(
                 temporary_sidecar = temporary_output.with_suffix(temporary_output.suffix + ".json")
                 reusable = (
                     _reusable_shot(reuse_from_project, plan, recipe)
-                    if reuse_from_project is not None
+                    if reuse_from_project is not None and plan.shot_id not in repair_shot_ids
                     else None
                 )
                 if reusable is not None:
@@ -504,7 +508,9 @@ def render_selected_project_shots(
                     shot["cached"] = True
                     shot["reused"] = True
                 else:
-                    if output.exists():
+                    if repair_shot_ids and plan.shot_id not in repair_shot_ids:
+                        raise ValueError("untargeted shot has no verified render; include it in the repair selection")
+                    if output.exists() and plan.shot_id not in repair_shot_ids:
                         shutil.copy2(output, temporary_output)
                         output_sidecar = output.with_suffix(output.suffix + ".json")
                         if output_sidecar.exists():

@@ -3,8 +3,10 @@ import json
 import pytest
 from typer.testing import CliRunner
 
+from agent360 import __version__ as vidovo_version
 from agent360.cli import app
 from agent360.jobs import JobManifest
+from uep import __version__ as uep_version
 from uep.backends import BackendUnavailable
 
 
@@ -15,7 +17,7 @@ def test_release_version():
     result = runner.invoke(app, ["version"])
 
     assert result.exit_code == 0
-    assert result.stdout.strip() == "1.5.2"
+    assert result.stdout.strip() == vidovo_version
 
 
 def test_agent_inspect_delegates_to_uep(tmp_path):
@@ -48,8 +50,8 @@ def test_doctor_reports_local_release_readiness_without_claiming_host_validation
     assert report["schema"] == "agent360.doctor-report/1"
     assert report["product"]["name"] == "OVO Lab · Vidovo"
     assert report["python"]["status"] == "PASS"
-    assert report["dependencies"]["agent360"] == "1.5.2"
-    assert report["dependencies"]["uep"] == "1.5.2"
+    assert report["dependencies"]["agent360"] == vidovo_version
+    assert report["dependencies"]["uep"] == uep_version == vidovo_version
     assert report["runtime_directory"]["writable"] is True
     assert report["media_backends"]["ffmpeg"]
     assert report["host_verification"] == "UNCHECKED"

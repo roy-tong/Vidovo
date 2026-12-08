@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agent360.jobs import JobManifest, OutputTarget, ResourceBudget, submit_edit_job
+from agent360.jobs import ArtifactRef, JobManifest, OutputTarget, ResourceBudget, submit_edit_job
 
 
 def test_mp4_only_job_is_lightweight_and_queued():
@@ -45,3 +45,16 @@ def test_output_target_validates_aspect_ratio():
     assert OutputTarget(aspect_ratio="9:16").aspect_ratio == "9:16"
     with pytest.raises(ValueError):
         OutputTarget(aspect_ratio="4:3")
+
+
+def test_delivered_artifact_does_not_complete_business_acceptance():
+    job = submit_edit_job("/tmp/source", "find a shot")
+    job.status = "DELIVERED"
+    job.artifacts = [
+        ArtifactRef(artifact_id="reel", kind="mp4", status="AVAILABLE", uri="reel.mp4"),
+        ArtifactRef(artifact_id="preview", kind="mp4", status="FAILED", uri="failed.mp4"),
+    ]
+    result = job.task_result()
+    assert result["status"] == "partial_result"
+    assert result["evidence_refs"] == ["reel.mp4"]
+    assert result["missing_conditions"][0]["code"] == "business_acceptance_pending"

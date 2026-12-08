@@ -232,6 +232,53 @@ def test_multi_asset_global_ids_do_not_change_other_pool_and_reuse_unchanged_sho
     ]
 
 
+def test_repair_forces_only_requested_render_and_preserves_previous_version(tmp_path, monkeypatch):
+    from agent360.review_pipeline import apply_candidate_review
+    import agent360.spatial.workflows as workflows
+    from uep.project import UEPProject
+
+    job, workspace = _initial_edit(
+        tmp_path, monkeypatch, [[(0, 400_000_000)], [(0, 400_000_000)]],
+    )
+    previous = UEPProject.open(Path(job.stage_refs["project_path"]))
+    first, second = (binding.shot_id for binding in previous.shots())
+    original = workflows.render_stream_shot
+    calls = []
+
+    def counted(*args):
+        calls.append(args[2])
+        return original(*args)
+
+    monkeypatch.setattr(workflows, "render_stream_shot", counted)
+    service = JobService(tmp_path / "runtime", executor=None)
+    service._write(job)
+    with pytest.raises(ValueError, match="no failed shots"):
+        service.repair_shots(job.job_id)
+    checkpoint = previous.read_extension(NAMESPACE, "shot_plans")
+    checkpoint["shot_results"][0]["render_status"] = "FAILED"
+    previous.save_extension(NAMESPACE, "shot_plans", checkpoint)
+    job.status = "PARTIAL"
+    service._write(job)
+    before = _project_file_hashes(previous.path)
+    result = service.repair_shots(job.job_id)
+    assert result["status"] == "DELIVERED"
+    assert result["requested_repair_shot_ids"] == [first]
+    assert result["reused_shot_ids"] == [second]
+    assert len(calls) == 1
+    assert _project_file_hashes(previous.path) == before
+
+    job = service.get_job(job.job_id)
+    assert not job.stage_refs.get("reviewed")
+    service.close()
+    active = Path(job.stage_refs["project_path"])
+    calls.clear()
+    monkeypatch.setattr(workflows, "_reusable_shot", lambda *args: None)
+    failed = apply_candidate_review(job, workspace, {}, repair_shot_ids=frozenset({first}))
+    assert failed["status"] == "PARTIAL"
+    assert len(calls) == 1
+    assert Path(job.stage_refs["project_path"]) == active
+
+
 def test_human_added_candidate_uses_remaining_global_target_budget(tmp_path, monkeypatch):
     from agent360.review_pipeline import apply_candidate_review
 

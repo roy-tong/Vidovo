@@ -405,12 +405,21 @@ def _result(
     }
 
 
-def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict) -> dict:
-    if job.status != "DELIVERED":
+def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict, *,
+                           repair_shot_ids: frozenset[str] = frozenset()) -> dict:
+    if job.status != "DELIVERED" and not (repair_shot_ids and job.status == "PARTIAL"):
         raise ValueError(
             f"candidate review requires DELIVERED job; current status is {job.status}"
         )
     previous_project = UEPProject.open(Path(job.stage_refs["project_path"]))
+    if repair_shot_ids:
+        if decisions:
+            raise ValueError("repair uses the existing shot selection; submit editorial changes separately")
+        payload = previous_project.read_extension(NAMESPACE, "shot_plans")
+        selected = {item["plan"]["shot_id"] for item in payload["candidates"] if item["selected"]}
+        if repair_shot_ids - selected:
+            raise ValueError("repair requires selected shot IDs: " +
+                             ", ".join(sorted(repair_shot_ids - selected)))
     version = _next_version(workspace)
     version_workspace = workspace / "versions" / f"v{version}"
     version_workspace.mkdir(parents=True, exist_ok=False)
@@ -432,6 +441,7 @@ def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict) -
         version_workspace / "renders",
         include_nle=job.output.include_uep,
         reuse_from_project=previous_project,
+        repair_shot_ids=repair_shot_ids,
     )
     receipts = _receipt_lineage(job, previous_project)
     receipts.append(render_result["receipt"])
@@ -447,6 +457,7 @@ def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict) -
         render_result=render_result,
     )
     result = _result(delivery, render_result, reports, version, project, exclusions)
+    result["requested_repair_shot_ids"] = sorted(repair_shot_ids)
     if result["status"] != "DELIVERED":
         return result
 
@@ -456,7 +467,8 @@ def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict) -
     job.stage_refs["shot_plans"] = str(
         project.path / "extensions" / NAMESPACE / "shot_plans.json"
     )
-    job.stage_refs["reviewed"] = "true"
+    if not repair_shot_ids:
+        job.stage_refs["reviewed"] = "true"
     job.status = "DELIVERED"
     job.current_stage = "DELIVERED"
     job.progress = 1

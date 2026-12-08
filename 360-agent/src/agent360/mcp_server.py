@@ -64,8 +64,9 @@ def submit_discovery_job(
 
 
 @mcp.tool()
-def get_job(job_id: str) -> dict[str, object]:
-    return _service_instance().get_job(job_id).model_dump(mode="json", by_alias=True)
+def get_job(job_id: str, task_result: bool = False) -> dict[str, object]:
+    job = _service_instance().get_job(job_id)
+    return job.task_result() if task_result else job.model_dump(mode="json", by_alias=True)
 
 
 @mcp.tool()
@@ -81,6 +82,17 @@ def get_artifact(job_id: str, artifact_id: str) -> dict[str, object]:
 @mcp.tool()
 def review_candidates(job_id: str, decisions: dict) -> dict[str, object]:
     return _service_instance().review_candidates(job_id, decisions)
+
+
+@mcp.tool()
+def repair_shots(job_id: str, shot_ids: Optional[list[str]] = None) -> dict[str, object]:
+    """Re-render failed shots from the current checkpoint or force selected IDs in a new version."""
+    return _service_instance().repair_shots(job_id, shot_ids)
+
+
+@mcp.tool()
+def learn_camera_preference(job_ids: list[str], owner: str) -> dict[str, object]:
+    return _service_instance().learn_camera_preference(job_ids, owner)
 
 
 @mcp.tool()
