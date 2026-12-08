@@ -65,7 +65,7 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
             for action in ("Static", "Follow", "Reveal")
             if re.search(rf"\b{action.casefold()}\b", normalized_task)
         ),
-        "Follow",
+        preferences.get("learned_camera_action", "Follow"),
     )
     if "camera_action" in preferences:
         requested_action = str(preferences["camera_action"]).casefold()

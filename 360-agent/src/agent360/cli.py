@@ -4,6 +4,7 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import Optional
 
 import typer
 
@@ -46,6 +47,7 @@ def edit_command(
     individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
     highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
     include_uep: bool = typer.Option(False, "--uep"),
+    camera_profile: Path = typer.Option(None, "--camera-profile", exists=True),
 ) -> None:
     service = _job_service()
     output = OutputTarget(
@@ -55,7 +57,17 @@ def edit_command(
         target_duration_seconds=target_duration_seconds,
         include_uep=include_uep,
     )
-    job = service.submit(str(source), task, output=output)
+    preferences = {}
+    if camera_profile is not None:
+        document = json.loads(camera_profile.read_text(encoding="utf-8"))
+        if not isinstance(document, dict) or not isinstance(document.get("owner"), str) or not document["owner"].strip():
+            raise typer.BadParameter("camera profile needs a named owner")
+        action = document.get("camera_action")
+        if action is not None:
+            if action not in ("Static", "Follow", "Reveal"):
+                raise typer.BadParameter("invalid camera action in profile")
+            preferences["learned_camera_action"] = action
+    job = service.submit(str(source), task, preferences=preferences, output=output)
     typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
     while True:
         current = service.get_job(job.job_id)
@@ -68,8 +80,12 @@ def edit_command(
 
 
 @app.command("job")
-def job_command(job_id: str) -> None:
-    typer.echo(_job_service().get_job(job_id).model_dump_json(by_alias=True, indent=2))
+def job_command(job_id: str, task_result: bool = typer.Option(False, "--task-result")) -> None:
+    job = _job_service().get_job(job_id)
+    if task_result:
+        typer.echo(json.dumps(job.task_result(), ensure_ascii=False, indent=2))
+    else:
+        typer.echo(job.model_dump_json(by_alias=True, indent=2))
 
 
 @app.command("cancel")
@@ -77,9 +93,31 @@ def cancel_command(job_id: str) -> None:
     typer.echo(_job_service().cancel_job(job_id).model_dump_json(by_alias=True, indent=2))
 
 
+@app.command("repair-shots")
+def repair_shots_command(job_id: str, shot_ids: Optional[list[str]] = typer.Argument(None)) -> None:
+    """Repair failed shots from the current checkpoint or force specified shots."""
+    try:
+        result = _job_service().repair_shots(job_id, shot_ids or None)
+    except (ValueError, KeyError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+    if result["status"] != "DELIVERED":
+        raise typer.Exit(code=1)
+
+
 @app.command("artifact")
 def artifact_command(job_id: str, artifact_id: str) -> None:
     typer.echo(_job_service().get_artifact(job_id, artifact_id).model_dump_json(by_alias=True, indent=2))
+
+
+@app.command("learn-camera")
+def learn_camera_command(job_ids: list[str] = typer.Argument(...),
+                         owner: str = typer.Option(..., "--owner")) -> None:
+    try:
+        result = _job_service().learn_camera_preference(job_ids, owner)
+    except (ValueError, KeyError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 @app.command("mcp")

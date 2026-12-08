@@ -2,6 +2,7 @@ import json
 
 from typer.testing import CliRunner
 
+from uep import __version__
 from uep.cli import app
 
 
@@ -12,7 +13,7 @@ def test_release_version():
     result = runner.invoke(app, ["version"])
 
     assert result.exit_code == 0
-    assert result.stdout.strip() == "1.5.2"
+    assert result.stdout.strip() == __version__
 
 
 def test_inspect_marks_private_camera_backend_unchecked(tmp_path):

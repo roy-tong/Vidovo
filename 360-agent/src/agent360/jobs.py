@@ -70,6 +70,50 @@ class JobManifest(JobModel):
     cancel_requested: bool = False
     error: Optional[str] = None
 
+    def task_result(self) -> dict:
+        """Project verified job state without treating rendering as adoption."""
+        available = [item for item in self.artifacts if item.status == "AVAILABLE" and item.uri]
+        evidence = list(dict.fromkeys([item.uri for item in available] + self.receipt_refs))
+        completed = [f"已生成 {item.kind} 工件（{item.artifact_id}）" for item in available]
+        scope = self.mode
+        resume = f"vidovo job {self.job_id} --task-result"
+        detail = f"当前步骤：{self.current_stage}"
+        status = "running"
+        missing = []
+        action = {"kind": "command", "command": resume,
+                  "description": "重新读取任务状态。", "requires_user": False}
+        if self.status == "DELIVERED":
+            status = "partial_result" if completed or evidence else "waiting_external"
+            detail = ("候选镜头已交付，采用结果待记录。" if self.mode == "discovery"
+                      else "工程交付已结束，成片质量和采用结果待验收。")
+            action = {"kind": "instruction", "description": detail, "requires_user": True}
+            missing.append({"code": "business_acceptance_pending", "detail": detail,
+                            "scope": scope, "blocking": True})
+        elif self.status in ("PARTIAL", "BLOCKED", "FAILED", "CANCELLED"):
+            if self.status == "PARTIAL" and (completed or evidence):
+                status = "partial_result"
+            elif self.status == "BLOCKED":
+                status = "waiting_external"
+            else:
+                status = "unable_to_complete"
+            detail = self.error or {
+                "PARTIAL": "仍有请求的输出待生成。",
+                "BLOCKED": "当前步骤需要可用的输入或运行环境。",
+                "FAILED": "当前步骤失败。",
+                "CANCELLED": "任务已取消。",
+            }[self.status]
+            missing.append({"code": self.status.lower(), "detail": detail,
+                            "scope": scope, "blocking": True})
+            action = {"kind": "instruction",
+                      "description": "核对所需输出和任务范围后，提交对应的新任务。",
+                      "requires_user": True}
+        return {
+            "schema": "ovo.task-result/1", "task_id": self.job_id, "product": "vidovo",
+            "status": status, "completed": completed, "observations": [detail],
+            "evidence_refs": evidence, "missing_conditions": missing,
+            "next_actions": [action], "user_decision_required": False, "resume_ref": resume,
+        }
+
 
 def submit_edit_job(
     source_directory: str,
