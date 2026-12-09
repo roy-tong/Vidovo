@@ -450,3 +450,93 @@ def test_a_really_killed_runner_is_detected_on_next_service_start(tmp_path):
     assert interrupted.stage_refs["previous_stage"] == "RENDER"
     assert service.recovery_check("job_killed")["can_resume"] is True
     service.close()
+
+
+def test_pid_reuse_with_a_different_start_marker_is_interrupted(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_reused_pid", pid=os.getpid())
+    runner = storage / "job_reused_pid" / "runner.json"
+    document = json.loads(runner.read_text(encoding="utf-8"))
+    document["process_start"] = "a different process start time"
+    runner.write_text(json.dumps(document), encoding="utf-8")
+    service = JobService(storage, executor)
+    assert service.get_job("job_reused_pid").status == "INTERRUPTED"
+    service.close()
+
+
+def test_job_write_keeps_the_previous_file_when_replace_fails(tmp_path, monkeypatch):
+    service = JobService(tmp_path / "runtime", lambda *args: {"status": "DELIVERED"})
+    job = JobManifest(job_id="job_atomic", source_directory=str(tmp_path), task="test")
+    service._write(job)
+    target = tmp_path / "runtime" / "job_atomic" / "job.json"
+    before = target.read_text(encoding="utf-8")
+
+    import agent360.runtime as runtime_module
+    original_replace = runtime_module.os.replace
+
+    def fail_replace(source, destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(runtime_module.os, "replace", fail_replace)
+    job.status = "RUNNING"
+    with __import__("pytest").raises(OSError):
+        service._write(job)
+    assert target.read_text(encoding="utf-8") == before
+    assert not list((tmp_path / "runtime" / "job_atomic").glob(".job.json.*.tmp"))
+    monkeypatch.setattr(runtime_module.os, "replace", original_replace)
+    service.close()
+
+
+def test_killed_render_process_resumes_without_losing_partial_output(tmp_path):
+    storage = tmp_path / "runtime"
+    script = r"""
+import sys, time
+from pathlib import Path
+from agent360.jobs import ArtifactRef
+from agent360.runtime import JobService
+root = Path(sys.argv[1])
+def executor(job, workspace, cancelled, report):
+    workspace.mkdir(parents=True, exist_ok=True)
+    (workspace / "partial.mp4").write_bytes(b"partial-render")
+    report("RENDER", 0.5)
+    time.sleep(60)
+    return {"status": "DELIVERED", "artifacts": [
+        ArtifactRef(artifact_id="reel", kind="mp4", uri=str(workspace / "partial.mp4"))]}
+service = JobService(root, executor)
+source = root / "source"
+source.mkdir(parents=True, exist_ok=True)
+job = service.submit(str(source), "render")
+print(job.job_id, flush=True)
+time.sleep(60)
+"""
+    process = subprocess.Popen([sys.executable, "-c", script, str(storage)],
+                               stdout=subprocess.PIPE, text=True)
+    job_id = process.stdout.readline().strip()
+    assert job_id
+    partial = storage / job_id / "partial.mp4"
+    deadline = time.monotonic() + 10
+    while (not partial.is_file() or json.loads((storage / job_id / "job.json").read_text())
+           .get("status") != "RUNNING") and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert partial.read_bytes() == b"partial-render"
+    process.kill()
+    process.wait(timeout=5)
+
+    def fast_executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": [
+            ArtifactRef(artifact_id="reel", kind="mp4", uri=str(workspace / "partial.mp4"))]}
+
+    service = JobService(storage, fast_executor)
+    interrupted = service.get_job(job_id)
+    assert interrupted.status == "INTERRUPTED"
+    result = service.recover_job(job_id, "resume")
+    assert result["action"] == "resume"
+    deadline = time.monotonic() + 10
+    while service.get_job(job_id).status not in {"DELIVERED", "PARTIAL", "FAILED", "BLOCKED"}             and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert service.get_job(job_id).status == "DELIVERED"
+    assert partial.read_bytes() == b"partial-render"
+    service.close()

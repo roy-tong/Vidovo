@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import threading
+import uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -34,7 +36,18 @@ class JobService:
         return self._job_directory(job_id) / "runner.json"
 
     @staticmethod
-    def _pid_alive(pid: int) -> bool:
+    def _process_start_marker(pid: int) -> str:
+        """Best-effort process start marker to detect PID reuse."""
+        try:
+            completed = subprocess.run(
+                ["ps", "-o", "lstart=", "-p", str(pid)],
+                capture_output=True, text=True, timeout=2, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return " ".join(completed.stdout.split())
+
+    @classmethod
+    def _pid_alive(cls, pid: int, start_marker: str = "") -> bool:
         if pid <= 0:
             return False
         try:
@@ -43,6 +56,10 @@ class JobService:
             return False
         except PermissionError:
             return True
+        if start_marker:
+            current = cls._process_start_marker(pid)
+            if current and current != start_marker:
+                return False
         return True
 
     def _recover_stale_running(self) -> None:
@@ -66,8 +83,10 @@ class JobService:
             owner_alive = False
             if runner.is_file():
                 try:
-                    pid = int(json.loads(runner.read_text(encoding="utf-8")).get("pid") or 0)
-                    owner_alive = self._pid_alive(pid)
+                    runner_doc = json.loads(runner.read_text(encoding="utf-8"))
+                    pid = int(runner_doc.get("pid") or 0)
+                    owner_alive = self._pid_alive(
+                        pid, str(runner_doc.get("process_start") or ""))
                 except (ValueError, TypeError, json.JSONDecodeError, OSError):
                     owner_alive = False
             if owner_alive:
@@ -88,9 +107,28 @@ class JobService:
     def _write(self, job: JobManifest) -> None:
         directory = self._job_directory(job.job_id)
         directory.mkdir(parents=True, exist_ok=True)
-        directory.joinpath("job.json").write_text(
-            job.model_dump_json(by_alias=True, indent=2), encoding="utf-8"
-        )
+        target = directory / "job.json"
+        temporary = directory / (".job.json.%s.tmp" % uuid.uuid4().hex)
+        try:
+            with temporary.open("w", encoding="utf-8") as stream:
+                stream.write(job.model_dump_json(by_alias=True, indent=2))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+            try:
+                directory_fd = os.open(directory, os.O_DIRECTORY)
+            except (AttributeError, OSError):
+                directory_fd = None
+            if directory_fd is not None:
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+        finally:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
         with self._lock:
             self._jobs[job.job_id] = job
 
@@ -123,8 +161,11 @@ class JobService:
             return
         runner = self._runner_path(job_id)
         runner.parent.mkdir(parents=True, exist_ok=True)
+        pid = os.getpid()
         runner.write_text(json.dumps({
-            "pid": os.getpid(),
+            "pid": pid,
+            "process_start": self._process_start_marker(pid),
+            "instance_token": uuid.uuid4().hex,
             "started_at": datetime.now(timezone.utc).isoformat(),
         }), encoding="utf-8")
         self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)

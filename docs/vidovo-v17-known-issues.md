@@ -14,7 +14,7 @@
 
 - `RUNNING` Job 的 `runner.json` 记录 owner PID；进程消失后，下一次 `JobService` 启动会把 Job 标记为 `INTERRUPTED`。
 - `--recovery` 只读；`--recover` 可 resume、repair-ready、blocked 或 wait。
-- 已用真实子进程 `kill -9` 验证 dead-owner 识别和 `INTERRUPTED` 标记；尚未单独演练“渲染进行中 kill -9，再由新进程恢复”的端到端场景。
+- 已用真实子进程 `kill -9` 和合成渲染进程验证 dead-owner 识别、`INTERRUPTED` 标记与 resume 保留 partial 输出；完整 UEP/长素材编码中途 kill -9 再跨主机恢复仍是外部演练。
 - `resume` 会从头重跑任务，不是字节级断点续渲；`repair` 只标记工程可修复，实际修复仍需 `repair-shots`。
 
 ## 3. `ovo.task-result/1` 的状态边界
