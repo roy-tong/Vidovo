@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional
 
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget, ResourceBudget, submit_edit_job
+from agent360 import telemetry as ovo_telemetry
 
 JobExecutor = Callable[[JobManifest, Path, Callable[[], bool], Callable[[str, float], None]], dict]
 
@@ -103,6 +104,12 @@ class JobService:
                 pass
             with self._lock:
                 self._jobs[job.job_id] = job
+            ovo_telemetry.emit(
+                "job.interrupted", task_id=job.job_id, run_id=job.job_id,
+                status="blocked", error_code="process_interrupted",
+                product_status="interrupted", product_event="video.job.interrupted",
+                details={"mode": job.mode, "stage_id": job.current_stage.lower(),
+                         "reason_code": "process_interrupted"})
 
     def _write(self, job: JobManifest) -> None:
         directory = self._job_directory(job.job_id)
@@ -145,14 +152,84 @@ class JobService:
         job.mode = mode
         job.stage_refs["workspace"] = str(self._job_directory(job.job_id))
         self._write(job)
+        ovo_telemetry.emit(
+            "job.submitted", task_id=job.job_id, run_id=job.job_id, status="pending",
+            product_status="queued", product_event="video.job.submitted",
+            details={"mode": job.mode, "stage_id": "queued"})
         self.pool.submit(self._run, job.job_id)
         return job
 
     def _update(self, job_id: str, **changes) -> None:
         job = self.get_job(job_id)
+        previous_status = job.status
+        previous_stage = job.current_stage
         for key, value in changes.items():
             setattr(job, key, value)
         self._write(job)
+        self._emit_transition(job, previous_status, previous_stage)
+
+    def _emit_transition(self, job: JobManifest, previous_status: str,
+                         previous_stage: str) -> None:
+        """Project a state change; the job manifest remains authoritative."""
+        task_id = ovo_telemetry.safe_id(job.job_id)
+        details = {"mode": job.mode, "stage_id": str(job.current_stage or "unknown").lower()}
+        if job.status != previous_status:
+            if job.status == "RUNNING":
+                ovo_telemetry.emit(
+                    "job.started", task_id=task_id, run_id=task_id, status="pending",
+                    product_status="running", product_event="video.job.started",
+                    details=details)
+            elif job.status == "DELIVERED":
+                ovo_telemetry.emit(
+                    "job.delivered", task_id=task_id, run_id=task_id, status="completed",
+                    product_status="delivered_pending_acceptance",
+                    product_event="video.job.delivered",
+                    details={**details, "artifact_type": "video", "artifact_format": "mp4"})
+                ovo_telemetry.emit(
+                    "delivery.ready", task_id=task_id, run_id=task_id, status="pending",
+                    product_status="ready_for_acceptance",
+                    product_event="video.delivery.ready",
+                    details={**details, "artifact_type": "video", "artifact_format": "mp4"})
+            elif job.status == "PARTIAL":
+                ovo_telemetry.emit(
+                    "job.delivered", task_id=task_id, run_id=task_id,
+                    status="indeterminate", product_status="partial",
+                    product_event="video.job.delivered",
+                    details={**details, "artifact_type": "video", "artifact_format": "mp4",
+                             "reason_code": "partial_output"})
+            elif job.status == "INTERRUPTED":
+                ovo_telemetry.emit(
+                    "job.interrupted", task_id=task_id, run_id=task_id, status="blocked",
+                    error_code="process_interrupted", product_status="interrupted",
+                    product_event="video.job.interrupted",
+                    details={**details, "reason_code": "process_interrupted"})
+            elif job.status == "BLOCKED":
+                ovo_telemetry.emit(
+                    "job.failed", task_id=task_id, run_id=task_id, status="blocked",
+                    error_code="job_blocked", product_status="blocked",
+                    product_event="video.job.failed",
+                    details={**details, "reason_code": "job_blocked"})
+            elif job.status == "FAILED":
+                ovo_telemetry.emit(
+                    "job.failed", task_id=task_id, run_id=task_id, status="failed",
+                    error_code="job_failed", product_status="failed",
+                    product_event="video.job.failed",
+                    details={**details, "reason_code": "job_failed"})
+            elif job.status == "CANCELLED":
+                ovo_telemetry.emit(
+                    "job.failed", task_id=task_id, run_id=task_id, status="cancelled",
+                    product_status="cancelled", product_event="video.job.cancelled",
+                    details={**details, "reason_code": "cancelled"})
+        if job.current_stage != previous_stage and job.status == "RUNNING":
+            if previous_stage and previous_stage not in ("QUEUED", "RUNNING"):
+                ovo_telemetry.emit(
+                    "step.completed", task_id=task_id, run_id=task_id, status="completed",
+                    product_event="video.stage.completed",
+                    details={"stage_id": str(previous_stage).lower(), "phase": "stage"})
+            ovo_telemetry.emit(
+                "step.started", task_id=task_id, run_id=task_id, status="pending",
+                product_event="video.stage.started",
+                details={"stage_id": str(job.current_stage).lower(), "phase": "stage"})
 
     def _run(self, job_id: str) -> None:
         job = self.get_job(job_id)
@@ -220,6 +297,11 @@ class JobService:
         if job.status in ("QUEUED", "RUNNING"):
             job.status = "CANCELLED"
             job.current_stage = "CANCELLED"
+            ovo_telemetry.emit(
+                "job.failed", task_id=job.job_id, run_id=job.job_id, status="cancelled",
+                product_status="cancelled", product_event="video.job.cancelled",
+                details={"mode": job.mode, "stage_id": "cancelled",
+                         "reason_code": "cancelled"})
         self._write(job)
         return job
 
@@ -302,6 +384,10 @@ class JobService:
             job.stage_refs.pop("previous_stage", None)
             job.stage_refs["recovery_action"] = "resume"
             self._write(job)
+            ovo_telemetry.emit(
+                "job.recovered", task_id=job_id, run_id=job_id, status="pending",
+                product_status="resumed", product_event="video.job.recovered",
+                details={"mode": job.mode, "stage_id": "queued", "reason_code": "resume"})
             self.pool.submit(self._run, job_id)
         elif resolved == "repair":
             if not report["can_repair"]:
@@ -310,12 +396,23 @@ class JobService:
             job.current_stage = "RECOVERY_REPAIR"
             job.stage_refs["recovery_action"] = "repair"
             self._write(job)
+            ovo_telemetry.emit(
+                "job.recovered", task_id=job_id, run_id=job_id, status="pending",
+                product_status="repair_ready", product_event="video.job.recovered",
+                details={"mode": job.mode, "stage_id": "recovery_repair",
+                         "reason_code": "repair"})
         elif resolved == "blocked":
             job.status = "BLOCKED"
             job.current_stage = "RECOVERY_BLOCKED"
             job.error = ("recovery blocked: source directory is missing and no readable "
                          "project checkpoint is available")
             self._write(job)
+            ovo_telemetry.emit(
+                "job.recovered", task_id=job_id, run_id=job_id, status="blocked",
+                error_code="recovery_blocked", product_status="blocked",
+                product_event="video.job.recovery_blocked",
+                details={"mode": job.mode, "stage_id": "recovery_blocked",
+                         "reason_code": "blocked"})
         else:
             raise ValueError("recovery could not choose an action")
         return {"schema": "vidovo.job-recovery-result/1", "job_id": job_id,
@@ -423,6 +520,11 @@ class JobService:
                                         repair_shot_ids=frozenset(shot_ids))
         if result["status"] == "DELIVERED":
             self._write(revised)
+            ovo_telemetry.emit(
+                "capability.completed", task_id=job_id, run_id=job_id, status="completed",
+                product_event="video.shots.repaired",
+                details={"stage_id": "repair", "repaired_count": len(shot_ids),
+                         "artifact_type": "video"})
         return result
 
     def learn_camera_preference(self, job_ids: list[str], owner: str) -> dict:

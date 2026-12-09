@@ -153,6 +153,14 @@ def reframe_shot(project_path: str, shot_id: str, camera: dict) -> dict[str, obj
 
 
 def run() -> None:
+    try:
+        from agent360 import telemetry as _telemetry
+        _telemetry.set_entrypoint("mcp")
+        _telemetry.emit("product.invoked", status="pending",
+                        product_event="mcp.server.started",
+                        details={"phase": "startup"})
+    except Exception:
+        pass
     mcp.run(transport="stdio")
 
 
