@@ -1,9 +1,31 @@
 import json
+import os
 import time
 from pathlib import Path
 
-from agent360.jobs import ArtifactRef
+import pytest
+
+from agent360.jobs import ArtifactRef, JobManifest
 from agent360.runtime import JobService
+
+
+def _persist_running_job(storage, tmp_path, *, job_id="job_interrupted", pid=999999,
+                          source=True, project_path=None, mode="edit"):
+    source_dir = tmp_path / "source"
+    if source:
+        source_dir.mkdir(exist_ok=True)
+    job = JobManifest(
+        job_id=job_id, source_directory=str(source_dir), task="test",
+        status="RUNNING", current_stage="RENDER", mode=mode,
+    )
+    if project_path:
+        job.stage_refs["project_path"] = str(project_path)
+    directory = storage / job_id
+    directory.mkdir(parents=True)
+    (directory / "job.json").write_text(
+        job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    (directory / "runner.json").write_text(json.dumps({"pid": pid}), encoding="utf-8")
+    return job
 
 
 def test_job_persists_delivered_artifacts(tmp_path):
@@ -178,3 +200,211 @@ def test_failed_edit_review_does_not_mark_active_job_reviewed(tmp_path, monkeypa
 
     assert result["status"] == "PARTIAL"
     assert service.get_job(job.job_id).model_dump(mode="json", by_alias=True) == before
+
+
+def test_dead_running_job_becomes_interrupted_and_can_resume(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path)
+    service = JobService(storage, executor)
+    interrupted = service.get_job("job_interrupted")
+    assert interrupted.status == "INTERRUPTED"
+    assert interrupted.stage_refs["previous_stage"] == "RENDER"
+    check = service.recovery_check("job_interrupted")
+    assert check["can_resume"] is True
+    assert check["recommended_action"] == "resume"
+    result = service.recover_job("job_interrupted", "resume")
+    assert result["action"] == "resume"
+    deadline = time.monotonic() + 5
+    terminal = {"DELIVERED", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED"}
+    while service.get_job("job_interrupted").status not in terminal and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert service.get_job("job_interrupted").status == "DELIVERED"
+    service.close()
+
+
+def test_live_runner_keeps_the_job_running(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_live", pid=os.getpid())
+    service = JobService(storage, executor)
+    assert service.get_job("job_live").status == "RUNNING"
+    assert service.recovery_check("job_live")["owner_alive"] is True
+    service.close()
+
+
+def test_recovery_marks_a_saved_project_repair_ready(tmp_path, monkeypatch):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    class FakeProject:
+        @classmethod
+        def open(cls, path):
+            return cls()
+
+        def read_extension(self, namespace, name):
+            return {"shot_results": [
+                {"shot_id": "shot_1", "render_status": "FAILED"},
+                {"shot_id": "shot_2", "render_status": "DONE"},
+            ]}
+
+    monkeypatch.setattr("uep.project.UEPProject.open", FakeProject.open)
+    project_path = tmp_path / "project.uep"
+    project_path.write_text("{}", encoding="utf-8")
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_repair", project_path=project_path)
+    service = JobService(storage, executor)
+    check = service.recovery_check("job_repair")
+    assert check["can_repair"] is True
+    assert check["failed_shots"] == ["shot_1"]
+    result = service.recover_job("job_repair", "auto")
+    assert result["action"] == "repair"
+    assert service.get_job("job_repair").status == "PARTIAL"
+    assert service.get_job("job_repair").current_stage == "RECOVERY_REPAIR"
+    service.close()
+
+
+def test_recovery_blocks_when_neither_source_nor_project_exists(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "DELIVERED", "artifacts": []}
+
+    storage = tmp_path / "runtime"
+    _persist_running_job(storage, tmp_path, job_id="job_blocked", source=False)
+    service = JobService(storage, executor)
+    result = service.recover_job("job_blocked", "auto")
+    assert result["action"] == "blocked"
+    assert service.get_job("job_blocked").status == "BLOCKED"
+    service.close()
+
+
+def test_interrupted_task_result_names_the_recovery_command(tmp_path):
+    job = JobManifest(job_id="job_task", source_directory=str(tmp_path),
+                      task="test", status="INTERRUPTED", current_stage="INTERRUPTED",
+                      error="process_interrupted")
+    result = job.task_result()
+    assert result["status"] == "unable_to_complete"
+    assert result["next_actions"][0]["command"].endswith("--recover --action auto")
+
+
+def _persist_job(storage, tmp_path, *, job_id, status="DELIVERED", reviewed=True,
+                 mode="edit", project_name=None):
+    job = JobManifest(
+        job_id=job_id, source_directory=str(tmp_path / "source"), task="test",
+        status=status, current_stage=status, mode=mode,
+    )
+    if reviewed:
+        job.stage_refs["reviewed"] = "true"
+    if project_name:
+        project = tmp_path / f"{project_name}.uep"
+        project.write_text("{}", encoding="utf-8")
+        job.stage_refs["project_path"] = str(project)
+    directory = storage / job_id
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "job.json").write_text(
+        job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    return job
+
+
+def _candidate(action, *, selected=True, status="HUMAN_VERIFIED"):
+    return {"plan": {"camera_action": action, "status": status}, "selected": selected}
+
+
+def _fake_projects(monkeypatch, projects):
+    class FakeProject:
+        def __init__(self, candidates):
+            self.candidates = candidates
+
+        @classmethod
+        def open(cls, path):
+            return cls(projects[str(path)])
+
+        def read_extension(self, namespace, name):
+            return {"candidates": self.candidates}
+
+    monkeypatch.setattr("uep.project.UEPProject.open", FakeProject.open)
+
+
+def _service(tmp_path):
+    return JobService(tmp_path / "runtime", lambda *args: {"status": "DELIVERED"})
+
+
+def test_learn_camera_requires_two_reviewed_delivered_jobs_and_named_owner(tmp_path):
+    service = _service(tmp_path)
+    _persist_job(service.storage_root, tmp_path, job_id="job_a", project_name="a")
+    _persist_job(service.storage_root, tmp_path, job_id="job_b", project_name="b",
+                 reviewed=False)
+
+    with pytest.raises(ValueError, match="at least two"):
+        service.learn_camera_preference(["job_a"], "editor")
+    with pytest.raises(ValueError, match="named owner"):
+        service.learn_camera_preference(["job_a", "job_b"], " ")
+    with pytest.raises(ValueError, match="requires a delivered, reviewed edit"):
+        service.learn_camera_preference(["job_b", "job_a"], "editor")
+    service.close()
+
+
+def test_learn_camera_counts_only_selected_human_verified_single_action_jobs(tmp_path, monkeypatch):
+    service = _service(tmp_path)
+    projects = {}
+    for job_id, candidates in {
+        "job_a": [_candidate("Follow"), _candidate("Static", selected=False)],
+        "job_b": [_candidate("Follow", status="INFERRED")],
+        "job_c": [_candidate("Follow"), _candidate("Reveal")],
+        "job_d": [_candidate("Static")],
+    }.items():
+        _persist_job(service.storage_root, tmp_path, job_id=job_id, project_name=job_id)
+        projects[str(tmp_path / f"{job_id}.uep")] = candidates
+    _fake_projects(monkeypatch, projects)
+
+    result = service.learn_camera_preference(
+        ["job_a", "job_b", "job_c", "job_d"], "editor")
+    assert result["owner"] == "editor"
+    assert result["camera_action"] is None
+    assert result["examples"] == [
+        {"job_id": "job_a", "camera_action": "Follow"},
+        {"job_id": "job_d", "camera_action": "Static"},
+    ]
+
+    # A second Follow vote gives Follow a strict lead; the mixed job still contributes nothing.
+    _persist_job(service.storage_root, tmp_path, job_id="job_e", project_name="job_e")
+    projects[str(tmp_path / "job_e.uep")] = [_candidate("Follow")]
+    result = service.learn_camera_preference(
+        ["job_a", "job_b", "job_c", "job_d", "job_e"], "editor")
+    assert result["camera_action"] == "Follow"
+    assert result["examples"] == [
+        {"job_id": "job_a", "camera_action": "Follow"},
+        {"job_id": "job_d", "camera_action": "Static"},
+        {"job_id": "job_e", "camera_action": "Follow"},
+    ]
+    service.close()
+
+
+def test_learn_camera_requires_a_strict_lead_between_actions(tmp_path, monkeypatch):
+    service = _service(tmp_path)
+    projects = {}
+    for job_id, action in {
+        "job_follow_1": "Follow", "job_follow_2": "Follow",
+        "job_static_1": "Static", "job_static_2": "Static",
+    }.items():
+        _persist_job(service.storage_root, tmp_path, job_id=job_id, project_name=job_id)
+        projects[str(tmp_path / f"{job_id}.uep")] = [_candidate(action)]
+    _fake_projects(monkeypatch, projects)
+
+    result = service.learn_camera_preference(
+        ["job_follow_1", "job_follow_2", "job_static_1", "job_static_2"], "editor")
+    assert result["camera_action"] is None
+    service.close()
+
+
+def test_learn_camera_rejects_non_edit_or_missing_project_jobs(tmp_path):
+    service = _service(tmp_path)
+    _persist_job(service.storage_root, tmp_path, job_id="job_discovery", mode="discovery",
+                 project_name="d")
+    _persist_job(service.storage_root, tmp_path, job_id="job_no_project")
+    with pytest.raises(ValueError, match="requires a delivered, reviewed edit"):
+        service.learn_camera_preference(["job_discovery", "job_no_project"], "editor")
+    service.close()

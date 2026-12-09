@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
@@ -20,12 +22,68 @@ class JobService:
         self.pool = ThreadPoolExecutor(max_workers=workers)
         self._jobs: Dict[str, JobManifest] = {}
         self._lock = threading.Lock()
+        self._recover_stale_running()
 
     def _job_directory(self, job_id: str) -> Path:
         return self.storage_root / job_id
 
     def _job_path(self, job_id: str) -> Path:
         return self._job_directory(job_id) / "job.json"
+
+    def _runner_path(self, job_id: str) -> Path:
+        return self._job_directory(job_id) / "runner.json"
+
+    @staticmethod
+    def _pid_alive(pid: int) -> bool:
+        if pid <= 0:
+            return False
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    def _recover_stale_running(self) -> None:
+        """Mark RUNNING jobs whose owning process is gone as INTERRUPTED.
+
+        A live runner is left alone: another process may share this runtime
+        directory. Recovery never re-runs work on startup; it only records the
+        interruption so the caller can resume or repair deliberately.
+        """
+        for directory in sorted(self.storage_root.iterdir()):
+            if not directory.is_dir() or not (directory / "job.json").is_file():
+                continue
+            try:
+                job = JobManifest.model_validate_json(
+                    (directory / "job.json").read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if job.status != "RUNNING":
+                continue
+            runner = directory / "runner.json"
+            owner_alive = False
+            if runner.is_file():
+                try:
+                    pid = int(json.loads(runner.read_text(encoding="utf-8")).get("pid") or 0)
+                    owner_alive = self._pid_alive(pid)
+                except (ValueError, TypeError, json.JSONDecodeError, OSError):
+                    owner_alive = False
+            if owner_alive:
+                continue
+            job.stage_refs["previous_stage"] = job.current_stage
+            job.status = "INTERRUPTED"
+            job.current_stage = "INTERRUPTED"
+            job.error = "process_interrupted: the owning process exited while the job was RUNNING"
+            directory.joinpath("job.json").write_text(
+                job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+            try:
+                runner.unlink()
+            except FileNotFoundError:
+                pass
+            with self._lock:
+                self._jobs[job.job_id] = job
 
     def _write(self, job: JobManifest) -> None:
         directory = self._job_directory(job.job_id)
@@ -63,6 +121,12 @@ class JobService:
         if job.cancel_requested:
             self._update(job_id, status="CANCELLED", current_stage="CANCELLED", progress=0)
             return
+        runner = self._runner_path(job_id)
+        runner.parent.mkdir(parents=True, exist_ok=True)
+        runner.write_text(json.dumps({
+            "pid": os.getpid(),
+            "started_at": datetime.now(timezone.utc).isoformat(),
+        }), encoding="utf-8")
         self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
         try:
             from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
@@ -91,6 +155,11 @@ class JobService:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
             else:
                 self._update(job_id, status="FAILED", current_stage="FAILED", error=str(error))
+        finally:
+            try:
+                runner.unlink()
+            except FileNotFoundError:
+                pass
 
     def get_job(self, job_id: str) -> JobManifest:
         with self._lock:
@@ -112,6 +181,105 @@ class JobService:
             job.current_stage = "CANCELLED"
         self._write(job)
         return job
+
+    def recovery_check(self, job_id: str) -> dict:
+        """Read-only check: what can safely resume, repair or block."""
+        from agent360.spatial.workflows import NAMESPACE
+        from uep.project import UEPProject
+
+        job = self.get_job(job_id)
+        if job.status not in ("INTERRUPTED", "RUNNING"):
+            raise ValueError(f"recovery check requires an interrupted job; current status is {job.status}")
+        owner_alive = False
+        runner = self._runner_path(job_id)
+        if runner.is_file():
+            try:
+                owner_alive = self._pid_alive(
+                    int(json.loads(runner.read_text(encoding="utf-8")).get("pid") or 0))
+            except (ValueError, TypeError, json.JSONDecodeError, OSError):
+                owner_alive = False
+        source_exists = Path(job.source_directory).exists()
+        project_path = Path(job.stage_refs.get("project_path") or "")
+        project_exists = bool(job.stage_refs.get("project_path")) and project_path.is_file()
+        failed_shots = []
+        checkpoint_error = None
+        if project_exists:
+            try:
+                project = UEPProject.open(project_path)
+                checkpoint = project.read_extension(NAMESPACE, "shot_plans")
+                failed_shots = [row.get("shot_id") for row in checkpoint.get("shot_results", [])
+                                if row.get("render_status") == "FAILED" and row.get("shot_id")]
+            except Exception as error:  # a broken checkpoint is reported, not hidden
+                checkpoint_error = str(error)
+        can_resume = source_exists and not owner_alive
+        can_repair = (job.mode == "edit" and project_exists and not owner_alive
+                      and checkpoint_error is None)
+        if owner_alive:
+            recommended = "wait"
+        elif can_repair:
+            recommended = "repair"
+        elif can_resume:
+            recommended = "resume"
+        else:
+            recommended = "blocked"
+        return {
+            "schema": "vidovo.job-recovery/1", "job_id": job.job_id,
+            "status": job.status, "owner_alive": owner_alive,
+            "previous_stage": job.stage_refs.get("previous_stage", ""),
+            "source_exists": source_exists, "project_exists": project_exists,
+            "checkpoint_error": checkpoint_error, "failed_shots": failed_shots,
+            "available_artifacts": [item.artifact_id for item in job.artifacts
+                                    if item.status == "AVAILABLE" and item.uri],
+            "can_resume": can_resume, "can_repair": can_repair,
+            "recommended_action": recommended,
+            "boundary": "恢复检查只读；继续会从头重跑该任务，修复只重建指定镜头，既不代表质量验收也不代表用户接受。",
+        }
+
+    def recover_job(self, job_id: str, action: str = "auto") -> dict:
+        """Move an interrupted job to resume, repair-ready or blocked."""
+        job = self.get_job(job_id)
+        if job.status == "RUNNING":
+            self._recover_stale_running()
+            job = self.get_job(job_id)
+        if job.status != "INTERRUPTED":
+            raise ValueError(f"recover requires an interrupted job; current status is {job.status}")
+        report = self.recovery_check(job_id)
+        if action not in ("auto", "resume", "repair", "blocked", "wait"):
+            raise ValueError("recovery action must be auto, resume, repair, blocked or wait")
+        resolved = report["recommended_action"] if action == "auto" else action
+        if resolved == "wait":
+            return {"schema": "vidovo.job-recovery-result/1", "job_id": job_id,
+                    "action": "wait", "status": job.status, "check": report,
+                    "boundary": report["boundary"]}
+        if resolved == "resume":
+            if not report["can_resume"]:
+                raise ValueError("resume is not safe: the source directory is missing")
+            job.error = None
+            job.status = "QUEUED"
+            job.current_stage = "QUEUED"
+            job.progress = 0
+            job.stage_refs.pop("previous_stage", None)
+            job.stage_refs["recovery_action"] = "resume"
+            self._write(job)
+            self.pool.submit(self._run, job_id)
+        elif resolved == "repair":
+            if not report["can_repair"]:
+                raise ValueError("repair is not available: a readable project checkpoint is required")
+            job.status = "PARTIAL"
+            job.current_stage = "RECOVERY_REPAIR"
+            job.stage_refs["recovery_action"] = "repair"
+            self._write(job)
+        elif resolved == "blocked":
+            job.status = "BLOCKED"
+            job.current_stage = "RECOVERY_BLOCKED"
+            job.error = ("recovery blocked: source directory is missing and no readable "
+                         "project checkpoint is available")
+            self._write(job)
+        else:
+            raise ValueError("recovery could not choose an action")
+        return {"schema": "vidovo.job-recovery-result/1", "job_id": job_id,
+                "action": resolved, "status": self.get_job(job_id).status,
+                "check": report, "boundary": report["boundary"]}
 
     def get_artifact(self, job_id: str, artifact_id: str) -> ArtifactRef:
         job = self.get_job(job_id)
@@ -193,6 +361,10 @@ class JobService:
         from uep.project import UEPProject
 
         job = self.get_job(job_id)
+        if job.status == "INTERRUPTED":
+            raise ValueError("run recovery first; an interrupted job cannot be repaired directly")
+        if job.status not in ("DELIVERED", "PARTIAL"):
+            raise ValueError(f"repair requires a delivered or partial job; current status is {job.status}")
         if job.mode != "edit" or not job.stage_refs.get("project_path"):
             raise ValueError("repair requires an edit job with a saved project")
         if shot_ids is None:
