@@ -3,6 +3,8 @@ import os
 import time
 from pathlib import Path
 
+import pytest
+
 from agent360.jobs import ArtifactRef, JobManifest
 from agent360.runtime import JobService
 
@@ -215,8 +217,9 @@ def test_dead_running_job_becomes_interrupted_and_can_resume(tmp_path):
     assert check["recommended_action"] == "resume"
     result = service.recover_job("job_interrupted", "resume")
     assert result["action"] == "resume"
-    deadline = time.monotonic() + 3
-    while service.get_job("job_interrupted").status == "QUEUED" and time.monotonic() < deadline:
+    deadline = time.monotonic() + 5
+    terminal = {"DELIVERED", "PARTIAL", "FAILED", "CANCELLED", "BLOCKED"}
+    while service.get_job("job_interrupted").status not in terminal and time.monotonic() < deadline:
         time.sleep(0.01)
     assert service.get_job("job_interrupted").status == "DELIVERED"
     service.close()
@@ -285,3 +288,123 @@ def test_interrupted_task_result_names_the_recovery_command(tmp_path):
     result = job.task_result()
     assert result["status"] == "unable_to_complete"
     assert result["next_actions"][0]["command"].endswith("--recover --action auto")
+
+
+def _persist_job(storage, tmp_path, *, job_id, status="DELIVERED", reviewed=True,
+                 mode="edit", project_name=None):
+    job = JobManifest(
+        job_id=job_id, source_directory=str(tmp_path / "source"), task="test",
+        status=status, current_stage=status, mode=mode,
+    )
+    if reviewed:
+        job.stage_refs["reviewed"] = "true"
+    if project_name:
+        project = tmp_path / f"{project_name}.uep"
+        project.write_text("{}", encoding="utf-8")
+        job.stage_refs["project_path"] = str(project)
+    directory = storage / job_id
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "job.json").write_text(
+        job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    return job
+
+
+def _candidate(action, *, selected=True, status="HUMAN_VERIFIED"):
+    return {"plan": {"camera_action": action, "status": status}, "selected": selected}
+
+
+def _fake_projects(monkeypatch, projects):
+    class FakeProject:
+        def __init__(self, candidates):
+            self.candidates = candidates
+
+        @classmethod
+        def open(cls, path):
+            return cls(projects[str(path)])
+
+        def read_extension(self, namespace, name):
+            return {"candidates": self.candidates}
+
+    monkeypatch.setattr("uep.project.UEPProject.open", FakeProject.open)
+
+
+def _service(tmp_path):
+    return JobService(tmp_path / "runtime", lambda *args: {"status": "DELIVERED"})
+
+
+def test_learn_camera_requires_two_reviewed_delivered_jobs_and_named_owner(tmp_path):
+    service = _service(tmp_path)
+    _persist_job(service.storage_root, tmp_path, job_id="job_a", project_name="a")
+    _persist_job(service.storage_root, tmp_path, job_id="job_b", project_name="b",
+                 reviewed=False)
+
+    with pytest.raises(ValueError, match="at least two"):
+        service.learn_camera_preference(["job_a"], "editor")
+    with pytest.raises(ValueError, match="named owner"):
+        service.learn_camera_preference(["job_a", "job_b"], " ")
+    with pytest.raises(ValueError, match="requires a delivered, reviewed edit"):
+        service.learn_camera_preference(["job_b", "job_a"], "editor")
+    service.close()
+
+
+def test_learn_camera_counts_only_selected_human_verified_single_action_jobs(tmp_path, monkeypatch):
+    service = _service(tmp_path)
+    projects = {}
+    for job_id, candidates in {
+        "job_a": [_candidate("Follow"), _candidate("Static", selected=False)],
+        "job_b": [_candidate("Follow", status="INFERRED")],
+        "job_c": [_candidate("Follow"), _candidate("Reveal")],
+        "job_d": [_candidate("Static")],
+    }.items():
+        _persist_job(service.storage_root, tmp_path, job_id=job_id, project_name=job_id)
+        projects[str(tmp_path / f"{job_id}.uep")] = candidates
+    _fake_projects(monkeypatch, projects)
+
+    result = service.learn_camera_preference(
+        ["job_a", "job_b", "job_c", "job_d"], "editor")
+    assert result["owner"] == "editor"
+    assert result["camera_action"] is None
+    assert result["examples"] == [
+        {"job_id": "job_a", "camera_action": "Follow"},
+        {"job_id": "job_d", "camera_action": "Static"},
+    ]
+
+    # A second Follow vote gives Follow a strict lead; the mixed job still contributes nothing.
+    _persist_job(service.storage_root, tmp_path, job_id="job_e", project_name="job_e")
+    projects[str(tmp_path / "job_e.uep")] = [_candidate("Follow")]
+    result = service.learn_camera_preference(
+        ["job_a", "job_b", "job_c", "job_d", "job_e"], "editor")
+    assert result["camera_action"] == "Follow"
+    assert result["examples"] == [
+        {"job_id": "job_a", "camera_action": "Follow"},
+        {"job_id": "job_d", "camera_action": "Static"},
+        {"job_id": "job_e", "camera_action": "Follow"},
+    ]
+    service.close()
+
+
+def test_learn_camera_requires_a_strict_lead_between_actions(tmp_path, monkeypatch):
+    service = _service(tmp_path)
+    projects = {}
+    for job_id, action in {
+        "job_follow_1": "Follow", "job_follow_2": "Follow",
+        "job_static_1": "Static", "job_static_2": "Static",
+    }.items():
+        _persist_job(service.storage_root, tmp_path, job_id=job_id, project_name=job_id)
+        projects[str(tmp_path / f"{job_id}.uep")] = [_candidate(action)]
+    _fake_projects(monkeypatch, projects)
+
+    result = service.learn_camera_preference(
+        ["job_follow_1", "job_follow_2", "job_static_1", "job_static_2"], "editor")
+    assert result["camera_action"] is None
+    service.close()
+
+
+def test_learn_camera_rejects_non_edit_or_missing_project_jobs(tmp_path):
+    service = _service(tmp_path)
+    _persist_job(service.storage_root, tmp_path, job_id="job_discovery", mode="discovery",
+                 project_name="d")
+    _persist_job(service.storage_root, tmp_path, job_id="job_no_project")
+    with pytest.raises(ValueError, match="requires a delivered, reviewed edit"):
+        service.learn_camera_preference(["job_discovery", "job_no_project"], "editor")
+    service.close()
