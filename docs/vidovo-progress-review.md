@@ -175,3 +175,18 @@ EVAL-001、ACTIVE-001、EVAL-002、COST-001、EVAL-003、DISC-003、PERF-001、P
 两次运行均为 `full_source_coverage=true`、`source_unchanged=true`、`h264_videotoolbox`，并生成 UEP、Proof Bundle、Premiere XML、Resolve OTIO 和 Review HTML。`editorial_qa` 与 `host_verification` 仍为 `UNCHECKED`。Reel 只有 2.4s / 2.2s 可用内容，未用补帧或重复镜头凑到 6s。这是 23–24 秒真实素材证据，不能外推为 10 分钟或 1 小时长素材能力。
 
 最终源码回归（2026-12-07）：**UEP 229 passed、Agent 306 passed**。全新非 editable wheel 环境：**UEP 229 passed、Agent 306 passed**。wheel 哈希、真实素材 Job 与四层 Gate 见 `docs/release-v1.5.2.md` 的发布回执，不沿用合并前计数。
+
+## 10. v1.6.0–v1.7.0 本地状态（2026-12-09）
+
+v1.6.0–v1.7.0 在 v1.5.2 主链路上增加了四类本地能力，不改变外部 Gate：
+
+| 能力 | 本地实现 | 边界 |
+|---|---|---|
+| 定点修复 | `repair-shots` 从 checkpoint 找失败 Shot，或强制指定已选 Shot；新版本交付，复用未变化 Shot | 不改变编辑选择；修复不完整保留旧交付 |
+| 进程中断恢复 | RUNNING 且 owner 进程消失时标记 `INTERRUPTED`；`--recovery` 只读，`--recover` 显式 resume/repair/blocked/wait | 不是质量验收；真实 kill -9 during render 未单独演练 |
+| 镜头偏好 | `learn-camera` 从 ≥2 个已交付、已审核 Edit job 统计人工确认动作；`--save` 写本地具名画像 | 不是训练数据、不是审美判决；DATA-001 仍 NOT_RELEASED |
+| 家族任务投影 | `job --task-result` / MCP `get_job(task_result=True)` 输出 `ovo.task-result/1` | `partial_result` 是业务验收未记录，不是产物不完整 |
+
+本轮新增测试覆盖 camera profile 生命周期、learn-camera 投票/平局、repair 多点失败与强制 ID、recovery 状态、CLI/MCP 新工具、task-result 状态矩阵和本地 schema 镜像。当前 editable 回归为 UEP 229 passed、Vidovo 357 passed；准确 wheel 哈希、全新安装和 doctor 回执见 `docs/evidence/v1.7.0-validation.json`。
+
+已知边界见 `docs/vidovo-v17-known-issues.md`。`EVAL-001`、`EVAL-002`、`EVAL-003`、`ACTIVE-001` 剩余项、`COST-001`、`PERF-001/002`、`GPU-001`、`NLE-001`、`REL-001/002`、`DISC-003`、`USER-001/002`、`DATA-001` 均未因本轮本地功能转为通过。

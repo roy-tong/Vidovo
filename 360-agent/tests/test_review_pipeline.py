@@ -546,3 +546,99 @@ def test_review_v2_copies_candidate_contact_sheets_and_links_them(tmp_path, monk
     review = (v2 / "review.html").read_text(encoding="utf-8")
     assert "assets/asset_0_001/candidate_0002.jpg" in review
     assert "证据缺失" not in review
+
+
+def test_repair_multiple_failed_shots_from_checkpoint(tmp_path, monkeypatch):
+    import agent360.spatial.workflows as workflows
+
+    job, workspace = _initial_edit(
+        tmp_path, monkeypatch,
+        [[(0, 400_000_000)], [(0, 400_000_000)]],
+    )
+    project = UEPProject.open(Path(job.stage_refs["project_path"]))
+    checkpoint = project.read_extension(NAMESPACE, "shot_plans")
+    failed_ids = [row["shot_id"] for row in checkpoint["shot_results"]]
+    assert len(failed_ids) == 2
+    for row in checkpoint["shot_results"]:
+        row["render_status"] = "FAILED"
+    project.save_extension(NAMESPACE, "shot_plans", checkpoint)
+    job.status = "PARTIAL"
+    service = JobService(tmp_path / "runtime", executor=None)
+    service._write(job)
+
+    original = workflows.render_stream_shot
+    calls = []
+
+    def counted(*args):
+        calls.append(args[2])
+        return original(*args)
+
+    monkeypatch.setattr(workflows, "render_stream_shot", counted)
+    result = service.repair_shots(job.job_id)
+
+    assert result["status"] == "DELIVERED"
+    assert sorted(result["requested_repair_shot_ids"]) == sorted(failed_ids)
+    assert result["reused_shot_ids"] == []
+    assert len(calls) == 2
+    service.close()
+
+
+def test_repair_forced_shot_id_reuses_unchanged_selected_shots(tmp_path, monkeypatch):
+    import agent360.spatial.workflows as workflows
+
+    job, workspace = _initial_edit(
+        tmp_path, monkeypatch,
+        [[(0, 400_000_000)], [(0, 400_000_000)]],
+    )
+    project = UEPProject.open(Path(job.stage_refs["project_path"]))
+    first, second = (binding.shot_id for binding in project.shots())
+    service = JobService(tmp_path / "runtime", executor=None)
+    service._write(job)
+
+    original = workflows.render_stream_shot
+    calls = []
+
+    def counted(*args):
+        calls.append(args[2])
+        return original(*args)
+
+    monkeypatch.setattr(workflows, "render_stream_shot", counted)
+    result = service.repair_shots(job.job_id, [first])
+
+    assert result["status"] == "DELIVERED"
+    assert result["requested_repair_shot_ids"] == [first]
+    assert result["reused_shot_ids"] == [second]
+    assert len(calls) == 1
+    service.close()
+
+
+def test_repair_rejects_unknown_or_unselected_shot_ids(tmp_path, monkeypatch):
+    job, workspace = _initial_edit(
+        tmp_path, monkeypatch, [[(0, 400_000_000)]],
+    )
+    service = JobService(tmp_path / "runtime", executor=None)
+    service._write(job)
+
+    with pytest.raises(ValueError, match="repair requires selected shot IDs"):
+        service.repair_shots(job.job_id, ["missing_shot"])
+    service.close()
+
+
+def test_repair_requires_an_edit_job_with_a_saved_project(tmp_path):
+    service = JobService(tmp_path / "runtime", executor=None)
+    discovery = JobManifest(
+        job_id="job_discovery", source_directory=str(tmp_path), task="discover",
+        mode="discovery", status="DELIVERED", current_stage="DELIVERED",
+    )
+    service._write(discovery)
+    with pytest.raises(ValueError, match="requires an edit job with a saved project"):
+        service.repair_shots(discovery.job_id)
+
+    queued = JobManifest(
+        job_id="job_queued", source_directory=str(tmp_path), task="edit",
+        status="QUEUED", current_stage="QUEUED",
+    )
+    service._write(queued)
+    with pytest.raises(ValueError, match="delivered or partial"):
+        service.repair_shots(queued.job_id)
+    service.close()

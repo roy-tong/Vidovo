@@ -20,7 +20,7 @@ PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版�
 
 ```bash
 pip install vidovo==1.7.0
-vidovo --version
+vidovo version
 ```
 
 也可以从源码安装。要求 Python 3.10 或更高版本。当前 RAW 后端验证环境为 macOS Apple Silicon。源码安装时第三方 DJI/Insta360 后端可保留在项目 `third_party`；wheel/非 editable 安装不在项目根目录，必须用 `OSVTOOL_CLI` 与 `INSV_STUDIO_CLI` 指向实际可执行文件。`vidovo doctor` 会报告解析结果，而不是静态声称后端可用。
@@ -75,6 +75,32 @@ export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
 默认 Edit 处理完整素材，按 Segment 分析并支持 checkpoint 恢复；自动选择保持 `INFERRED`，人工审核后才标记 `HUMAN_VERIFIED`。Edit job 的候选审查会创建新工程版本，只复用未变化的 Shot，并只重渲新选或修改的 Shot；Creative Discovery 按 ADR 只保存候选，不自动触发渲染。
 
 专业 Discovery 的 CandidateReview 使用四级查询相关性、显式拒绝原因和 nDCG@k；Shot Plan 可生成独立 Review HTML。Edit / Stream / RAW 缓存同时记录编码器参数和 FFmpeg executable/version/SHA-256，编码默认在 macOS 使用 VideoToolbox、其他平台使用 libx264。Codex CLI VLM 是显式云 Provider，默认不上传，调用前需要帧级授权、Job 预算和脱敏审计。
+
+### v1.6–v1.7 修复、恢复与偏好
+
+```bash
+# 修复 checkpoint 中失败的 Shot；也可显式指定已选 Shot ID
+.venv/bin/vidovo repair-shots JOB_ID
+.venv/bin/vidovo repair-shots JOB_ID SHOT_ID
+
+# 进程中断后的只读检查与显式恢复
+.venv/bin/vidovo job JOB_ID --recovery
+.venv/bin/vidovo job JOB_ID --recover --action auto
+
+# 从至少两个已交付、已审核的 Edit job 学习镜头动作，并保存为本地画像
+.venv/bin/vidovo learn-camera JOB_A JOB_B --owner NAME --save my-profile
+.venv/bin/vidovo edit ./samples/camera_raw --camera-profile my-profile
+
+# 查看、读取、删除本地画像
+.venv/bin/vidovo camera-profiles
+.venv/bin/vidovo camera-profile my-profile
+.venv/bin/vidovo camera-profile my-profile --delete
+
+# 家族任务结果投影（只读）
+.venv/bin/vidovo job JOB_ID --task-result
+```
+
+`repair-shots` 只重建目标 Shot，未变化且 hash 有效的 Shot 复用；修复不完整时保留上一版交付。`learn-camera` 只统计人工选中且 `HUMAN_VERIFIED` 的镜头动作；当前任务的显式镜头指令优先于画像。画像保存在 `VIDOVO_HOME` 或 `~/.vidovo`，本地私有、可删除，不上传、不训练。`task-result` 的 `partial_result` 表示“产物已生成但业务验收未记录”，不是产物不完整。契约见 `docs/vidovo-task-result-contract.md`，画像治理见 `docs/vidovo-camera-profile-governance.md`，已知边界见 `docs/vidovo-v17-known-issues.md`。
 
 任务产物默认写入 `.agent-runtime`，可通过 `AGENT360_RUNTIME_DIR` 修改。Technical QA、真实视觉 Parity、客观 Perceptual QA 与 Editorial QA 分开记录；Editorial QA 在缺少人工评价时保持 `UNCHECKED`。
 

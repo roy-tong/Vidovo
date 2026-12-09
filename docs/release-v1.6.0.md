@@ -7,3 +7,7 @@ Vidovo v1.6.0 is an engineering candidate. The Vidovo and UEP packages share ver
 - The job CLI and MCP expose a task-result projection for family evaluation and telemetry.
 
 Tests exercise synthetic renders, reuse, checkpoint recovery and MCP stdio. Real long footage, independently scored Gold Sets and native NLE host acceptance remain separate.
+
+## Later
+
+v1.7.0 adds process-interruption recovery and persistent named camera profiles. See `docs/release-v1.7.0.md`.

@@ -1,0 +1,94 @@
+{
+  "schema": "vidovo.release-validation/1",
+  "version": "1.7.0",
+  "date": "2026-12-09",
+  "scope": "LOCAL_ENGINEERING_CANDIDATE",
+  "baseline_commit": "2dbbbc7",
+  "working_tree": "UNCOMMITTED",
+  "environment": {
+    "python": "3.12.16",
+    "uep": "1.7.0",
+    "vidovo": "1.7.0",
+    "pydantic": "2.14.4",
+    "mcp": "1.30.0",
+    "pytest": "8.4.2",
+    "imageio_ffmpeg": "0.8.2",
+    "platform": "macOS arm64"
+  },
+  "editable": {
+    "uep_passed": 229,
+    "vidovo_passed": 357,
+    "failed": 0,
+    "commands": [
+      ".venv312/bin/python -m pytest uep/tests",
+      ".venv312/bin/python -m pytest 360-agent/tests"
+    ]
+  },
+  "default_venv_smoke": {
+    "path": ".venv",
+    "vidovo_version": "1.7.0",
+    "doctor_status": "READY_FOR_LOCAL_VALIDATION",
+    "targeted_tests": "31 passed (camera profiles, task-result contract, skill installer)"
+  },
+  "fresh_wheel": {
+    "uep_passed": 229,
+    "vidovo_passed": 357,
+    "failed": 0,
+    "commands": [
+      "env -u PYTHONPATH artifacts/v170-install/venv/bin/python -m pytest uep/tests",
+      "env -u PYTHONPATH artifacts/v170-install/venv/bin/python -m pytest 360-agent/tests"
+    ]
+  },
+  "wheels": {
+    "uep": {
+      "filename": "uep-1.7.0-py3-none-any.whl",
+      "sha256": "1b0fda1995baa99c0d98e7b31bed291bf14040fded9575911624273cfcd7ca15"
+    },
+    "vidovo": {
+      "filename": "vidovo-1.7.0-py3-none-any.whl",
+      "sha256": "d2d2de572c318ec57059e3175c82110d9c2e76e942d51893237846c9dc499e95"
+    }
+  },
+  "cli": {
+    "vidovo_version": "1.7.0",
+    "doctor_status": "READY_FOR_LOCAL_VALIDATION",
+    "host_verification": "UNCHECKED",
+    "media_backends": {
+      "ffmpeg": "AVAILABLE",
+      "dji": "UNAVAILABLE",
+      "insta360": "UNAVAILABLE"
+    },
+    "distribution": "REVIEW_REQUIRED"
+  },
+  "nle_host_check": {
+    "premiere_or_resolve_found": false,
+    "result": "NLE-001 remains UNCHECKED; no host verification is claimed"
+  },
+  "installed_skill": {
+    "path": "artifacts/v170-install/skill-check/360-editing/SKILL.md",
+    "references": [
+      "follow-shot.md",
+      "repair-and-recovery.md",
+      "camera-profiles.md"
+    ],
+    "result": "PASS"
+  },
+  "feature_checks": {
+    "repair_shots": "PASS (checkpoint failures, forced IDs, reuse, incomplete repair preservation)",
+    "job_recovery": "PASS (real child-process kill -9 detection, live runner isolation, repair-ready, blocked, task-result guidance)",
+    "learn_camera": "PASS (two reviewed jobs, HUMAN_VERIFIED selection, mixed-action exclusion, strict lead, null fallback)",
+    "camera_profiles": "PASS (save, list, read, delete, --force, created_at preservation, 0600/0700, JSON path)",
+    "task_result": "PASS (schema validation, status matrix, partial_result semantics, local/family schema parity when family checkout exists)",
+    "cli_mcp": "PASS (repair-shots, job --task-result/--recovery/--recover, camera-profile --delete, MCP tool wiring)"
+  },
+  "not_claimed": [
+    "Real Gold Set or two-person annotation",
+    "Real VLM semantic quality, A-E benchmark or monetary cost",
+    "Ten-minute or one-hour production performance",
+    "Premiere or Resolve host acceptance",
+    "GPU or vendor Studio comparison",
+    "Distribution licensing or formal release approval",
+    "Five-person user research, retention, payment or commercial acceptance",
+    "Editorial acceptance or business adoption"
+  ]
+}

@@ -1,8 +1,9 @@
 # OVO Lab · Vidovo 新架构路线与版本工单
 
 基线：V1.1.0 工程候选  
-修订日期：2026-12-06  
-状态：V1.2 研发范围、所有权、依赖与 Gate 冻结；Spatial Graph v0.1 仅为实验 Schema，不冻结全部技术规范  
+修订日期：2026-12-06（v1.6.0–v1.7.0 补记：2026-12-09）
+
+状态：V1.2 研发范围、所有权、依赖与 Gate 冻结；Spatial Graph v0.1 仅为实验 Schema，不冻结全部技术规范
 架构合同：`docs/vidovo-architecture-decisions.md`  
 关联审计：`docs/vidovo-progress-review.md`
 
@@ -141,7 +142,7 @@ LLM 不逐帧输出 yaw、pitch、FOV。首版 Shot Intent 只承诺 Static / Fo
 | SIG-001 | 音频能量、峰值、突发区间与 PTS 对齐，无音轨降级 | MediaStream、audio | S0 | P0 | TIME-001 | 合成音频真值与真实回执 | Done |
 | SIG-002 | IMU/音频/视觉并集召回、去重和来源追踪 | discovery、Graph | S0 | P0 | SIG-003、SIG-001、PERCEPT-001 | 六类夹具；只输出 Candidate，不直接输出 Event | Done |
 | PERCEPT-001 | 可替换主体检测、跨视角/跨接缝关联与对象生命周期 | vision、ObjectTrack | S0 | P0 | GEO-001B、GRAPH-001 | Precision/Recall、身份关联、角度误差分组报告 | Done |
-| ACTIVE-001 | 真实本地/云 Provider、结构化 Judgment、任务级授权与撤销 | VLM、providers、privacy | S0 | P0 | VIEW-001 | 小样本真实验证；未授权/无配置/失败不伪造 | Blocked |
+| ACTIVE-001 | 真实本地/云 Provider、结构化 Judgment、任务级授权与撤销 | VLM、providers、privacy | S0 | P0 | VIEW-001 | 小样本真实验证；未授权/无配置/失败不伪造 | Partial |
 | ACTIVE-002 | stop/request_more/abstain、多帧补充、边际收益与预算停止 | active perception、Viewport | S0 | P0 | ACTIVE-001 | 三种停止路径和证据不足弃权测试 | Done |
 | EVAL-002 | 空间感知 A–E：ERP/固定视角/传感器透视/主动多帧/Graph 融合 | eval、benchmark | S0 | P0 | EVAL-001、ACTIVE-002 | 不含 Planning；固定 VLM；等预算/等质量与分组报告 | Blocked |
 | COST-001 | 调用、Token、本地算力、磁盘与单位成本策略 | Runtime、Router、receipts | S1 | P0 | ACTIVE-002 | 预算可执行；不预设 IMU 节省比例 | Blocked |
@@ -169,7 +170,7 @@ LLM 不逐帧输出 yaw、pitch、FOV。首版 Shot Intent 只承诺 Static / Fo
 | PROOF-001 | 真实 MP4 质量、音画同步、帧数与 Recipe 哈希进入 Proof Bundle | validation、delivery | S0 | P0 | QA-001 | 真实 visual_parity 有证据；缺失保持 UNCHECKED | Done |
 | NLE-001 | 指定版本/OS 的 Premiere / Resolve 受限支持矩阵验收 | host、compiler、roundtrip | S0 | P0 | V1.4 | 入出点/移动/删除/重取景/绑定保护；其余行为明确损耗或冲突 | Blocked |
 | ROUND-002 | 多级 Relink、新增素材/轨道策略、有限三方合并 | roundtrip、relink | S1 | P1 | NLE-001 | 不静默破坏编辑；不承诺任意工程；非 V1.5 复杂合并 Gate | Done |
-| AGENT-001 | 全局 Codex Skill、真实自然语言 MCP 任务与兼容 CLI | Skill、MCP、CLI、安装器 | S1 | **P0** | DISC-002 | 新用户一次任务完成；旧命令兼容；回执可追踪 | Blocked |
+| AGENT-001 | 全局 Codex Skill、真实自然语言 MCP 任务与兼容 CLI | Skill、MCP、CLI、安装器 | S1 | **P0** | DISC-002 | 新用户一次任务完成；旧命令兼容；回执可追踪 | Done（9/9，见 §13） |
 | REL-001 | 独立安装包、可选后端、许可证、隐私与依赖诊断 | packaging、doctor、release | S0 | P0 | PERF-002 | 无研发环境安装；授权清单；异常可诊断 | Blocked |
 
 ## 9. V2.0+ 工单：用户价值与长期资产
@@ -264,3 +265,22 @@ Graph 必须等 TIME/COORD 约定；Shot 标注 Schema 可先定义，Shot 实�
 最终本地回归：**UEP 229 passed、Agent 306 passed**（开发工作区与全新非 editable wheel 环境均通过）；真实 DJI 585 帧、Insta360 X5 611 帧完整素材独立交付，四层 Gate 与 wheel 哈希见 `docs/release-v1.5.2.md`。
 
 架构冻结边界不变；任何“本地测试通过”“真实 Codex trial 通过”或“文件级 NLE 回读通过”都不替代真实宿主、长素材、Gold/MOS、法务和商业 Gate。
+
+## 15. v1.6.0–v1.7.0 本地状态（2026-12-09）
+
+v1.6.0–v1.7.0 是工程候选增量，不改变 V1.2–V2.0 的 Gate 边界：
+
+- `vidovo repair-shots`：从 checkpoint 修复失败 Shot，或强制重建指定已选 Shot；未变化且 hash 有效的 Shot 复用，修复不完整时保留上一版交付。
+- `vidovo learn-camera`：从至少两个 DELIVERED + reviewed 的 Edit job 学习镜头动作；只统计人工选中且 `HUMAN_VERIFIED` 的方案；需要同一动作至少 2 票且严格领先。
+- `vidovo camera-profiles` / `camera-profile` / `edit --camera-profile`：本地具名偏好画像，支持读取与显式删除；当前任务的显式动作优先。
+- `vidovo job --recovery` / `--recover --action`：进程中断后的只读检查与显式恢复；恢复不声明质量或用户验收。
+- `vidovo job --task-result` 与 MCP `get_job(task_result=True)`：只读 `ovo.task-result/1` 投影；`partial_result` 表示产物已生成、业务验收未记录。
+
+契约与治理：
+
+- `docs/vidovo-task-result-contract.md`
+- `docs/vidovo-camera-profile-governance.md`
+- `docs/vidovo-v17-known-issues.md`
+- `docs/evidence/v1.7.0-validation.json`
+
+本轮 editable 回归为 UEP 229 passed、Vidovo 356 passed；测试与安装回执见 `docs/evidence/v1.7.0-validation.json`。外部 Gate（EVAL-001/002/003、ACTIVE-001 剩余项、COST-001、PERF-001/002、GPU-001、NLE-001、REL-001/002、DISC-003、USER-001/002、DATA-001）状态不变；本地测试、短素材、文件级回读和画像能力都不替代这些 Gate。

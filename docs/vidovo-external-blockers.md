@@ -43,3 +43,13 @@ AGENT-001A、DISC-003A、DISC-003B 仅本地研发 Done。当前可合并证据�
 | USER-002 | **Blocked / NOT_MADE**；无指标结果或 Go/商业验证。需 USER-001、必需工程 Gate、商业约束和干系人签字，在扩大测试前冻结九项数值门槛，且禁止事后改线。 | `docs/evidence/professional-discovery/README.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/user-002/gate-decision.json` |
 | DATA-001 | **NOT_RELEASED**；实际用户授权 NOT_OBTAINED。须另获明确授权并先定义范围、撤回、删除、保留期限及偏好/客观质量分离；未选候选不自动作负样本。 | `docs/evidence/professional-discovery/README.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/user-002/gate-decision.json` |
 | REL-002 | **Blocked**；USER-002 未通过，真实安装升级和回滚均 NOT_RUN，也无正式发布批准。 | `docs/evidence/professional-discovery/README.md`；`docs/evidence/professional-discovery/external-gates.md`；`docs/vidovo-v20-preregistered-validation.md`；仅本地支持证据（ignored）：`artifacts/discovery/rel_001_release_receipt.json`、`artifacts/discovery/user-002/gate-decision.json` |
+
+## v1.6.0–v1.7.0 补记（2026-12-09）
+
+v1.6.0–v1.7.0 增加定点修复、进程中断恢复、本地镜头偏好画像和 `ovo.task-result/1` 投影。它们只改善本地运维和家族集成，不改变上表任何外部 Gate：
+
+- `repair-shots` 不是 Editorial QA，也不修复感知或镜头规划质量。
+- 进程恢复不是渲染断点续传，不声明质量或用户接受。
+- `learn-camera` 是本地具名偏好记录，不是 DATA-001 授权、训练数据或商业验证。
+- `task-result` 的 `partial_result` 是业务验收未记录，不是验收通过。
+- 真实 Gold Set、VLM A–E、10 分钟/1 小时素材、NLE 宿主、GPU、法务和真实用户仍按上表保持 Blocked/Partial/UNCHECKED。

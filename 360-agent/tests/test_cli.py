@@ -3,9 +3,9 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from agent360 import __version__ as vidovo_version
+from agent360 import __version__ as vidovo_version, camera_profiles
 from agent360.cli import app
-from agent360.jobs import JobManifest
+from agent360.jobs import ArtifactRef, JobManifest, OutputTarget
 from uep import __version__ as uep_version
 from uep.backends import BackendUnavailable
 
@@ -392,3 +392,192 @@ def test_serve_cli_requires_public_host_for_wildcard(monkeypatch):
 
     assert result.exit_code == 2
     assert "public-host" in result.output
+
+
+def _delivered_job(source="unused", task="unused", output=None):
+    return JobManifest(
+        job_id="job_test", source_directory=str(source), task=str(task),
+        output=output or OutputTarget(),
+        status="DELIVERED", current_stage="DELIVERED", progress=1,
+    )
+
+
+def test_edit_command_resolves_saved_camera_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIDOVO_HOME", str(tmp_path / "home"))
+    camera_profiles.save("my-doc", {
+        "schema": camera_profiles.SCHEMA, "owner": "editor", "camera_action": "Follow",
+        "examples": [], "source_jobs": ["job_a", "job_b"],
+    })
+    captured = {}
+
+    class Service:
+        def submit(self, source, task, output, **kwargs):
+            captured["preferences"] = kwargs["preferences"]
+            captured["job"] = _delivered_job(source, task, output)
+            return captured["job"]
+
+        def get_job(self, job_id):
+            return captured["job"]
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, ["edit", str(tmp_path), "--camera-profile", "my-doc"])
+
+    assert result.exit_code == 0
+    assert captured["preferences"] == {
+        "learned_camera_action": "Follow", "camera_profile_owner": "editor",
+    }
+
+
+def test_edit_command_resolves_camera_profile_json_path(tmp_path, monkeypatch):
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps({
+        "schema": camera_profiles.SCHEMA, "owner": "editor", "camera_action": "Reveal",
+        "examples": [], "source_jobs": ["job_a", "job_b"],
+    }), encoding="utf-8")
+    captured = {}
+
+    class Service:
+        def submit(self, source, task, output, **kwargs):
+            captured["preferences"] = kwargs["preferences"]
+            return _delivered_job(source, task, output)
+
+        def get_job(self, job_id):
+            return _delivered_job()
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, ["edit", str(tmp_path), "--camera-profile", str(profile)])
+
+    assert result.exit_code == 0
+    assert captured["preferences"]["learned_camera_action"] == "Reveal"
+
+
+def test_edit_command_rejects_unknown_camera_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIDOVO_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("agent360.cli._job_service", lambda: object())
+    result = runner.invoke(app, ["edit", str(tmp_path), "--camera-profile", "missing"])
+
+    assert result.exit_code == 2
+    assert "unknown camera profile" in result.output
+
+
+def test_camera_profile_commands_list_read_and_delete(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIDOVO_HOME", str(tmp_path / "home"))
+    camera_profiles.save("my-doc", {
+        "schema": camera_profiles.SCHEMA, "owner": "editor", "camera_action": "Static",
+        "examples": [], "source_jobs": ["job_a", "job_b"],
+    })
+
+    listed = runner.invoke(app, ["camera-profiles"])
+    assert listed.exit_code == 0
+    assert "my-doc" in listed.stdout
+
+    read = runner.invoke(app, ["camera-profile", "my-doc"])
+    assert read.exit_code == 0
+    assert json.loads(read.stdout)["camera_action"] == "Static"
+
+    deleted = runner.invoke(app, ["camera-profile", "my-doc", "--delete"])
+    assert deleted.exit_code == 0
+    assert "deleted" in deleted.stdout
+
+    missing = runner.invoke(app, ["camera-profile", "my-doc"])
+    assert missing.exit_code == 2
+    assert "unknown camera profile" in missing.output
+
+
+def test_learn_camera_command_can_save_a_named_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIDOVO_HOME", str(tmp_path / "home"))
+    result_payload = {
+        "owner": "editor", "camera_action": "Reveal",
+        "examples": [{"job_id": "job_a", "camera_action": "Reveal"}],
+    }
+
+    class Service:
+        def learn_camera_preference(self, job_ids, owner):
+            assert job_ids == ["job_a", "job_b"]
+            assert owner == "editor"
+            return result_payload
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, [
+        "learn-camera", "job_a", "job_b", "--owner", "editor", "--save", "my-doc",
+    ])
+
+    assert result.exit_code == 0
+    body = json.loads(result.stdout)
+    assert body["saved_profile"] == "my-doc"
+    assert camera_profiles.resolve("my-doc")["camera_action"] == "Reveal"
+
+
+def test_learn_camera_command_does_not_save_an_unstable_preference(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIDOVO_HOME", str(tmp_path / "home"))
+
+    class Service:
+        def learn_camera_preference(self, job_ids, owner):
+            return {"owner": owner, "camera_action": None, "examples": []}
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, [
+        "learn-camera", "job_a", "job_b", "--owner", "editor", "--save", "my-doc",
+    ])
+
+    assert result.exit_code == 2
+    assert "stable camera preference" in result.output
+    assert not (tmp_path / "home" / "camera-profiles.json").exists()
+
+
+def test_repair_shots_command_passes_forced_ids(monkeypatch):
+    calls = {}
+
+    class Service:
+        def repair_shots(self, job_id, shot_ids):
+            calls.update(job_id=job_id, shot_ids=shot_ids)
+            return {"status": "DELIVERED", "requested_repair_shot_ids": shot_ids}
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, ["repair-shots", "job_1", "shot_a", "shot_b"])
+
+    assert result.exit_code == 0
+    assert calls == {"job_id": "job_1", "shot_ids": ["shot_a", "shot_b"]}
+
+
+def test_repair_shots_command_exits_nonzero_when_repair_is_incomplete(monkeypatch):
+    class Service:
+        def repair_shots(self, job_id, shot_ids):
+            return {"status": "PARTIAL", "error": "render failed"}
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+    result = runner.invoke(app, ["repair-shots", "job_1", "shot_a"])
+
+    assert result.exit_code == 1
+
+
+def test_job_command_exposes_task_result_and_recovery(tmp_path, monkeypatch):
+    job = _delivered_job()
+    job.artifacts = [ArtifactRef(artifact_id="reel", kind="mp4", status="AVAILABLE",
+                                uri=str(tmp_path / "reel.mp4"))]
+
+    class Service:
+        def get_job(self, job_id):
+            return job
+
+        def recovery_check(self, job_id):
+            return {"schema": "vidovo.job-recovery/1", "job_id": job_id,
+                    "recommended_action": "resume"}
+
+        def recover_job(self, job_id, action):
+            return {"schema": "vidovo.job-recovery-result/1", "job_id": job_id,
+                    "action": action, "status": "QUEUED"}
+
+    monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
+
+    task_result = runner.invoke(app, ["job", "job_test", "--task-result"])
+    assert task_result.exit_code == 0
+    assert json.loads(task_result.stdout)["schema"] == "ovo.task-result/1"
+
+    check = runner.invoke(app, ["job", "job_test", "--recovery"])
+    assert check.exit_code == 0
+    assert json.loads(check.stdout)["recommended_action"] == "resume"
+
+    recover = runner.invoke(app, ["job", "job_test", "--recover", "--action", "resume"])
+    assert recover.exit_code == 0
+    assert json.loads(recover.stdout)["action"] == "resume"

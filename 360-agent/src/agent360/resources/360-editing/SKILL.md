@@ -11,13 +11,17 @@ Use the local Vidovo MCP tools instead of processing video frames yourself. The 
 
 1. Call `inspect_media` with the source directory. Confirm supported assets and missing companions.
 2. For discovery-only requests, call `submit_discovery_job`. Read the Spatial Graph, Candidate Pool and Viewport Evidence; do not render all candidates. For an explicit automatic edit, call `submit_edit_job` with the task, event preferences, aspect ratio, individual clips, highlight reel and target duration. Return the `job_id` immediately for long jobs.
-3. Poll `get_job` until status is `DELIVERED`, `PARTIAL`, `FAILED`, `CANCELLED` or `BLOCKED`.
+3. Poll `get_job` until status is `DELIVERED`, `PARTIAL`, `FAILED`, `CANCELLED`, `BLOCKED` or `INTERRUPTED`.
 4. Read `highlight_reel`, `review`, brand pools and individual shot artifacts with `get_artifact`.
 5. Use `review_candidates` only for explicit user selection or rejection. Do not re-render all candidates by default. For Spatial Graph projects, call `plan_shots`, then `review_shot_plans` for selection or targeted modifications, and call `render_selected_shots` only for selected plans.
-6. Use `cancel_job` when the user asks to stop.
-7. Set `output.include_uep=true` when the user requests an editable project. Read `uep_project`, `premiere_project`, `resolve_project` and `proof_bundle` with `get_artifact`.
-8. For a modified exported timeline, call `readback_project` with `apply=false` first. Apply only when the report has no unmapped clips or conflicts. Do not claim arbitrary NLE round-trip support.
-9. Call `reframe_shot` for a named shot after readback. Preserve the other shots and report the new render hash. Host verification remains `UNCHECKED` until the real NLE is tested.
+6. If a render is incomplete, call `repair_shots` with no IDs to repair checkpoint failures, or with explicit selected shot IDs to force a targeted repair. A failed repair must preserve the previous delivery.
+7. If a job is `INTERRUPTED`, call `check_job_recovery` first. It is read-only. Apply `recover_job` with `auto`, `resume`, `repair`, `blocked` or `wait` only after checking the source and project. Recovery is not quality or user acceptance.
+8. Use `learn_camera_preference` only from at least two delivered, reviewed edit jobs. It proposes a camera action; saving a named local profile is a separate opt-in step. The current task's explicit camera instruction always wins.
+9. Use `cancel_job` when the user asks to stop.
+10. Set `output.include_uep=true` when the user requests an editable project. Read `uep_project`, `premiere_project`, `resolve_project` and `proof_bundle` with `get_artifact`.
+11. For a modified exported timeline, call `readback_project` with `apply=false` first. Apply only when the report has no unmapped clips or conflicts. Do not claim arbitrary NLE round-trip support.
+12. Call `reframe_shot` for a named shot after readback. Preserve the other shots and report the new render hash. Host verification remains `UNCHECKED` until the real NLE is tested.
+13. Call `get_job(task_result=True)` when a family host needs the read-only `ovo.task-result/1` projection. It reports artifacts, blockers and next actions; it does not turn delivery into business acceptance.
 
 ## Delivery contract
 
@@ -27,10 +31,14 @@ Use the local Vidovo MCP tools instead of processing video frames yourself. The 
 - Current shot intents are Static, Follow and Reveal only. Do not promise Lead or Sweep.
 - Do not upload source footage. Cloud VLM requires explicit authorization and proxy-only evidence. If no VLM is configured, report `UNAVAILABLE` rather than inventing semantic judgments.
 - Preserve original files and report missing IMU, calibration, sidecars, host verification and unsupported platforms explicitly.
+- `task_result.status=partial_result` means artifacts exist but business acceptance is not recorded. It does not mean the artifact set is incomplete. `user_decision_required` stays false unless the task itself is waiting for a decision.
+- A saved camera profile is a named local preference record, not a quality verdict or training data. It stays under `VIDOVO_HOME` / `~/.vidovo`; removal is explicit.
 
 ## Professional references
 
 - [Follow Shot](references/follow-shot.md): preconditions, instructional tool scope, strategy and validation for tracked-subject shots.
+- [Repair and Recovery](references/repair-and-recovery.md): checkpoint repair, forced shot repair and interrupted-job recovery boundaries.
+- [Camera Profiles](references/camera-profiles.md): explicit preference learning, local storage, precedence and deletion.
 
 ## Example
 

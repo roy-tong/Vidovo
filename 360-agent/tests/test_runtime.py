@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -407,4 +409,44 @@ def test_learn_camera_rejects_non_edit_or_missing_project_jobs(tmp_path):
     _persist_job(service.storage_root, tmp_path, job_id="job_no_project")
     with pytest.raises(ValueError, match="requires a delivered, reviewed edit"):
         service.learn_camera_preference(["job_discovery", "job_no_project"], "editor")
+    service.close()
+
+
+def test_a_really_killed_runner_is_detected_on_next_service_start(tmp_path):
+    storage = tmp_path / "runtime"
+    job = JobManifest(
+        job_id="job_killed", source_directory=str(tmp_path), task="test",
+        status="RUNNING", current_stage="RENDER",
+    )
+    directory = storage / "job_killed"
+    directory.mkdir(parents=True)
+    (directory / "job.json").write_text(
+        job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    script = (
+        "import json, os, pathlib, time; "
+        f"path = pathlib.Path({str(directory)!r}); "
+        "path.joinpath('runner.json').write_text(json.dumps({'pid': os.getpid()})); "
+        "time.sleep(60)"
+    )
+    process = subprocess.Popen([sys.executable, "-c", script])
+    runner = directory / "runner.json"
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            json.loads(runner.read_text(encoding="utf-8"))
+            break
+        except (FileNotFoundError, json.JSONDecodeError):
+            time.sleep(0.01)
+    else:
+        process.kill()
+        process.wait(timeout=5)
+        raise AssertionError("child runner did not publish its PID")
+    process.kill()
+    process.wait(timeout=5)
+
+    service = JobService(storage, lambda *args: {"status": "DELIVERED"})
+    interrupted = service.get_job("job_killed")
+    assert interrupted.status == "INTERRUPTED"
+    assert interrupted.stage_refs["previous_stage"] == "RENDER"
+    assert service.recovery_check("job_killed")["can_resume"] is True
     service.close()
