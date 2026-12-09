@@ -55,31 +55,60 @@ def _validate_profile(document: Any) -> Dict[str, Any]:
     return document
 
 
-def save(name: str, document: Dict[str, Any], *, force: bool = False) -> Path:
-    name = str(name or "").strip()
-    if not NAME_RE.fullmatch(name):
-        raise ValueError("profile name must be 2-64 letters, digits, dots, dashes or underscores")
-    profile = _validate_profile({**document, "schema": SCHEMA, "name": name})
-    profile["updated_at"] = datetime.now(timezone.utc).isoformat()
-    store = _read()
-    if name in store["profiles"] and not force:
-        raise ValueError("camera profile %r already exists; use --force to replace it" % name)
-    store["profiles"][name] = profile
+def _write(store: Dict[str, Any]) -> Path:
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(path.parent, 0o700)
+    except OSError:
+        pass
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
                                      prefix=".camera-profiles-", delete=False) as stream:
         json.dump(store, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
         temporary = Path(stream.name)
+    try:
+        os.chmod(temporary, 0o600)
+    except OSError:
+        pass
     temporary.replace(path)
     return path
+
+
+def save(name: str, document: Dict[str, Any], *, force: bool = False) -> Path:
+    name = str(name or "").strip()
+    if not NAME_RE.fullmatch(name):
+        raise ValueError("profile name must be 2-64 letters, digits, dots, dashes or underscores")
+    store = _read()
+    existing = store["profiles"].get(name)
+    if existing is not None and not force:
+        raise ValueError("camera profile %r already exists; use --force to replace it" % name)
+    profile = _validate_profile({**document, "schema": SCHEMA, "name": name})
+    now = datetime.now(timezone.utc).isoformat()
+    profile["created_at"] = (
+        (existing or {}).get("created_at") or profile.get("created_at") or now
+    )
+    profile["updated_at"] = now
+    store["profiles"][name] = profile
+    return _write(store)
+
+
+def delete(name: str) -> Path:
+    name = str(name or "").strip()
+    if not NAME_RE.fullmatch(name):
+        raise ValueError("profile name must be 2-64 letters, digits, dots, dashes or underscores")
+    store = _read()
+    if name not in store["profiles"]:
+        raise ValueError("unknown camera profile %r" % name)
+    del store["profiles"][name]
+    return _write(store)
 
 
 def list_all() -> Dict[str, Any]:
     store = _read()
     return {"schema": STORE_SCHEMA, "profiles": {
         name: {"owner": profile.get("owner"), "camera_action": profile.get("camera_action"),
+               "created_at": profile.get("created_at"),
                "updated_at": profile.get("updated_at")}
         for name, profile in sorted(store["profiles"].items())
     }, "path": str(_path())}

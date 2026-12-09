@@ -159,8 +159,16 @@ def camera_profiles_command() -> None:
 
 
 @app.command("camera-profile")
-def camera_profile_command(name: str = typer.Argument(...)) -> None:
+def camera_profile_command(
+    name: str = typer.Argument(...),
+    delete: bool = typer.Option(False, "--delete", help="Remove the saved profile."),
+) -> None:
     try:
+        if delete:
+            path = camera_profiles.delete(name)
+            typer.echo(json.dumps({"deleted": name, "path": str(path)},
+                                  ensure_ascii=False, indent=2))
+            return
         result = camera_profiles.resolve(name)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         raise typer.BadParameter(str(exc))

@@ -205,3 +205,61 @@ def test_mcp_edit_review_returns_rendered_delivery(monkeypatch):
     monkeypatch.setattr(server, "_service_instance", lambda: Service())
 
     assert server.review_candidates("job_edit", {"candidate_b": "SELECTED"}) == expected
+
+
+def test_mcp_v160_task_result_repair_recovery_and_camera_tools(monkeypatch):
+    import agent360.mcp_server as server
+    from agent360.jobs import JobManifest
+
+    job = JobManifest(
+        job_id="job_v160", source_directory="/tmp/source", task="test",
+        status="DELIVERED", current_stage="DELIVERED", progress=1,
+        artifacts=[ArtifactRef(artifact_id="reel", kind="mp4", status="AVAILABLE",
+                               uri="/tmp/reel.mp4")],
+    )
+    calls = {}
+
+    class Service:
+        def get_job(self, job_id):
+            return job
+
+        def repair_shots(self, job_id, shot_ids):
+            calls["repair"] = (job_id, shot_ids)
+            return {"status": "DELIVERED", "requested_repair_shot_ids": shot_ids}
+
+        def learn_camera_preference(self, job_ids, owner):
+            calls["learn"] = (job_ids, owner)
+            return {"owner": owner, "camera_action": "Follow", "examples": []}
+
+        def recovery_check(self, job_id):
+            calls["check"] = job_id
+            return {"schema": "vidovo.job-recovery/1", "job_id": job_id,
+                    "recommended_action": "resume"}
+
+        def recover_job(self, job_id, action):
+            calls["recover"] = (job_id, action)
+            return {"schema": "vidovo.job-recovery-result/1", "job_id": job_id,
+                    "action": action, "status": "QUEUED"}
+
+    monkeypatch.setattr(server, "_service_instance", lambda: Service())
+
+    projected = server.get_job("job_v160", task_result=True)
+    assert projected["schema"] == "ovo.task-result/1"
+    assert projected["status"] == "partial_result"
+    assert projected["missing_conditions"][0]["code"] == "business_acceptance_pending"
+
+    repaired = server.repair_shots("job_v160", ["shot_a"])
+    assert repaired["requested_repair_shot_ids"] == ["shot_a"]
+    assert calls["repair"] == ("job_v160", ["shot_a"])
+
+    learned = server.learn_camera_preference(["job_a", "job_b"], "editor")
+    assert learned["camera_action"] == "Follow"
+    assert calls["learn"] == (["job_a", "job_b"], "editor")
+
+    check = server.check_job_recovery("job_v160")
+    assert check["recommended_action"] == "resume"
+    assert calls["check"] == "job_v160"
+
+    recovered = server.recover_job("job_v160", "resume")
+    assert recovered["status"] == "QUEUED"
+    assert calls["recover"] == ("job_v160", "resume")

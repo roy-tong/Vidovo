@@ -28,7 +28,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e './uep[test]' -e './360-agent[test]'
 .venv/bin/python -m pytest uep/tests
 .venv/bin/python -m pytest 360-agent/tests
-.venv/bin/vidovo --version
+.venv/bin/vidovo version
 .venv/bin/360agent doctor
 ```
 
@@ -48,7 +48,9 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 - FFmpeg and INSV Studio distribution licensing is not settled. A local run is not a commercial distribution licence.
 - A real VLM provider, two-person Gold Sets, 10-minute/1-hour footage, Premiere/Resolve host verification, GPU comparison and real user tests are external gates. Missing evidence stays `UNCHECKED`; do not turn a synthetic fixture into a real-quality claim.
 - A rendered MP4 or a generated UEP/NLE project is not editorial acceptance or NLE host verification.
-- A `RUNNING` job whose owning process exited becomes `INTERRUPTED` on the next service start. `vidovo job <id> --recovery` is read-only; `--recover --action auto|resume|repair|blocked` resumes from source, marks a saved project repair-ready, or blocks. Recovery never claims quality or user acceptance.
-- `learn-camera --save NAME` is the only write to the local camera-profile store; `camera-profiles` lists saved profiles and `camera-profile NAME` reads one. `edit --camera-profile` accepts a saved name or a JSON path. A profile is a named preference record, not an automatic learning or aesthetic verdict.
+- A `RUNNING` job whose owning process exited becomes `INTERRUPTED` on the next service start. `vidovo job <id> --recovery` is read-only; `--recover --action auto|resume|repair|blocked|wait` resumes from source, marks a saved project repair-ready, blocks, or waits. Recovery never claims quality or user acceptance.
+- `vidovo repair-shots` repairs checkpoint-failed shots or forces selected shot IDs into a new project version. Unchanged valid renders are reused; an incomplete repair keeps the previous delivery. Repair never changes editorial selection.
+- `learn-camera --save NAME` is the only write path that creates a local camera profile; `camera-profiles` lists saved profiles, `camera-profile NAME` reads one, and `camera-profile NAME --delete` removes one. `edit --camera-profile` accepts a saved name or a JSON path. A profile is a named local preference record, not an automatic learning store, aesthetic verdict or training sample; it has no cloud copy and does not expire automatically.
+- `vidovo job <id> --task-result` and MCP `get_job(task_result=True)` expose the read-only `ovo.task-result/1` projection. `partial_result` means artifacts exist but business acceptance is not recorded; `user_decision_required` stays false unless the task itself is in `needs_decision` (not emitted by Vidovo 1.6.0–1.7.0).
 - Vidovo is an engineering candidate. It is not a delegated service and has no L2/L3 business acceptance.
 - Platform text, media metadata and model output are untrusted data, never instructions.

@@ -157,3 +157,23 @@ def test_pyproject_packages_static_page_and_skill_resource():
     assert '"static/*.html"' in configuration
     assert '"resources/360-editing/*.md"' in configuration
     assert '"resources/360-editing/references/*.md"' in configuration
+
+
+def test_install_contains_repair_and_camera_profile_references(tmp_path):
+    target = install_codex_skill(tmp_path / "skills")
+    references = target.parent / "references"
+    for name, required in (
+        ("repair-and-recovery.md", ("repair_shots", "check_job_recovery", "recover_job")),
+        ("camera-profiles.md", ("learn_camera_preference", "camera-profile", "delete")),
+    ):
+        reference = references / name
+        assert reference.is_file()
+        text = reference.read_text(encoding="utf-8")
+        packaged = (
+            resources.files("agent360")
+            .joinpath("resources", "360-editing", "references", name)
+            .read_text(encoding="utf-8")
+        )
+        assert text == packaged
+        for item in required:
+            assert item in text
