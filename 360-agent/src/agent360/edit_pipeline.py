@@ -8,11 +8,14 @@ from fractions import Fraction
 from pathlib import Path
 
 import agent360.job_executor as legacy_executor
+from agent360.director import direct_shot_sequence, expand_event_sub_ranges
 from agent360.editorial import EditorialInput, attach_highlight_events, preferred_motion
+from agent360.editorial_understand import analyze_audio_editorial_cues, discover_editorial_understanding
 from agent360.jobs import ArtifactRef, JobManifest
 from agent360.selection import editorial_range_for_budget
+from agent360.spatial.critic import evaluate_post_render_shot_critic
 from agent360.spatial.graph import EventNode, Provenance
-from agent360.spatial.planning import ShotIntent, generate_viewpoint_candidates
+from agent360.spatial.planning import ShotCandidatePlan, ShotIntent, generate_viewpoint_candidates
 from agent360.spatial.render import source_range_for_plan
 from agent360.spatial.workflows import NAMESPACE, render_selected_project_shots
 from uep.audio import analyze_audio_file
@@ -86,10 +89,14 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         raise ValueError(f"editorial input refers to unknown asset IDs: {sorted(unexpected)}")
 
     all_plan_candidates = []
+    all_grouped_candidates: list[list[ShotCandidatePlan]] = []
     budget_receipts = []
     graph_document_ids = {}
     candidates_for_review = []
     used_target_duration_ns = 0
+    all_beat_times_ns: list[int] = []
+    all_audio_cues: list[dict] = []
+    auto_editorial = str(job.preferences.get("auto_editorial", "")).strip().lower() in ("1", "true", "yes")
     checked_report("ANALYZE", 0.15)
     for index, asset in enumerate(assets):
         if cancelled():
@@ -127,16 +134,19 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         if not source.is_file():
             sensors = legacy_executor._sensors_for_asset(asset, workspace_asset)
             motion = legacy_executor.motion_candidates(sensors)
-        audio = analyze_audio_file(spherical)["candidates"] if asset_evidence else []
+        audio = analyze_audio_file(spherical)["candidates"] if (asset_evidence or auto_editorial) else []
+        audio_editorial = (
+            analyze_audio_editorial_cues(spherical)
+            if (asset_evidence or auto_editorial)
+            else {"status": "UNAVAILABLE", "beat_times_ns": [], "cues": [], "cue_types": []}
+        )
+        all_beat_times_ns.extend(audio_editorial.get("beat_times_ns", []))
+        all_audio_cues.extend(audio_editorial.get("cues", []))
         joint = legacy_executor.merge_candidate_events(deepcopy([*pool["candidates"], *motion, *audio]))
         (workspace_asset / "joint_candidates.json").write_text(
             json.dumps({"schema": "uep.joint-candidate-pool/1", "candidates": joint}, indent=2) + "\n",
             encoding="utf-8",
         )
-        if asset_evidence:
-            attach_highlight_events(pool, asset_evidence, evidence, intent, signal_candidates=[*motion, *audio])
-        elif evidence:
-            pool["editorial_evidence"] = {"source_kind": "UNCHECKED", "event_count": 0}
         graph = legacy_executor.build_spatial_graph_from_tracking(
             asset_id=asset.asset_id,
             source_asset_hash=sphere_sha256,
@@ -144,14 +154,40 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             graph_id=f"graph_{key}",
             source_uri=spherical.resolve().as_uri(),
         )
-        if asset_evidence:
+        effective_evidence = evidence
+        if asset_evidence is None and auto_editorial:
+            scene_graph_doc, event_graph_doc, auto_input = discover_editorial_understanding(
+                asset_id=asset.asset_id,
+                sphere_sha256=sphere_sha256,
+                source_duration_ns=pool["source_duration_ns"],
+                graph=graph,
+                visual_candidates=pool["candidates"],
+                motion_candidates=motion,
+                audio_analysis=audio_editorial,
+                intent_scene=intent.scene,
+            )
+            project.save_extension(
+                NAMESPACE, f"scene_graph_{key}", scene_graph_doc.model_dump(mode="json", by_alias=True),
+            )
+            project.save_extension(
+                NAMESPACE, f"event_graph_{key}", event_graph_doc.model_dump(mode="json", by_alias=True),
+            )
+            effective_evidence = auto_input
+            asset_evidence = auto_input.assets[0]
+        if asset_evidence and effective_evidence:
+            attach_highlight_events(
+                pool, asset_evidence, effective_evidence, intent, signal_candidates=[*motion, *audio],
+            )
+        elif evidence:
+            pool["editorial_evidence"] = {"source_kind": "UNCHECKED", "event_count": 0}
+        if asset_evidence and effective_evidence:
             graph = graph.model_copy(update={"events": [
                 EventNode(
                     event_id=event.event_id, event_type=event.event_type,
                     source_range_ns=event.source_range_ns, subject_ids=event.subject_ids,
                     evidence_refs=event.evidence_refs,
-                    status="HUMAN_VERIFIED" if evidence.source_kind == "HUMAN" else "INFERRED",
-                    provenance=Provenance(source=evidence.provenance,
+                    status="HUMAN_VERIFIED" if effective_evidence.source_kind == "HUMAN" else "INFERRED",
+                    provenance=Provenance(source=effective_evidence.provenance,
                                           analysis_recipe_version=graph.analysis_recipe_version),
                 )
                 for event in asset_evidence.events
@@ -229,7 +265,18 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         )
         asset_plan_candidates = []
         asset_budget_entries = []
-        for candidate in pool["selected_highlights"]:
+        planned_candidates = []
+        enable_multi = str(job.preferences.get("enable_multi_shot_expansion", "")).strip().lower() in (
+            "1", "true", "yes"
+        )
+        for raw_candidate in pool["selected_highlights"]:
+            if enable_multi:
+                planned_candidates.extend(
+                    expand_event_sub_ranges(raw_candidate, remaining_budget_ns=remaining_target_ns)
+                )
+            else:
+                planned_candidates.append(raw_candidate)
+        for candidate in planned_candidates:
             candidate_budget_ns = remaining_target_ns
             planned_range = editorial_range_for_budget(candidate, candidate_budget_ns)
             budget_excluded = planned_range is None or (
@@ -245,8 +292,11 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             if editorial and editorial["subject_ids"] and target_subject == "scene_anchor":
                 exclusion_reason = "NO_TRACK_FOR_ANNOTATED_SUBJECT"
             camera_action = (
-                preferred_motion(editorial["scene"], target_subject)
-                if editorial and not intent.camera_action_pinned else intent.camera_action
+                candidate.get("director_action_override")
+                or (
+                    preferred_motion(editorial["scene"], target_subject)
+                    if editorial and not intent.camera_action_pinned else intent.camera_action
+                )
             )
             plan_intent = ShotIntent(
                 target_subject=target_subject,
@@ -265,6 +315,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 source_dimensions=analysis.get("source_dimensions"),
                 editorial=editorial,
                 intent=plan_intent,
+                edit_goal=intent.edit_goal,
             )
             chosen = next((
                 item for item in generated
@@ -274,6 +325,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             if chosen is None and exclusion_reason is None:
                 exclusion_reason = "NO_ELIGIBLE_SHOT_PLAN"
             aligned_duration_ns = None
+            group_models: list[ShotCandidatePlan] = []
             for plan_candidate in generated:
                 selected = plan_candidate is chosen and exclusion_reason is None
                 rejected_reason = exclusion_reason
@@ -296,17 +348,18 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                             remaining_target_ns -= aligned_duration_ns
                 if plan_candidate is chosen:
                     exclusion_reason = rejected_reason
-                asset_plan_candidates.append(
-                    plan_candidate.model_copy(
-                        update={
-                            "selected": selected,
-                            "budget_status": (
-                                "EXCLUDED" if rejected_reason else plan_candidate.budget_status
-                            ),
-                            "exclusion_reason": plan_candidate.exclusion_reason or rejected_reason,
-                        }
-                    )
+                updated_candidate = plan_candidate.model_copy(
+                    update={
+                        "selected": selected,
+                        "budget_status": (
+                            "EXCLUDED" if rejected_reason else plan_candidate.budget_status
+                        ),
+                        "exclusion_reason": plan_candidate.exclusion_reason or rejected_reason,
+                    }
                 )
+                asset_plan_candidates.append(updated_candidate)
+                group_models.append(updated_candidate)
+            all_grouped_candidates.append(group_models)
             asset_budget_entries.append(
                 {
                     "review_id": candidate["review_id"],
@@ -378,6 +431,20 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             ]
         )
 
+    _, sequence_plan = direct_shot_sequence(
+        all_grouped_candidates,
+        edit_goal=intent.edit_goal,
+        scene=intent.scene,
+        pace=intent.pace,
+        beat_times_ns=all_beat_times_ns,
+        audio_cues=all_audio_cues,
+        camera_action_pinned=intent.camera_action_pinned,
+    )
+    project.save_extension(
+        NAMESPACE,
+        "sequence_plan",
+        sequence_plan.model_dump(mode="json", by_alias=True),
+    )
     first_graph_document_id = next(iter(graph_document_ids.values()), None)
     project.save_extension(
         NAMESPACE,
@@ -398,6 +465,86 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         project,
         workspace / "renders",
         include_nle=job.output.include_uep,
+    )
+    # Section 6.5: nine-point post-render shot critic and bounded single-round local rework.
+    critic_reports = []
+    rework_receipts = []
+    swapped_any = False
+    planned_by_id = {item["plan"]["shot_id"]: item for item in all_plan_candidates}
+    for shot in render_result["shots"]:
+        plan_dict = shot.get("plan")
+        if not plan_dict:
+            continue
+        from agent360.spatial.planning import ShotPlanV2
+
+        plan_model = ShotPlanV2.model_validate(plan_dict)
+        critic_report = evaluate_post_render_shot_critic(plan_model, shot.get("quality") or {})
+        critic_reports.append(critic_report)
+        if (
+            critic_report["status"] == "FAIL"
+            and critic_report["rework_route"] in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION")
+            and not intent.camera_action_pinned
+        ):
+            failed_id = plan_model.shot_id
+            failed_cand_id = plan_model.local_candidate_id
+            alternative = next(
+                (
+                    item for item in all_plan_candidates
+                    if item["plan"]["local_candidate_id"] == failed_cand_id
+                    and item["plan"]["shot_id"] != failed_id
+                    and item["constraint_status"] == "SATISFIED"
+                    and item["budget_status"] == "INCLUDED"
+                ),
+                None,
+            )
+            if alternative is not None and failed_id in planned_by_id:
+                planned_by_id[failed_id]["selected"] = False
+                alternative["selected"] = True
+                swapped_any = True
+                rework_receipts.append(
+                    {
+                        "replaced_shot_id": failed_id,
+                        "replacement_shot_id": alternative["plan"]["shot_id"],
+                        "rework_route": critic_report["rework_route"],
+                        "reasons": critic_report["reasons"],
+                    }
+                )
+    if swapped_any:
+        project.save_extension(
+            NAMESPACE,
+            "shot_plans",
+            {
+                "schema": "org.ovolab.vidovo.shot-plan-set/1",
+                "graph_document_id": first_graph_document_id,
+                "graph_document_ids": graph_document_ids,
+                "budget_receipts": budget_receipts,
+                "candidates": all_plan_candidates,
+            },
+        )
+        render_result = render_selected_project_shots(
+            project,
+            workspace / "renders",
+            include_nle=job.output.include_uep,
+        )
+        critic_reports = []
+        for shot in render_result["shots"]:
+            plan_dict = shot.get("plan")
+            if plan_dict:
+                from agent360.spatial.planning import ShotPlanV2
+
+                critic_reports.append(
+                    evaluate_post_render_shot_critic(
+                        ShotPlanV2.model_validate(plan_dict), shot.get("quality") or {}
+                    )
+                )
+    project.save_extension(
+        NAMESPACE,
+        "shot_critic",
+        {
+            "schema": "org.ovolab.vidovo.shot-critic-set/1",
+            "reports": critic_reports,
+            "rework_receipts": rework_receipts,
+        },
     )
     receipts.append(render_result["receipt"])
     result = legacy_executor.finalize_delivery(

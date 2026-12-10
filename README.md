@@ -77,7 +77,9 @@ export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
 ```bash
 .venv/bin/vidovo editorial-schema input > editorial-input.schema.json
 .venv/bin/vidovo edit ./sphere.mp4 --editorial-input ./events.json --task "旅行景观揭示" --aspect-ratio 9:16
-.venv/bin/vidovo benchmark-review ./frozen-run.json
+.venv/bin/vidovo edit ./sphere.mp4 --auto-editorial --mode discovery --task "制作运动集锦" --multi-shot
+.venv/bin/vidovo benchmark-init-pilot ./pilot-56-scaffold.json
+.venv/bin/vidovo benchmark-review ./frozen-run.json --markdown ./review-report.md
 ```
 
 [摄影规范](docs/cinematography-standard.md) · [高光分类](docs/highlight-taxonomy.md) · [镜头规划](docs/shot-planning-spec.md) · [评测标准](docs/evaluation-standard.md) · [数据集与对照](docs/benchmark-dataset-spec.md)

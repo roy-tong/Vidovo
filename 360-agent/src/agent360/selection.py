@@ -137,7 +137,10 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
                 editorial_exclusions[candidate["candidate_id"]] = "OUT_OF_SCOPE"
                 continue
             if editorial["grade"] == "C" or (
-                editorial["grade"] == "B" and intent.selection_goal == "curated"
+                editorial["grade"] == "B" and (
+                    intent.selection_goal == "curated"
+                    or intent.edit_goal in ("curated", "social_short", "sports_reel")
+                )
             ):
                 editorial_exclusions[candidate["candidate_id"]] = "BELOW_EDITORIAL_THRESHOLD"
                 continue

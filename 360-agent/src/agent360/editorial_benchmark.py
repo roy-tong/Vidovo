@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
@@ -21,11 +21,27 @@ Rating = Annotated[int, Field(strict=True, ge=1, le=5)]
 Ratio = Annotated[float, Field(ge=0, le=1)]
 ReviewerRole = Literal["EXPERT", "TARGET_USER", "INDEPENDENT"]
 Baseline = Literal["VIDOVO", "HUMAN_PRO", "INSTA360_STUDIO", "DJI"]
+RootCause = Literal["Understand", "Viewpoint", "Composition", "Motion", "Director", "Render", "UX"]
+DefectSeverity = Literal["S0", "S1", "S2", "S3"]
 HardFailure = Literal[
     "required_event_missing", "key_action_out_of_frame", "wrong_identity_or_event",
     "severe_stitching_or_corruption", "unreadable_interaction", "severe_av_desync",
     "unplayable_output", "explicit_request_unmet",
 ]
+TECHNICAL_CHALLENGES = (
+    "fast_motion",
+    "subject_occlusion",
+    "sudden_out_of_frame",
+    "multi_subject_motion",
+    "near_stitch_seam",
+    "near_spherical_pole",
+    "low_light",
+    "complex_background",
+    "imu_anomaly",
+    "missing_audio",
+    "low_source_resolution",
+    "long_idle_footage",
+)
 SHOT_WEIGHTS = (20, 20, 15, 15, 10, 10, 10)
 FILM_WEIGHTS = (25, 25, 15, 20, 10, 5)
 MIN_IOU = 0.3
@@ -62,12 +78,21 @@ class ShotObservation(EditorialModel):
     motion: CameraAction
     peak_visible_ratio: Ratio | None = None
     evidence_ref: NonBlank | None = None
+    objective_metrics: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_evidence(self):
         if self.peak_visible_ratio is not None and not self.evidence_ref:
             raise ValueError("peak visible ratio requires a measurement reference")
         return self
+
+
+class DefectRecord(EditorialModel):
+    defect_id: NonBlank
+    description: NonBlank
+    root_cause: RootCause
+    severity: DefectSeverity
+    recommendation: NonBlank
 
 
 class ShotRating(EditorialModel):
@@ -88,8 +113,9 @@ class HumanReview(EditorialModel):
 
 class TechnicalReview(EditorialModel):
     evidence_ref: NonBlank
-    major_defects: list[NonBlank]
-    hard_failures: list[HardFailure]
+    major_defects: list[NonBlank] = Field(default_factory=list)
+    defects: list[DefectRecord] = Field(default_factory=list)
+    hard_failures: list[HardFailure] = Field(default_factory=list)
     av_sync_error_frames: Annotated[float, Field(ge=0)] | None = None
 
 
@@ -102,6 +128,7 @@ class MethodRun(EditorialModel):
     shots: list[ShotObservation] | None = None
     reviews: list[HumanReview] = Field(default_factory=list)
     technical: TechnicalReview | None = None
+    objective_summary: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_identities(self):
@@ -326,7 +353,11 @@ def _run_report(case: BenchmarkCase, run: MethodRun) -> dict:
         "film_mos": _gate(min((v for v in film_mos.values() if v is not None), default=None), 4.0,
                           observed=release_evidence and review_ready),
         "major_defects": _gate(
-            len(run.technical.major_defects) if run.technical else None, 0,
+            (
+                len(run.technical.major_defects)
+                + sum(1 for item in run.technical.defects if item.severity == "S0")
+            ) if run.technical else None,
+            0,
             observed=release_evidence, direction="max",
         ),
         "av_sync": _gate(
@@ -339,6 +370,13 @@ def _run_report(case: BenchmarkCase, run: MethodRun) -> dict:
     verdict = "FAIL" if hard_failures or "FAIL" in statuses else (
         "UNCHECKED" if "UNCHECKED" in statuses else "PASS"
     )
+    defects_by_root_cause: dict[str, int] = defaultdict(int)
+    defect_records = []
+    if run.technical:
+        for defect in run.technical.defects:
+            defects_by_root_cause[defect.root_cause] += 1
+            defect_records.append(defect.model_dump(mode="json"))
+
     return {
         "method": run.method, "version": run.version, "artifact_ref": run.artifact_ref,
         "status": verdict, "gates": gates, "hard_failures": sorted(hard_failures),
@@ -350,6 +388,9 @@ def _run_report(case: BenchmarkCase, run: MethodRun) -> dict:
                             ((90, "S"), (80, "A"), (70, "B"), (60, "C"), (0, "D"))
                             if film_score is not None and film_score >= cutoff), None),
         "reviewer_count": len(run.reviews),
+        "defects": defect_records,
+        "defects_by_root_cause": dict(sorted(defects_by_root_cause.items())),
+        "objective_summary": run.objective_summary,
     }
 
 
@@ -478,9 +519,187 @@ def method_run_from_job(job: JobManifest, version: str) -> MethodRun:
             candidate_id=prediction.candidate_id,
             event_type=prediction.event_type, range_ns=binding.source_range_ns,
         ))
-        shots.append(ShotObservation(shot_id=binding.shot_id, motion=plan["camera_action"]))
+        sampling_qa = plan.get("sampling_qa") or {}
+        motion_qa = plan.get("motion_qa") or {}
+        comp_qa = plan.get("composition_qa") or {}
+        completeness_qa = plan.get("completeness_qa") or {}
+        objective = {
+            "min_sampling_ratio": sampling_qa.get("min_sampling_ratio"),
+            "local_min_sampling_ratio": sampling_qa.get("local_min_sampling_ratio"),
+            "upsampling_required": sampling_qa.get("upsampling_required"),
+            "max_angular_speed_rad_s": motion_qa.get("max_angular_speed_rad_s"),
+            "max_angular_acceleration_rad_s2": motion_qa.get("max_angular_acceleration_rad_s2"),
+            "max_angular_jerk_rad_s3": motion_qa.get("max_angular_jerk_rad_s3"),
+            "overshoot_count": motion_qa.get("overshoot_count"),
+            "reversal_count": motion_qa.get("reversal_count"),
+            "anchor_error": comp_qa.get("anchor_error"),
+            "subject_occupancy": comp_qa.get("subject_occupancy"),
+            "horizon_error_deg": comp_qa.get("horizon_error_deg"),
+            "spherical_safety_score": comp_qa.get("spherical_safety_score"),
+            "track_spherical_completeness": completeness_qa.get("min_subject_completeness"),
+            "viewpoint": (plan.get("editorial") or {}).get("viewpoint"),
+            "scale": (plan.get("editorial") or {}).get("scale"),
+        }
+        shots.append(
+            ShotObservation(
+                shot_id=binding.shot_id,
+                motion=plan["camera_action"],
+                objective_metrics={k: v for k, v in objective.items() if v is not None},
+            )
+        )
     reel = next((item.uri for item in job.artifacts if item.artifact_id == "highlight_reel"), None)
+    delivery_path = Path(job.stage_refs["project_path"]).parent / "delivery.json"
+    objective_summary: dict[str, Any] = {}
+    selected_ids = [item.candidate_id for item in selected]
+    if selected_ids:
+        objective_summary["duplicate_event_rate"] = round(
+            (len(selected_ids) - len(set(selected_ids))) / len(selected_ids), 4
+        )
+    if delivery_path.is_file():
+        delivery = json.loads(delivery_path.read_text(encoding="utf-8"))
+        av_delta = delivery.get("av_duration_delta_ns")
+        if av_delta is not None:
+            objective_summary["measured_av_duration_delta_ns"] = av_delta
+            objective_summary["delivery_receipt_ref"] = str(delivery_path)
     return MethodRun(
         method="VIDOVO", version=version, artifact_ref=reel or str(project.path),
         candidates=list(predictions.values()), selected=selected, shots=shots,
+        objective_summary=objective_summary,
     )
+
+
+def render_benchmark_markdown_report(report: dict) -> str:
+    """Render a Section 11 standardized human-readable Markdown review report from benchmark JSON."""
+    lines = [
+        "# VIDOVO 全景剪辑质量评测报告",
+        "",
+        f"- **数据集版本**：`{report['dataset_version']}`",
+        f"- **综合结论**：`{report['status']}`",
+        f"- **Pilot 完整度**：`{report['pilot']['status']}`"
+        f"（金标素材 {sum(report['pilot']['gold_test_sources_by_scene'].values())}/{report['pilot']['target_sources']}，"
+        f"标注事件 {report['pilot']['gold_test_event_count']}/{report['pilot']['target_events']}）",
+        "",
+        "## 1. 分层门禁总览（按场景与用户意图）",
+        "",
+        "| 场景 | 用户意图 | 用例数 | 结论 |",
+        "| --- | --- | ---: | --- |",
+    ]
+    for item in report.get("strata", []):
+        lines.append(f"| {item['scene']} | {item['intent']} | {item['case_count']} | `{item['status']}` |")
+
+    lines.extend(["", "## 2. 逐用例详细评价", ""])
+    for case in report.get("cases", []):
+        lines.extend([
+            f"### 用例 `{case['case_id']}`（{case['scene']} / {case['aspect_ratio']}）",
+            "",
+            f"- 拍摄会话：`{case['session_id']}` · 划分：`{case['split']}` · 来源等级：`{case['source_kind']}` · 金标就绪：`{case['gold_ready']}`",
+            f"- 用户需求：{case['intent']}",
+            f"- 冻结条件指纹：`{case['conditions_sha256'][:16]}`",
+            "",
+            "| 方法 | 版本 | 召回率 | 入选精度 | Follow可见率 | 镜头MOS(最低角色) | 成片MOS(最低角色) | 成片分/等级 | 结论 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ])
+        for run in case.get("runs", []):
+            g = run["gates"]
+            fmt = lambda v: "N/A" if v is None else f"{v:.3f}" if isinstance(v, float) else str(v)
+            film_str = f"{run['film_score']:.1f} ({run['film_grade']})" if run["film_score"] is not None else "N/A"
+            lines.append(
+                f"| {run['method']} | `{run['version']}` | {fmt(g['candidate_recall']['value'])} "
+                f"| {fmt(g['selected_precision']['value'])} | {fmt(g['follow_peak_visibility']['value'])} "
+                f"| {fmt(g['shot_mos']['value'])} | {fmt(g['film_mos']['value'])} "
+                f"| {film_str} | `{run['status']}` |"
+            )
+            if run.get("hard_failures"):
+                lines.append(f"  - 一票否决触发：`{', '.join(run['hard_failures'])}`")
+            if run.get("defects"):
+                lines.extend([
+                    "",
+                    "| 缺陷 ID | 分类 | 严重度 | 问题描述 | 修复建议 |",
+                    "| --- | --- | --- | --- | --- |",
+                ])
+                for defect in run["defects"]:
+                    lines.append(
+                        f"| `{defect['defect_id']}` | {defect['root_cause']} | `{defect['severity']}` "
+                        f"| {defect['description']} | {defect['recommendation']} |"
+                    )
+        lines.append("")
+
+    if report.get("comparison"):
+        lines.extend([
+            "## 3. 版本对比",
+            "",
+            "| 用例 | 方法 | 上一版本 | 当前版本 | 状态 | 指标变化 |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ])
+        for comp in report["comparison"]:
+            deltas = comp.get("metric_deltas") or {}
+            delta_str = ", ".join(f"{k}:{v:+.3f}" for k, v in deltas.items() if v is not None) or "UNCHECKED"
+            lines.append(
+                f"| `{comp['case_id']}` | {comp.get('method', '-')} | `{comp.get('previous_version', '-')}` "
+                f"| `{comp.get('current_version', '-')}` | `{comp['status']}` | {delta_str} |"
+            )
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def build_pilot_benchmark_scaffold(dataset_version: str = "pilot-v1-scaffold") -> dict[str, Any]:
+    """Build the 56-case Pilot Benchmark scaffold (7 scenes x 8 cases) and shot rubric slots."""
+    scene_intents = {
+        "sports": ["剪一段滑雪/运动集锦", "找出所有精彩跳跃与过弯"],
+        "family": ["制作家庭回忆短片", "保留亲子互动与笑容反应"],
+        "travel": ["制作旅行记录", "突出景观揭示与环境尺度"],
+        "pets": ["剪出宠物最搞笑和可爱的瞬间", "保留宠物奔跑与互动"],
+        "social": ["制作社交短视频", "保留群体欢呼与人物互动反应"],
+        "performance": ["剪出演唱/赛事高潮与观众反应", "找出所有舞台高光"],
+        "pov": ["做一段第一视角冒险体验视频", "保持路线连贯与环境变化"],
+    }
+    cases = []
+    challenge_idx = 0
+    for scene in EVENT_TAXONOMY:
+        intents = scene_intents[scene]
+        for slot in range(1, 9):
+            case_challenges = [
+                TECHNICAL_CHALLENGES[challenge_idx % len(TECHNICAL_CHALLENGES)],
+                TECHNICAL_CHALLENGES[(challenge_idx + 1) % len(TECHNICAL_CHALLENGES)],
+            ]
+            challenge_idx += 2
+            cases.append(
+                {
+                    "case_id": f"pilot-{scene}-{slot:02d}",
+                    "session_id": f"TODO-session-{scene}-{slot:02d}",
+                    "split": "TEST",
+                    "scene": scene,
+                    "intent": intents[(slot - 1) % len(intents)],
+                    "source_kind": "REAL_WORLD_UNANNOTATED",
+                    "source_sha256": f"{slot:064x}",
+                    "source_duration_ns": 180_000_000_000,
+                    "source_has_audio": True,
+                    "target_duration_ns": 30_000_000_000,
+                    "aspect_ratio": "9:16" if slot % 4 == 0 else "16:9",
+                    "challenges": case_challenges,
+                    "reference_reviewers": [],
+                    "adjudication_ref": None,
+                    "source_authorization_ref": None,
+                    "events": [],
+                    "required_event_ids": [],
+                    "runs": [],
+                }
+            )
+    shot_library_targets = {
+        scene: {
+            "excellent_target": 5,
+            "pass_target": 5,
+            "mediocre_target": 5,
+            "fail_target": 5,
+            "collected_count": 0,
+        }
+        for scene in EVENT_TAXONOMY
+    }
+    return {
+        "schema": "org.ovolab.vidovo.editorial-benchmark/1",
+        "dataset_version": dataset_version,
+        "cases": cases,
+        "shot_library_plan": shot_library_targets,
+        "baselines_required": ["HUMAN_PRO", "INSTA360_STUDIO", "DJI", "VIDOVO"],
+    }

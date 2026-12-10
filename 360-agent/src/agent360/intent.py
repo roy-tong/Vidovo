@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent360.editorial import CAMERA_ACTIONS, SCENE_TERMS, CameraAction
+from agent360.editorial import CAMERA_ACTIONS, EVENT_TERMS, SCENE_TERMS, CameraAction, EditGoal
 from agent360.jobs import OutputTarget
 
 
@@ -22,6 +22,8 @@ class EditingIntent(BaseModel):
     max_shots: int = Field(default=3, gt=0)
     max_shots_pinned: bool = False
     selection_goal: Literal["coverage", "curated", "balanced"] = "balanced"
+    edit_goal: EditGoal = "balanced"
+    interaction_mode: Literal["auto", "discovery", "pro"] = "auto"
     aspect_ratio: Literal["16:9", "9:16"] = "16:9"
     target_duration_ns: Optional[int] = Field(default=None, gt=0)
 
@@ -51,13 +53,7 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         scene = "life"
     requested_events = [
         event
-        for event, pattern in (
-            ("jump", r"\bjump(?:s|ing)?\b|跳跃|腾空"),
-            ("turn", r"\bturn(?:s|ing)?\b|转弯|过弯"),
-            ("interaction", r"\binteraction(?:s)?\b|互动"),
-            ("scenery_reveal", r"\bscenery reveal\b|景观揭示|风景揭示"),
-            ("reaction", r"\breaction(?:s)?\b|人物反应"),
-        )
+        for event, pattern in EVENT_TERMS
         if re.search(pattern, normalized_task)
     ]
     style = "cinematic" if "cinematic" in normalized_task or "电影感" in normalized_task else None
@@ -82,11 +78,36 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         if output.target_duration_seconds is not None
         else None
     )
-    selection_goal = "balanced"
+    selection_goal: Literal["coverage", "curated", "balanced"] = "balanced"
+    edit_goal: EditGoal = "balanced"
     if re.search(r"所有精彩|全部高光|\ball (?:highlights|events)\b", normalized_task):
         selection_goal = "coverage"
+        edit_goal = "coverage"
+    elif re.search(r"短视频|抖音|小红书|reels?|shorts?|tiktok|hook", normalized_task):
+        selection_goal = "curated"
+        edit_goal = "social_short"
     elif re.search(r"最好|最精彩|\b(?:best|top) highlights\b", normalized_task):
         selection_goal = "curated"
+        edit_goal = "curated"
+    elif re.search(r"旅行记录|旅拍记录|\btravel (?:log|vlog|diary)\b", normalized_task):
+        edit_goal = "travel_log"
+    elif re.search(r"运动集锦|滑雪集锦|极限集锦|\bsports? reel\b", normalized_task):
+        selection_goal = "curated"
+        edit_goal = "sports_reel"
+    elif re.search(r"家庭回忆|亲子回忆|成长记录|\bfamily memor(?:y|ies)\b", normalized_task):
+        edit_goal = "family_memory"
+    elif re.search(r"第一视角(?:视频|体验|连续)|\bpov (?:video|immersion|experience)\b", normalized_task):
+        edit_goal = "pov_immersion"
+    pref_goal = preferences.get("edit_goal")
+    if pref_goal is not None:
+        edit_goal = pref_goal
+        if edit_goal == "coverage":
+            selection_goal = "coverage"
+        elif edit_goal in ("curated", "social_short", "sports_reel"):
+            selection_goal = "curated"
+    interaction_mode = preferences.get("interaction_mode") or (
+        "discovery" if selection_goal == "coverage" else "auto"
+    )
     return EditingIntent(
         scene=preferences.get("scene", scene),
         requested_events=requested_events,
@@ -98,6 +119,8 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         max_shots=_max_shots(preferences["max_shots"]) if "max_shots" in preferences else 3,
         max_shots_pinned="max_shots" in preferences,
         selection_goal=selection_goal,
+        edit_goal=edit_goal,
+        interaction_mode=interaction_mode,
         aspect_ratio=output.aspect_ratio,
         target_duration_ns=target_duration_ns,
     )

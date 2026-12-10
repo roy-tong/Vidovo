@@ -257,11 +257,60 @@ def evaluate_camera_motion(
                 f"angular_speed {continuous_upper_bound:.6f} exceeds "
                 f"{max_angular_speed_rad_s:.6f} rad/s"
             )
+    sampled_times = sorted(pose_cache.keys())
+    segment_speeds: list[tuple[float, float, np.ndarray]] = []
+    for t0, t1 in zip(sampled_times, sampled_times[1:]):
+        dt = (t1 - t0) / 1_000_000_000
+        if dt <= 1e-6:
+            continue
+        f0 = _forward(pose_cache[t0])
+        f1 = _forward(pose_cache[t1])
+        ang = _pose_angle(pose_cache[t0], pose_cache[t1])
+        tangent = f1 - float(np.dot(f1, f0)) * f0
+        t_norm = float(np.linalg.norm(tangent))
+        dir_vec = tangent / t_norm if t_norm > 1e-9 else np.zeros(3)
+        segment_speeds.append((0.5 * (t0 + t1) / 1_000_000_000, ang / dt, dir_vec))
+
+    max_angular_accel = 0.0
+    max_angular_jerk = 0.0
+    reversal_count = 0
+    overshoot_count = 0
+    accels: list[tuple[float, float]] = []
+    for (t_a, s_a, d_a), (t_b, s_b, d_b) in zip(segment_speeds, segment_speeds[1:]):
+        dt = t_b - t_a
+        if dt <= 1e-6:
+            continue
+        accel = abs(s_b - s_a) / dt
+        max_angular_accel = max(max_angular_accel, accel)
+        accels.append((0.5 * (t_a + t_b), (s_b - s_a) / dt))
+        if s_a > 0.12 and s_b > 0.12 and float(np.dot(d_a, d_b)) < -0.3:
+            reversal_count += 1
+            if abs(s_b - s_a) > 0.15 or s_a > 0.25:
+                overshoot_count += 1
+    for (t_a, a_a), (t_b, a_b) in zip(accels, accels[1:]):
+        dt = t_b - t_a
+        if dt > 1e-6:
+            max_angular_jerk = max(max_angular_jerk, abs(a_b - a_a) / dt)
+
+    fov_deltas = [
+        b.hfov_rad - a.hfov_rad
+        for a, b in zip(camera.keyframes, camera.keyframes[1:])
+        if abs(b.hfov_rad - a.hfov_rad) > math.radians(1.0)
+    ]
+    fov_oscillation_count = sum(
+        1 for d0, d1 in zip(fov_deltas, fov_deltas[1:]) if d0 * d1 < 0
+    )
+
     return {
         "schema": "org.ovolab.vidovo.motion-critic/1",
         "status": "FAIL" if issues else "PASS",
         "max_angular_speed_rad_s": sampled_maximum,
         "sampled_max_angular_speed_rad_s": sampled_maximum,
+        "max_angular_acceleration_rad_s2": round(max_angular_accel, 6),
+        "max_angular_jerk_rad_s3": round(max_angular_jerk, 6),
+        "reversal_count": reversal_count,
+        "overshoot_count": overshoot_count,
+        "fov_oscillation_count": fov_oscillation_count,
         "continuous_speed_certified": continuous_speed_certified,
         "continuous_speed_status": continuous_speed_status,
         "continuous_angular_speed_upper_bound_rad_s": continuous_upper_bound,
@@ -345,3 +394,76 @@ def evaluate_render_perceptual_qa(
     report = evaluate_perceptual_qa(frames, camera, plan, graph)
     report["sharpness"]["sampled_frame_indices"] = indices
     return report
+
+
+def evaluate_post_render_shot_critic(
+    plan: ShotPlanV2,
+    quality: dict,
+    *,
+    frame_rate_fps: float = 30.0,
+) -> dict:
+    """Section 6.5 nine-point post-render shot inspection and bounded rework routing."""
+    perceptual = quality.get("perceptual") or {}
+    technical = quality.get("technical") or {}
+    motion = perceptual.get("motion") or plan.motion_qa or {}
+    completeness = perceptual.get("completeness") or plan.completeness_qa or {}
+    composition = plan.composition_qa or {}
+    sampling = plan.sampling_qa or {}
+
+    min_visible = completeness.get("min_subject_completeness", 1.0)
+    peak_out = bool(completeness.get("peak_fully_out_of_frame"))
+    av_delta_ns = technical.get("av_duration_delta_ns")
+    av_frames = (
+        abs(av_delta_ns) / 1_000_000_000 * frame_rate_fps
+        if av_delta_ns is not None and frame_rate_fps > 0
+        else None
+    )
+
+    checks = {
+        "subject_visible": min_visible >= plan.quality_constraints.min_subject_completeness,
+        "action_complete": not peak_out,
+        "composition_aligned": composition.get("status", "PASS") == "PASS",
+        "no_subject_out_of_frame": min_visible > 0.0 and not peak_out,
+        "motion_smooth": (
+            motion.get("status", "PASS") == "PASS"
+            and motion.get("overshoot_count", 0) <= 1
+            and motion.get("reversal_count", 0) <= 1
+        ),
+        "fov_stable": motion.get("fov_oscillation_count", 0) == 0,
+        "no_spherical_hazard": not bool(composition.get("spherical_hazards")),
+        "sampling_adequate": sampling.get("status", "PASS") != "FAIL" and not sampling.get("upsampling_required", False),
+        "av_sync_within_one_frame": True if av_frames is None else av_frames <= 1.0,
+    }
+
+    rework_route = "NONE"
+    reasons = []
+    if not checks["no_subject_out_of_frame"] or not checks["action_complete"]:
+        rework_route = "ADJUST_VIEWPOINT"
+        reasons.append("subject visibility or peak action completeness failed")
+    elif not checks["motion_smooth"] or not checks["fov_stable"]:
+        rework_route = "SMOOTH_MOTION"
+        reasons.append("camera motion smoothness, overshoot or FOV stability failed")
+    elif not checks["composition_aligned"] or not checks["no_spherical_hazard"]:
+        rework_route = "ADJUST_VIEWPOINT"
+        reasons.append("composition or panoramic seam/pole safety check flagged")
+    elif not checks["sampling_adequate"]:
+        rework_route = "WIDEN_FOV_OR_DOWNSCALE"
+        reasons.append("source pixel sampling ratio below 1.0x")
+    elif not checks["av_sync_within_one_frame"] or technical.get("status") == "FAIL":
+        rework_route = "TECHNICAL_FAIL"
+        reasons.append("technical QA or A/V sync failed")
+
+    status = "PASS" if all(checks.values()) else (
+        "FAIL" if rework_route in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION", "TECHNICAL_FAIL") and (
+            not checks["no_subject_out_of_frame"] or technical.get("status") == "FAIL"
+        ) else "PASS_WITH_GAP"
+    )
+    return {
+        "schema": "org.ovolab.vidovo.shot-critic/1",
+        "shot_id": plan.shot_id,
+        "status": status,
+        "checks": checks,
+        "av_sync_error_frames": round(av_frames, 4) if av_frames is not None else None,
+        "rework_route": rework_route,
+        "reasons": reasons,
+    }
