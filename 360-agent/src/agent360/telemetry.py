@@ -6,6 +6,7 @@ acceptance and never marks a checked result as verified quality.
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sys
 from contextlib import contextmanager
@@ -86,7 +87,7 @@ def client():
             host_version=os.environ.get("OVO_HOST_VERSION", ""),
             host_identity_source=(_HOST_SOURCE if _HOST_SOURCE != "none"
                                   else ("environment" if os.environ.get("OVO_HOST") else "none")),
-            auto_flush=False,
+            auto_flush=True,
         )
     except Exception:
         _CLIENT = None
@@ -136,6 +137,27 @@ def bind(task_id=None, run_id=None, scenario_id=None, capability_id=None):
                       capability_id=capability_id):
         yield
 
+
+
+
+@contextmanager
+def span(name: str, *, emit: bool = True):
+    current = client()
+    if current is None:
+        yield
+        return
+    with current.span(name, emit=emit):
+        yield
+
+
+def _flush_on_exit() -> None:
+    try:
+        flush(0.5)
+    except Exception:
+        pass
+
+
+atexit.register(_flush_on_exit)
 
 def flush(timeout: float = 0.5) -> Dict[str, Any]:
     current = client()

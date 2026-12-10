@@ -230,6 +230,21 @@ class JobService:
                 "step.started", task_id=task_id, run_id=task_id, status="pending",
                 product_event="video.stage.started",
                 details={"stage_id": str(job.current_stage).lower(), "phase": "stage"})
+        if job.status in ("DELIVERED", "PARTIAL") and previous_stage not in (
+                "QUEUED", "RUNNING", "DELIVERED"):
+            ovo_telemetry.emit(
+                "step.completed", task_id=task_id, run_id=task_id,
+                status="completed" if job.status == "DELIVERED" else "indeterminate",
+                product_event="video.stage.completed",
+                details={"stage_id": str(previous_stage).lower(), "phase": "stage"})
+        if job.status in ("FAILED", "BLOCKED") and job.status != previous_status:
+            ovo_telemetry.emit(
+                "step.failed", task_id=task_id, run_id=task_id,
+                status="blocked" if job.status == "BLOCKED" else "failed",
+                error_code="job_blocked" if job.status == "BLOCKED" else "job_failed",
+                product_event="video.stage.failed",
+                details={"stage_id": str(previous_stage or job.current_stage).lower(),
+                         "phase": "stage", "reason_code": job.status.lower()})
 
     def _run(self, job_id: str) -> None:
         job = self.get_job(job_id)
@@ -250,24 +265,26 @@ class JobService:
             from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
 
             with bind_model_call_budget(model_call_budget_for_job(job)):
-                result = self.executor(
-                    job,
-                    self._job_directory(job_id),
-                    lambda: self.get_job(job_id).cancel_requested,
-                    lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
-                )
+                with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
+                    result = self.executor(
+                        job,
+                        self._job_directory(job_id),
+                        lambda: self.get_job(job_id).cancel_requested,
+                        lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
+                    )
             if self.get_job(job_id).cancel_requested:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
                 return
-            self._update(
-                job_id,
-                status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
-                current_stage="DELIVERED",
-                progress=1,
-                artifacts=result.get("artifacts", []),
-                receipt_refs=result.get("receipt_refs", []),
-                error=result.get("error"),
-            )
+            with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
+                self._update(
+                    job_id,
+                    status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
+                    current_stage="DELIVERED",
+                    progress=1,
+                    artifacts=result.get("artifacts", []),
+                    receipt_refs=result.get("receipt_refs", []),
+                    error=result.get("error"),
+                )
         except Exception as error:
             if self.get_job(job_id).cancel_requested:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
