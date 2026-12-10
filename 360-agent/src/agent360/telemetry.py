@@ -141,6 +141,21 @@ def bind(task_id=None, run_id=None, scenario_id=None, capability_id=None):
 
 
 @contextmanager
+def attempt(attempt_id=None):
+    current = client()
+    if current is None:
+        yield attempt_id
+        return
+    with current.attempt(attempt_id) as value:
+        yield value
+
+
+def new_attempt_id() -> str:
+    import uuid
+    return "att_" + uuid.uuid4().hex[:24]
+
+
+@contextmanager
 def span(name: str, *, emit: bool = True):
     current = client()
     if current is None:
@@ -152,7 +167,9 @@ def span(name: str, *, emit: bool = True):
 
 def _flush_on_exit() -> None:
     try:
-        flush(0.5)
+        current = client()
+        if current is not None:
+            current.shutdown(flush_timeout=0.5)
     except Exception:
         pass
 

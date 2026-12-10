@@ -260,31 +260,35 @@ class JobService:
             "instance_token": uuid.uuid4().hex,
             "started_at": datetime.now(timezone.utc).isoformat(),
         }), encoding="utf-8")
-        self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
+        attempt_id = ovo_telemetry.new_attempt_id()
+        with ovo_telemetry.attempt(attempt_id):
+            self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
         try:
             from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
 
             with bind_model_call_budget(model_call_budget_for_job(job)):
                 with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
-                    result = self.executor(
-                        job,
-                        self._job_directory(job_id),
-                        lambda: self.get_job(job_id).cancel_requested,
-                        lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
-                    )
+                    with ovo_telemetry.attempt(attempt_id):
+                        result = self.executor(
+                            job,
+                            self._job_directory(job_id),
+                            lambda: self.get_job(job_id).cancel_requested,
+                            lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
+                        )
             if self.get_job(job_id).cancel_requested:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
                 return
             with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
-                self._update(
-                    job_id,
-                    status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
-                    current_stage="DELIVERED",
-                    progress=1,
-                    artifacts=result.get("artifacts", []),
-                    receipt_refs=result.get("receipt_refs", []),
-                    error=result.get("error"),
-                )
+                with ovo_telemetry.attempt(attempt_id):
+                    self._update(
+                        job_id,
+                        status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
+                        current_stage="DELIVERED",
+                        progress=1,
+                        artifacts=result.get("artifacts", []),
+                        receipt_refs=result.get("receipt_refs", []),
+                        error=result.get("error"),
+                    )
         except Exception as error:
             if self.get_job(job_id).cancel_requested:
                 self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
