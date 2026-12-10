@@ -142,11 +142,11 @@ def bind(task_id=None, run_id=None, scenario_id=None, capability_id=None):
 
 @contextmanager
 def attempt(attempt_id=None):
-    current = client()
-    if current is None:
+    bind_attempt = getattr(client(), "attempt", None)
+    if bind_attempt is None:
         yield attempt_id
         return
-    with current.attempt(attempt_id) as value:
+    with bind_attempt(attempt_id) as value:
         yield value
 
 

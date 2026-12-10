@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Literal, Optional, Tuple
+from typing import Annotated, Literal, Optional, Tuple
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
+from agent360.editorial import CAMERA_ACTIONS, CameraAction
+from agent360.spatial.cinematography import (
+    MAX_EDITORIAL_HFOV_DEG, assess_sampling, fov_endpoints, vertical_fov,
+)
 from agent360.spatial.graph import Observation, SpatialGraph
 from uep.spatial import (
     VirtualCamera,
@@ -37,10 +41,23 @@ class QualityConstraints(PlanningModel):
 class ShotIntent(PlanningModel):
     target_subject: str
     narrative_intent: str = "highlight"
-    camera_action: Literal["Static", "Follow", "Reveal"]
+    camera_action: CameraAction
     aspect_ratio: Literal["16:9", "9:16"] = "16:9"
     framing_constraints: FramingConstraints = Field(default_factory=FramingConstraints)
     quality_constraints: QualityConstraints = Field(default_factory=QualityConstraints)
+
+
+class EditorialShot(PlanningModel):
+    event_id: str
+    scene: str
+    role: Literal["establishing", "action", "detail", "reaction", "transition", "ending"]
+    scale: Literal["extreme_wide", "wide", "medium_wide", "medium", "close_up", "detail"]
+    viewpoint: Optional[Literal["POV", "Front", "Side", "Rear", "Follow", "Environment", "Reaction"]]
+    viewport_end_direction_xyz: Optional[Tuple[float, float, float]] = None
+    subject_ids: list[str]
+    peak_range_ns: Optional[Tuple[int, int]] = None
+    evidence_refs: list[str]
+    transition: Literal["cut"] = "cut"
 
 
 class ShotPlanV2(PlanningModel):
@@ -61,12 +78,15 @@ class ShotPlanV2(PlanningModel):
     source_range_ns: Tuple[int, int]
     requested_source_range_ns: Optional[Tuple[int, int]] = None
     target_duration_ns: Optional[int] = Field(default=None, gt=0)
+    source_dimensions: Optional[Tuple[Annotated[int, Field(gt=0)], Annotated[int, Field(gt=0)]]] = None
+    editorial: Optional[EditorialShot] = None
+    sampling_qa: dict = Field(default_factory=dict)
     anchor_type: Literal["subject", "scene_anchor"] = "subject"
     anchor_status: Literal["OBSERVED", "INFERRED", "UNKNOWN", "CONFLICTED", "HUMAN_VERIFIED"] = "UNKNOWN"
     anchor_provenance: Literal["spatial_graph", "candidate_anchor"] = "spatial_graph"
     scene_direction_xyz: Optional[Tuple[float, float, float]] = None
     narrative_intent: str
-    camera_action: Literal["Static", "Follow", "Reveal"]
+    camera_action: CameraAction
     aspect_ratio: Literal["16:9", "9:16"]
     framing_constraints: FramingConstraints
     quality_constraints: QualityConstraints
@@ -80,11 +100,18 @@ class ShotPlanV2(PlanningModel):
     status: Literal["INFERRED", "HUMAN_VERIFIED", "CONFLICTED"] = "INFERRED"
 
 
-def _track_for_subject(graph: SpatialGraph, subject_id: str):
+def _track_for_subject(
+    graph: SpatialGraph, subject_id: str, source_range_ns: Optional[Tuple[int, int]] = None,
+):
     obj = next((obj for obj in graph.objects if obj.object_id == subject_id), None)
     if obj is None or not obj.tracks:
         raise ValueError(f"target subject has no track: {subject_id}")
-    return max(obj.tracks, key=lambda track: len(track.observations))
+    if source_range_ns is None:
+        return max(obj.tracks, key=lambda track: len(track.observations))
+    start, end = source_range_ns
+    return max(obj.tracks, key=lambda track: sum(
+        start <= item.media_time_ns <= end for item in track.observations
+    ))
 
 
 def _safe_identifier(value: str) -> str:
@@ -99,6 +126,9 @@ def build_shot_plan(
     review_id: Optional[str] = None,
     scene_direction_xyz: Optional[Tuple[float, float, float]] = None,
     target_duration_ns: Optional[int] = None,
+    source_dimensions: Optional[Tuple[int, int]] = None,
+    editorial: Optional[EditorialShot] = None,
+    confidence: float = 0.5,
 ) -> ShotPlanV2:
     is_scene_anchor = intent.target_subject == "scene_anchor"
     if source_range_ns is None:
@@ -138,6 +168,9 @@ def build_shot_plan(
         source_range_ns=(start_ns, end_ns),
         requested_source_range_ns=requested_range if source_range_ns is not None else None,
         target_duration_ns=target_duration_ns,
+        source_dimensions=source_dimensions,
+        editorial=editorial,
+        confidence=confidence,
         anchor_type="scene_anchor" if is_scene_anchor else "subject",
         anchor_status="UNKNOWN",
         anchor_provenance="candidate_anchor" if is_scene_anchor else "spatial_graph",
@@ -161,7 +194,7 @@ def _subject_observations(plan: ShotPlanV2, graph: SpatialGraph) -> list[Observa
     if plan.anchor_type == "scene_anchor":
         return []
     start_ns, end_ns = plan.source_range_ns
-    track = _track_for_subject(graph, plan.target_subject)
+    track = _track_for_subject(graph, plan.target_subject, plan.source_range_ns)
     by_time = {
         observation.media_time_ns: observation
         for observation in track.observations
@@ -175,8 +208,21 @@ def _subject_observations(plan: ShotPlanV2, graph: SpatialGraph) -> list[Observa
 
 def _lead_room_directions(plan: ShotPlanV2, observations: list[Observation]) -> list[np.ndarray]:
     directions = [np.asarray(observation.direction_xyz, dtype=np.float64) for observation in observations]
-    if plan.camera_action == "Static":
+    if plan.camera_action in ("Static", "Zoom"):
         return [directions[0]] * len(directions)
+    if plan.editorial and plan.camera_action == "Follow":
+        filtered = directions.copy()
+        for i in range(1, len(directions) - 1):
+            # Only damp local jitter on regularly sampled observations.
+            left_ns = observations[i].media_time_ns - observations[i - 1].media_time_ns
+            right_ns = observations[i + 1].media_time_ns - observations[i].media_time_ns
+            if max(left_ns, right_ns) > 2 * min(left_ns, right_ns) or max(left_ns, right_ns) > 400_000_000:
+                continue
+            previous, current, following = directions[i - 1:i + 2]
+            if min(float(previous @ current), float(current @ following)) >= math.cos(math.radians(15)):
+                blended = previous + 2 * current + following
+                filtered[i] = blended / np.linalg.norm(blended)
+        directions = filtered
     if plan.framing_constraints.motion_direction_space != "preserve":
         return directions
     result = []
@@ -313,9 +359,21 @@ def evaluate_subject_completeness(
     observations = _subject_observations(plan, graph)
     metrics = []
     aspect_width, aspect_height = camera.aspect_ratio
-    for keyframe in camera.keyframes:
+    samples = [(item.media_time_ns, item) for item in camera.keyframes]
+    if plan.editorial is not None:
+        times = {keyframe.media_time_ns for keyframe in camera.keyframes}
+        times.update(observation.media_time_ns for observation in observations)
+        times.update(
+            (left.media_time_ns + right.media_time_ns) // 2
+            for left, right in zip(camera.keyframes, camera.keyframes[1:])
+        )
+        if plan.editorial and plan.editorial.peak_range_ns:
+            left, right = plan.editorial.peak_range_ns
+            times.update((left, (left + right) // 2, right))
+        samples = [(time, camera.at(time)) for time in sorted(times)]
+    for sample_time, keyframe in samples:
         if observations:
-            direction, angular_radius = _subject_at(observations, keyframe.media_time_ns)
+            direction, angular_radius = _subject_at(observations, sample_time)
             view = rotate_vector(keyframe.quaternion_wxyz, [0, 0, 1])
             sight_offset = math.acos(min(1.0, max(-1.0, float(np.dot(view, direction)))))
         else:
@@ -323,19 +381,17 @@ def evaluate_subject_completeness(
             angular_radius = 0.0
             sight_offset = 0.0
         horizontal_fov = keyframe.hfov_rad
-        vertical_fov = 2 * math.atan(
-            math.tan(horizontal_fov / 2) * aspect_height / aspect_width
-        )
+        viewport_vfov = vertical_fov(horizontal_fov, aspect_width, aspect_height)
         visible_fraction = _visible_fraction(
             direction,
             angular_radius,
             keyframe.quaternion_wxyz,
             horizontal_fov,
-            vertical_fov,
+            viewport_vfov,
         )
         metrics.append(
             {
-                "media_time_ns": keyframe.media_time_ns,
+                "media_time_ns": sample_time,
                 "visible_fraction": visible_fraction,
                 "angular_radius_rad": angular_radius,
                 "sight_offset_rad": sight_offset,
@@ -345,7 +401,7 @@ def evaluate_subject_completeness(
                     else 0.0
                 ),
                 "horizontal_fov_rad": horizontal_fov,
-                "vertical_fov_rad": vertical_fov,
+                "vertical_fov_rad": viewport_vfov,
                 "sample_count": len(_cap_samples(direction, angular_radius)),
             }
         )
@@ -356,8 +412,24 @@ def evaluate_subject_completeness(
         issues.append(
             f"subject_completeness {minimum:.6f} is below required {required:.6f}"
         )
+    peak_range = plan.editorial.peak_range_ns if plan.editorial else None
+    peak_observations = [
+        item for item in observations
+        if peak_range and peak_range[0] <= item.media_time_ns <= peak_range[1]
+        and item.observation_type == "DETECTION" and item.status in ("OBSERVED", "HUMAN_VERIFIED")
+    ]
+    peak_metrics = [metric for metric in metrics if peak_range
+                    and peak_range[0] <= metric["media_time_ns"] <= peak_range[1]]
+    detected_peak_times = {item.media_time_ns for item in peak_observations}
     return {
         "schema": "org.ovolab.vidovo.subject-completeness/1",
+        "subject_evidence": "TRACK" if observations else "SCENE_ANCHOR_ONLY",
+        "peak_detection_count": len(peak_observations),
+        "peak_sample_count": len(peak_metrics),
+        "peak_fully_out_of_frame": bool(peak_observations and any(
+            metric["visible_fraction"] <= 0 and metric["media_time_ns"] in detected_peak_times
+            for metric in peak_metrics
+        )),
         "status": "FAIL" if issues else "PASS",
         "constraint_status": "UNSATISFIED" if issues else "SATISFIED",
         "min_subject_completeness": minimum,
@@ -389,24 +461,42 @@ def compile_camera_trajectory(plan: ShotPlanV2, graph: SpatialGraph) -> VirtualC
     if plan.anchor_type == "scene_anchor":
         times = [start_ns] if plan.camera_action == "Static" else sorted({start_ns, end_ns})
         directions = [np.asarray(plan.scene_direction_xyz or (0, 0, 1), dtype=np.float64)] * len(times)
+        if plan.editorial and plan.editorial.viewport_end_direction_xyz and plan.camera_action in ("Pan", "Reveal"):
+            directions[-1] = np.asarray(plan.editorial.viewport_end_direction_xyz, dtype=np.float64)
     else:
         times = [observation.media_time_ns for observation in observations]
         directions = _lead_room_directions(plan, observations)
+    first_fov, last_fov = fov_endpoints(
+        plan.camera_action, plan.source_dimensions if plan.editorial else None, plan.aspect_ratio,
+    )
     keyframes = []
-    for index, (media_time_ns, direction_xyz) in enumerate(zip(times, directions)):
-        fraction = index / max(1, len(times) - 1)
-        if plan.camera_action == "Reveal":
-            start_fov, end_fov = (70, 95) if plan.aspect_ratio == "9:16" else (80, 110)
-            hfov = math.radians(start_fov + fraction * (end_fov - start_fov))
-        else:
-            hfov = math.radians(75 if plan.aspect_ratio == "9:16" else 90)
-        keyframes.append(
-            VirtualCameraKeyframe(
+    if plan.camera_action in ("Pan", "Zoom") or (
+        plan.camera_action == "Reveal" and plan.editorial is not None
+    ):
+        first_pose = _quaternion_for_view(directions[0])
+        last_pose = first_pose if plan.camera_action == "Zoom" else _quaternion_for_view(directions[-1])
+        # Sample the eased curve into deterministic quaternion and independent FOV keys.
+        hold_ns = min(500_000_000, (end_ns - start_ns) // 10)
+        step_ns = 100_000_000
+        times = sorted({start_ns, start_ns + hold_ns, end_ns - hold_ns, end_ns,
+                        *range(start_ns + hold_ns, end_ns - hold_ns, step_ns)})
+        for time_ns in times:
+            fraction = min(1.0, max(0.0, (time_ns - start_ns - hold_ns) /
+                                   (end_ns - start_ns - 2 * hold_ns)))
+            eased = fraction * fraction * (3 - 2 * fraction)
+            keyframes.append(VirtualCameraKeyframe(
+                media_time_ns=time_ns,
+                quaternion_wxyz=slerp(first_pose, last_pose, eased).tolist(),
+                hfov_rad=first_fov + eased * (last_fov - first_fov),
+            ))
+    else:
+        for media_time_ns, direction_xyz in zip(times, directions):
+            elapsed_fraction = (media_time_ns - times[0]) / max(1, times[-1] - times[0])
+            keyframes.append(VirtualCameraKeyframe(
                 media_time_ns=media_time_ns,
                 quaternion_wxyz=_quaternion_for_view(direction_xyz).tolist(),
-                hfov_rad=hfov,
-            )
-        )
+                hfov_rad=first_fov + elapsed_fraction * (last_fov - first_fov),
+            ))
     camera = VirtualCamera(
         camera_id=f"vcam_{plan.shot_id}",
         reference_frame="horizon",
@@ -420,7 +510,10 @@ def compile_camera_trajectory(plan: ShotPlanV2, graph: SpatialGraph) -> VirtualC
     )
     completeness = evaluate_subject_completeness(camera, plan, graph)
     if completeness["status"] == "FAIL":
-        maximum_delta = math.pi - 1e-6 - max(keyframe.hfov_rad for keyframe in camera.keyframes)
+        maximum_fov = (
+            math.radians(MAX_EDITORIAL_HFOV_DEG) if plan.editorial else math.pi - 1e-6
+        )
+        maximum_delta = maximum_fov - max(keyframe.hfov_rad for keyframe in camera.keyframes)
         widest = _camera_with_fov_delta(camera, maximum_delta)
         widest_report = evaluate_subject_completeness(widest, plan, graph)
         if widest_report["status"] == "PASS":
@@ -448,6 +541,9 @@ def compile_camera_trajectory(plan: ShotPlanV2, graph: SpatialGraph) -> VirtualC
     motion = evaluate_camera_motion(camera, maximum_speed or float("inf"))
     motion["constraint_limit_rad_s"] = maximum_speed
     issues = [*motion["issues"], *completeness["issues"]]
+    if completeness["peak_fully_out_of_frame"]:
+        issues.append("A detected subject is fully outside the viewport during the annotated peak.")
+    plan.sampling_qa = assess_sampling(camera, plan.source_dimensions, plan.aspect_ratio)
     plan.motion_qa = motion
     plan.completeness_qa = completeness
     plan.constraint_issues = issues
@@ -468,6 +564,31 @@ class ShotCandidatePlan(PlanningModel):
     score: float = 0.0
 
 
+def _editorial_shot(event: dict, subject: str, action: CameraAction) -> EditorialShot:
+    # Single-origin footage can substantiate a tracked or environment viewpoint.
+    viewpoint = None
+    if subject == "scene_anchor" or action == "Reveal":
+        viewpoint = "Environment"
+    elif action == "Follow":
+        viewpoint = "Follow"
+    role = "establishing" if viewpoint == "Environment" else "action"
+    if event["event_type"] in ("reaction", "group_reaction", "applause"):
+        role = "reaction"
+    elif action == "Zoom":
+        role = "detail"
+    return EditorialShot(
+        event_id=event["event_id"],
+        scene=event["scene"],
+        role=role,
+        scale="wide" if viewpoint == "Environment" else "medium_wide",
+        viewpoint=viewpoint,
+        subject_ids=event["subject_ids"],
+        peak_range_ns=event["phases"].get("peak"),
+        evidence_refs=event["evidence_refs"],
+        viewport_end_direction_xyz=event.get("viewport_end_direction_xyz"),
+    )
+
+
 def generate_viewpoint_candidates(
     graph: SpatialGraph,
     target_subject: str,
@@ -477,12 +598,21 @@ def generate_viewpoint_candidates(
     review_id: Optional[str] = None,
     scene_direction_xyz: Optional[Tuple[float, float, float]] = None,
     target_duration_ns: Optional[int] = None,
+    *,
+    source_dimensions: Optional[Tuple[int, int]] = None,
+    editorial: Optional[dict] = None,
+    intent: Optional[ShotIntent] = None,
 ) -> list[ShotCandidatePlan]:
     reasons = {
         "Static": "Stable observation of the subject with minimal camera movement",
         "Follow": "Keep the tracked subject centered through the event",
+        "Pan": "Ease between two observed subject directions",
+        "Zoom": "Narrow the view around a fixed observation direction",
         "Reveal": "Progress from the subject toward the surrounding environment",
     }
+    actions = ("Static", "Follow", "Reveal")
+    if editorial is not None or (intent and intent.camera_action in ("Pan", "Zoom")):
+        actions = CAMERA_ACTIONS
     candidates = [
         ShotCandidatePlan(
             plan=build_shot_plan(
@@ -495,14 +625,23 @@ def generate_viewpoint_candidates(
                 source_range_ns=source_range_ns,
                 candidate_id=candidate_id,
                 review_id=review_id,
-                scene_direction_xyz=scene_direction_xyz,
+                scene_direction_xyz=(
+                    editorial.get("viewport_start_direction_xyz") or scene_direction_xyz
+                    if editorial else scene_direction_xyz
+                ),
                 target_duration_ns=target_duration_ns,
+                source_dimensions=source_dimensions,
+                editorial=_editorial_shot(editorial, target_subject, action) if editorial else None,
+                confidence=editorial["confidence"] if editorial else 0.5,
             ),
             recommendation_reason=reasons[action],
         )
-        for action in ("Static", "Follow", "Reveal")
+        for action in actions
+        if editorial is None or target_subject != "scene_anchor" or action in ("Static", "Reveal")
+        or (action == "Pan" and editorial.get("viewport_end_direction_xyz") is not None)
     ]
-    return rank_viewpoint_candidates(candidates, graph)
+    return rank_viewpoint_candidates(candidates, graph, intent)
+
 
 
 def rank_viewpoint_candidates(
@@ -512,7 +651,7 @@ def rank_viewpoint_candidates(
 ) -> list[ShotCandidatePlan]:
     ranked = []
     for candidate in candidates:
-        plan = candidate.plan
+        plan = candidate.plan.model_copy()
         if intent is not None:
             plan = plan.model_copy(
                 update={
@@ -541,10 +680,12 @@ def rank_viewpoint_candidates(
             preferred_action = "Follow"
         style_preference = 0.05 if plan.camera_action == preferred_action else 0.0
         satisfied = plan.constraint_status == "SATISFIED"
+        sampling = min(1.0, plan.sampling_qa.get("min_sampling_ratio", 0))
         score = (
             (100 * intent_match if satisfied else 0)
             + 20 * motion_quality
             + 40 * completeness
+            + 10 * sampling
             + style_preference
             - (0 if satisfied else 1000)
         )
@@ -556,7 +697,7 @@ def rank_viewpoint_candidates(
         reason = (
             f"Deterministic rule score: intent={intent_match:.2f}, "
             f"motion={motion_quality:.3f}, completeness={completeness:.3f}, "
-            f"transparent_style_preference={style_preference:.2f}; "
+            f"sampling={plan.sampling_qa['status']}, style={style_preference:.2f}; "
             f"constraints={plan.constraint_status}. Not a human aesthetic judgment."
         )
         ranked.append(

@@ -4,6 +4,7 @@ import math
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.spatial.cinematography import output_dimensions as dimensions_for_aspect
 from agent360.spatial.planning import ShotPlanV2
 from uep.encoding import default_video_codec
 from uep.project import RenderRecipe, model_sha256
@@ -44,6 +45,9 @@ def source_range_for_plan(
         aligned_end_ns = round(math.floor(Fraction(source_duration_ns) / frame_duration_ns) * frame_duration_ns)
     if aligned_end_ns <= aligned_start_ns:
         raise ValueError("clamped shot does not contain a complete output frame")
+    peak = plan.editorial and plan.editorial.peak_range_ns
+    if peak and not (aligned_start_ns <= peak[0] < peak[1] <= aligned_end_ns):
+        raise ValueError("EVENT_PEAK_EXCEEDS_FRAME_ALIGNED_RANGE")
     return aligned_start_ns, aligned_end_ns
 
 
@@ -75,7 +79,7 @@ def build_render_recipe_for_plan(
         raise ValueError("render range does not contain a complete output frame")
     original_range_ns = plan.requested_source_range_ns or plan.source_range_ns
     trim_ns = _plan_trim_ns(plan)
-    width, height = (1080, 1920) if plan.aspect_ratio == "9:16" else (1920, 1080)
+    width, height = dimensions_for_aspect(plan.aspect_ratio)
     camera_hash = model_sha256(camera)
     return RenderRecipe(
         recipe_id=f"recipe_{plan.shot_id}_r{plan.plan_revision}",

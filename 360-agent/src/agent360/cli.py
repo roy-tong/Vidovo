@@ -48,6 +48,10 @@ def edit_command(
     individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
     highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
     include_uep: bool = typer.Option(False, "--uep"),
+    editorial_input: Optional[Path] = typer.Option(
+        None, "--editorial-input", exists=True, dir_okay=False,
+        help="Local event annotations or a model evidence export for this source.",
+    ),
     camera_profile: Optional[str] = typer.Option(
         None, "--camera-profile",
         help="Saved profile name or a JSON profile path."),
@@ -61,6 +65,14 @@ def edit_command(
         include_uep=include_uep,
     )
     preferences = {}
+    if editorial_input is not None:
+        from agent360.editorial import EditorialInput
+
+        try:
+            evidence = EditorialInput.model_validate_json(editorial_input.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            raise typer.BadParameter(str(exc), param_hint="--editorial-input") from exc
+        preferences["editorial_input"] = evidence.model_dump_json(by_alias=True)
     if camera_profile is not None:
         try:
             document = camera_profiles.resolve(camera_profile)
@@ -68,7 +80,7 @@ def edit_command(
             raise typer.BadParameter(str(exc))
         preferences["learned_camera_action"] = document["camera_action"]
         preferences["camera_profile_owner"] = document["owner"]
-    job = service.submit(str(source), task, preferences=preferences, output=output)
+    job = service.submit(str(source.resolve()), task, preferences=preferences, output=output)
     typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
     while True:
         current = service.get_job(job.job_id)
@@ -397,6 +409,55 @@ def render_clip_command(
         end_yaw_degrees,
     )
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("editorial-schema")
+def editorial_schema_command(kind: str = typer.Argument("input")) -> None:
+    """Print a JSON Schema for editorial input or a benchmark manifest."""
+    from agent360.editorial import EditorialInput
+    from agent360.editorial_benchmark import BenchmarkInput
+
+    models = {"input": EditorialInput, "benchmark": BenchmarkInput}
+    if kind not in models:
+        raise typer.BadParameter("expected input or benchmark", param_hint="kind")
+    typer.echo(json.dumps(models[kind].model_json_schema(), ensure_ascii=False, indent=2))
+
+
+@app.command("benchmark-run")
+def benchmark_run_command(
+    job_id: str,
+    version_label: str = typer.Option(__version__, "--version-label"),
+) -> None:
+    """Read candidate and rendered-shot records for one completed edit source."""
+    from agent360.editorial_benchmark import method_run_from_job
+
+    try:
+        run = method_run_from_job(_job_service().get_job(job_id), version_label)
+    except (KeyError, ValueError, OSError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="job_id") from exc
+    typer.echo(run.model_dump_json(indent=2))
+
+
+@app.command("benchmark-review")
+def benchmark_review_command(
+    manifest: Path = typer.Argument(..., exists=True, dir_okay=False),
+    require_pass: bool = typer.Option(False, "--require-pass"),
+    previous_report: Optional[Path] = typer.Option(None, "--previous-report", exists=True, dir_okay=False),
+) -> None:
+    """Score frozen cases, baseline results and independent human review evidence."""
+    from agent360.editorial_benchmark import BenchmarkInput, evaluate_editorial_benchmark
+
+    try:
+        document = BenchmarkInput.model_validate_json(manifest.read_text(encoding="utf-8"))
+        prior = json.loads(previous_report.read_text(encoding="utf-8")) if previous_report else None
+        if previous_report and not isinstance(prior, dict):
+            raise ValueError("previous report must be a JSON object")
+        report = evaluate_editorial_benchmark(document, prior)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    if report["status"] == "FAIL" or (require_pass and report["status"] != "PASS"):
+        raise typer.Exit(1)
 
 
 @app.command("benchmark")

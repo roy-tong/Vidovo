@@ -24,7 +24,15 @@ def apply_shot_decisions(candidates: list[ShotCandidatePlan], decisions: dict) -
 
 
 def plans_to_render(candidates: list[ShotCandidatePlan]) -> list[ShotCandidatePlan]:
-    return [candidate for candidate in candidates if candidate.selected]
+    selected = [candidate for candidate in candidates if candidate.selected]
+    if selected and all(candidate.plan.editorial for candidate in selected):
+        asset_order = {asset_id: index for index, asset_id in enumerate(
+            dict.fromkeys(candidate.plan.asset_id for candidate in selected)
+        )}
+        selected.sort(key=lambda candidate: (
+            asset_order[candidate.plan.asset_id], candidate.plan.source_range_ns,
+        ))
+    return selected
 
 
 def modify_shot_candidate(candidates: list[ShotCandidatePlan], shot_id: str, changes: dict) -> list[ShotCandidatePlan]:

@@ -28,7 +28,7 @@ Use the local Vidovo MCP tools instead of processing video frames yourself. The 
 - Default outputs are independent MP4 clips, `highlight_reel.mp4`, `review.html` and JSON receipts. A professional NLE project is optional, not a prerequisite.
 - Target duration is a constraint, not padding. If selected content is shorter, report the actual duration and reason.
 - Candidate and tracking results remain unconfirmed until reviewed. `visual_change`, `sensor_motion`, `audio_peak` and color tracks are not semantic event labels. Graph inference is not human verification; insufficient evidence must remain UNKNOWN or abstain.
-- Current shot intents are Static, Follow and Reveal only. Do not promise Lead or Sweep.
+- Shot intents include Static, Follow, Reveal, Pan and Zoom. Semantic event ranking uses explicit local editorial evidence. Single-origin reframing uses rotation and field of view from the captured camera position.
 - Do not upload source footage. Cloud VLM requires explicit authorization and proxy-only evidence. If no VLM is configured, report `UNAVAILABLE` rather than inventing semantic judgments.
 - Preserve original files and report missing IMU, calibration, sidecars, host verification and unsupported platforms explicitly.
 - `task_result.status=partial_result` means artifacts exist but business acceptance is not recorded. It does not mean the artifact set is incomplete. `user_decision_required` stays false unless the task itself is waiting for a decision.

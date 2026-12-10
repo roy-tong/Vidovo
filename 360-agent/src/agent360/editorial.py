@@ -1,0 +1,202 @@
+"""Evidence-backed highlight grading and conservative editorial decisions."""
+
+from __future__ import annotations
+
+import math
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+from uep.evaluation import temporal_iou
+
+Scene = Literal["sports", "family", "travel", "pets", "social", "performance", "pov"]
+CameraAction = Literal["Static", "Pan", "Zoom", "Follow", "Reveal"]
+CAMERA_ACTIONS = ("Static", "Pan", "Zoom", "Follow", "Reveal")
+SCENE_ALIASES = {"ski": "sports", "life": "family"}
+SCENE_TERMS = {
+    "sports": r"\b(?:ski(?:ing)?|snowboard(?:ing)?|sport(?:s)?|cycling|surf(?:ing)?)\b|滑雪|运动集锦|极限运动|运动记录|骑行|冲浪|滑板|跑步",
+    "family": r"\b(?:family|life|children)\b|家庭|亲子|生活",
+    "travel": r"\b(?:travel|scenery|landscape)\b|旅拍|旅行|风景",
+    "pets": r"\b(?:pets?|dogs?|cats?)\b|宠物",
+    "social": r"\b(?:social|party|group)\b|社交|聚会",
+    "performance": r"\b(?:performance|concert|competition)\b|表演|赛事|演出",
+    "pov": r"\b(?:pov|first.person|adventure)\b|第一视角|冒险",
+}
+EVENT_TAXONOMY = {
+    "sports": ("jump", "turn", "landing", "overtake", "finish"),
+    "family": ("interaction", "first_time", "embrace", "reaction"),
+    "travel": ("scenery_reveal", "arrival", "exploration", "local_detail"),
+    "pets": ("play", "unexpected_action", "interaction", "reaction"),
+    "social": ("interaction", "celebration", "group_reaction", "entrance"),
+    "performance": ("entrance", "climax", "finish", "applause"),
+    "pov": ("turn", "terrain_change", "obstacle", "scenery_reveal", "arrival"),
+}
+DIMENSIONS = (
+    "goal_relevance", "action_change", "emotion_interaction", "visual_readability",
+    "uniqueness", "narrative_completeness", "audio_evidence", "source_quality",
+)
+SCENE_WEIGHTS = {
+    "sports": (20, 24, 5, 15, 12, 15, 3, 6),
+    "family": (20, 8, 25, 12, 10, 14, 5, 6),
+    "travel": (18, 9, 6, 17, 20, 18, 3, 9),
+    "pets": (20, 18, 18, 13, 14, 10, 2, 5),
+    "social": (19, 8, 23, 12, 10, 14, 9, 5),
+    "performance": (18, 17, 12, 13, 10, 14, 10, 6),
+    "pov": (21, 17, 5, 16, 10, 21, 3, 7),
+}
+PHASES = ("prelude", "build_up", "peak", "reaction", "resolution")
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+TimeRange = tuple[Annotated[int, Field(ge=0)], Annotated[int, Field(gt=0)]]
+Score = Annotated[float, Field(ge=0, le=5)]
+
+
+class EditorialModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, allow_inf_nan=False)
+
+
+class HighlightEvidence(EditorialModel):
+    event_id: Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]+$")]
+    scene: Scene
+    event_type: NonBlank
+    source_range_ns: TimeRange
+    phases: dict[Literal["prelude", "build_up", "peak", "reaction", "resolution"], TimeRange]
+    subject_ids: list[NonBlank] = Field(default_factory=list)
+    viewport_start_direction_xyz: tuple[float, float, float] | None = None
+    viewport_end_direction_xyz: tuple[float, float, float] | None = None
+    dimensions: dict[str, Score]
+    confidence: float = Field(ge=0, le=1)
+    renderability: Literal["UNKNOWN", "VIABLE", "LIMITED", "UNUSABLE"] = "UNKNOWN"
+    evidence_refs: list[NonBlank] = Field(min_length=1)
+
+    @field_validator("viewport_start_direction_xyz", "viewport_end_direction_xyz")
+    @classmethod
+    def normalize_direction(cls, value):
+        if value is None:
+            return None
+        magnitude = math.hypot(*value)
+        if magnitude <= 1e-12:
+            raise ValueError("viewport direction must be non-zero")
+        return tuple(component / magnitude for component in value)
+
+    @model_validator(mode="after")
+    def check_structure(self):
+        start, end = self.source_range_ns
+        if self.viewport_end_direction_xyz is not None and self.viewport_start_direction_xyz is None:
+            raise ValueError("end viewport direction requires a start direction")
+        if len(set(self.subject_ids)) != len(self.subject_ids):
+            raise ValueError("subject IDs must be unique")
+        if start >= end:
+            raise ValueError("event range must be non-empty")
+        if self.event_type not in EVENT_TAXONOMY[self.scene] and self.event_type != "other":
+            raise ValueError("event_type is outside the scene taxonomy; use other")
+        if set(self.dimensions) not in (set(DIMENSIONS), set(DIMENSIONS) - {"audio_evidence"}):
+            raise ValueError("all scoring dimensions except audio_evidence are required")
+        previous_end = start
+        for phase in PHASES:
+            if phase in self.phases:
+                left, right = self.phases[phase]
+                if not previous_end <= left < right <= end:
+                    raise ValueError("phases must be ordered, disjoint and inside the event")
+                previous_end = right
+        return self
+
+
+class AssetEvents(EditorialModel):
+    asset_id: NonBlank
+    sphere_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    events: list[HighlightEvidence]
+
+    @model_validator(mode="after")
+    def check_unique_events(self):
+        if len({event.event_id for event in self.events}) != len(self.events):
+            raise ValueError("event IDs must be unique per asset")
+        return self
+
+
+class EditorialInput(EditorialModel):
+    schema_: Literal["org.ovolab.vidovo.editorial-input/1"] = Field(alias="schema")
+    provenance: NonBlank
+    source_kind: Literal["HUMAN", "MODEL", "SYNTHETIC_FIXTURE"]
+    assets: list[AssetEvents] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def check_unique_assets(self):
+        if len({asset.asset_id for asset in self.assets}) != len(self.assets):
+            raise ValueError("asset IDs must be unique")
+        return self
+
+
+def score_event(event: HighlightEvidence, intent_scene: str | None, requested_events: list[str]) -> dict:
+    scene = SCENE_ALIASES.get(intent_scene, intent_scene)
+    dimensions = dict(event.dimensions)
+    if scene in SCENE_WEIGHTS and scene != event.scene:
+        dimensions["goal_relevance"] = 0.0
+    if requested_events:
+        dimensions["goal_relevance"] = (
+            dimensions["goal_relevance"] if event.event_type in requested_events else 0.0
+        )
+    weights = dict(zip(DIMENSIONS, SCENE_WEIGHTS[event.scene]))
+    weight_total = sum(weights[dimension] for dimension in dimensions)
+    score = round(sum(dimensions[dimension] * weights[dimension] for dimension in dimensions)
+                  * 20 / weight_total, 4)
+    grade = "S" if score >= 85 else "A" if score >= 70 else "B" if score >= 55 else "C"
+    return {
+        **event.model_dump(mode="json"),
+        "effective_dimensions": dimensions,
+        "event_value": score,
+        "grade": grade,
+        "audio_scored": "audio_evidence" in dimensions,
+        "matches_requested_event": event.event_type in requested_events,
+        "matches_requested_scene": scene not in SCENE_WEIGHTS or scene == event.scene,
+    }
+
+
+def attach_highlight_events(
+    pool: dict, asset: AssetEvents, evidence: EditorialInput, intent, *,
+    signal_candidates: list[dict],
+) -> None:
+    """Add a semantic layer to the existing pool while retaining its signal candidates."""
+    duration_ns = pool["source_duration_ns"]
+    if any(event.source_range_ns[1] > duration_ns for event in asset.events):
+        raise ValueError(f"event range exceeds spherical source duration for {asset.asset_id}")
+    signals = list(pool["candidates"])
+    used_ids = {candidate["candidate_id"] for candidate in signals}
+    for event in asset.events:
+        candidate_id = f"event_{event.event_id}"
+        if candidate_id in used_ids:
+            raise ValueError(f"candidate ID already exists: {candidate_id}")
+        supporting = [
+            signal for signal in [*signals, *signal_candidates]
+            if temporal_iou(event.source_range_ns, tuple(signal["source_range_ns"])) > 0
+        ]
+        editorial = score_event(event, intent.scene, intent.requested_events)
+        editorial.update(source_kind=evidence.source_kind, provenance=evidence.provenance)
+        pool["candidates"].append({
+            "candidate_id": candidate_id,
+            "asset_id": asset.asset_id,
+            "source_range_ns": list(event.source_range_ns),
+            "event": {"type": event.event_type, "description": event.event_type.replace("_", " ")},
+            "subjects": event.subject_ids,
+            "confidence": event.confidence,
+            "signal_strength": max((signal.get("signal_strength", 0) for signal in supporting), default=0),
+            "evidence_refs": list(event.evidence_refs),
+            "supporting_candidate_ids": [signal["candidate_id"] for signal in supporting],
+            "source_signals": sorted({signal["event"]["type"] for signal in supporting}),
+            "status": "UNVERIFIED",
+            "editorial": editorial,
+        })
+    pool["editorial_evidence"] = {
+        "source_kind": evidence.source_kind,
+        "provenance": evidence.provenance,
+        "sphere_sha256": asset.sphere_sha256,
+        "event_count": len(asset.events),
+    }
+
+
+def preferred_motion(scene: str | None, target_subject: str) -> CameraAction:
+    if scene == "travel":
+        return "Reveal"
+    if target_subject == "scene_anchor" or scene in ("family", "social", "performance", "pov"):
+        return "Static"
+    return "Follow"

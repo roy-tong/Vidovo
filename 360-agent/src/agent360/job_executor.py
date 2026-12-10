@@ -5,6 +5,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.spatial.cinematography import output_dimensions as dimensions_for_aspect
 from agent360.analysis import analyze_spherical_asset
 from agent360.intent import parse_editing_intent
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget
@@ -42,7 +43,7 @@ def check_budget(job: JobManifest, workspace: Path, stage: str, elapsed_seconds:
 
 
 def output_dimensions(output: OutputTarget) -> tuple[int, int]:
-    return (1080, 1920) if output.aspect_ratio == "9:16" else (1920, 1080)
+    return dimensions_for_aspect(output.aspect_ratio)
 
 
 def build_discovery_pool(
