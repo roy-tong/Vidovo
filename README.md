@@ -19,7 +19,7 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
 
 ```bash
-pip install vidovo==1.9.2
+pip install vidovo==1.9.3
 vidovo version
 ```
 

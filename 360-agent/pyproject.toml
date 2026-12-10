@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vidovo"
-version = "1.9.2"
+version = "1.9.3"
 description = "AI spatial cinematography and editing runtime with UEP, Spatial Graph, MCP and NLE interoperability"
 readme = "README.md"
 requires-python = ">=3.10"

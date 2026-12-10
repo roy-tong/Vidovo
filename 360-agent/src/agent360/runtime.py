@@ -261,25 +261,22 @@ class JobService:
             "started_at": datetime.now(timezone.utc).isoformat(),
         }), encoding="utf-8")
         attempt_id = ovo_telemetry.new_attempt_id()
-        with ovo_telemetry.attempt(attempt_id):
-            self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
-        try:
-            from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
+        with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
+            with ovo_telemetry.attempt(attempt_id):
+                self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
+                try:
+                    from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
 
-            with bind_model_call_budget(model_call_budget_for_job(job)):
-                with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
-                    with ovo_telemetry.attempt(attempt_id):
+                    with bind_model_call_budget(model_call_budget_for_job(job)):
                         result = self.executor(
                             job,
                             self._job_directory(job_id),
                             lambda: self.get_job(job_id).cancel_requested,
                             lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
                         )
-            if self.get_job(job_id).cancel_requested:
-                self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
-                return
-            with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
-                with ovo_telemetry.attempt(attempt_id):
+                    if self.get_job(job_id).cancel_requested:
+                        self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
+                        return
                     self._update(
                         job_id,
                         status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
@@ -289,16 +286,16 @@ class JobService:
                         receipt_refs=result.get("receipt_refs", []),
                         error=result.get("error"),
                     )
-        except Exception as error:
-            if self.get_job(job_id).cancel_requested:
-                self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
-            else:
-                self._update(job_id, status="FAILED", current_stage="FAILED", error=str(error))
-        finally:
-            try:
-                runner.unlink()
-            except FileNotFoundError:
-                pass
+                except Exception as error:
+                    if self.get_job(job_id).cancel_requested:
+                        self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
+                    else:
+                        self._update(job_id, status="FAILED", current_stage="FAILED", error=str(error))
+                finally:
+                    try:
+                        runner.unlink()
+                    except FileNotFoundError:
+                        pass
 
     def get_job(self, job_id: str) -> JobManifest:
         with self._lock:
