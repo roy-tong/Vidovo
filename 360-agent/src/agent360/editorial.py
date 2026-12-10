@@ -200,3 +200,26 @@ def preferred_motion(scene: str | None, target_subject: str) -> CameraAction:
     if target_subject == "scene_anchor" or scene in ("family", "social", "performance", "pov"):
         return "Static"
     return "Follow"
+
+
+def requested_event_coverage(
+    evidence: EditorialInput, requested: list[str], rendered_shots: list[dict],
+) -> dict:
+    by_candidate = {
+        (asset.asset_id, f"event_{event.event_id}"): event.event_type
+        for asset in evidence.assets for event in asset.events
+    }
+    matched = set()
+    for shot in rendered_shots:
+        plan = shot.get("plan") or {}
+        event_type = by_candidate.get((plan.get("asset_id"), plan.get("local_candidate_id")))
+        if event_type in requested:
+            matched.add(event_type)
+    missing = sorted(set(requested) - matched)
+    return {
+        "status": "FAIL" if missing else "PASS" if requested else "NOT_APPLICABLE",
+        "source_kind": evidence.source_kind,
+        "requested": requested,
+        "rendered": sorted(matched),
+        "missing": missing,
+    }

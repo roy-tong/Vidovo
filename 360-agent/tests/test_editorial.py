@@ -6,7 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent360.cli import app
-from agent360.editorial import DIMENSIONS, EditorialInput, score_event
+from agent360.editorial import DIMENSIONS, EditorialInput, requested_event_coverage, score_event
 from agent360.editorial_benchmark import BenchmarkInput, evaluate_editorial_benchmark
 from agent360.spatial.cinematography import fov_endpoints, vertical_fov
 from uep.project import sha256_file
@@ -45,6 +45,17 @@ def test_event_grading_excludes_missing_audio_and_applies_task_intent():
     assert unmatched["event_value"] < matched["event_value"]
     assert not unmatched["matches_requested_event"]
     assert not unmatched["matches_requested_scene"]
+
+
+def test_missing_requested_event_is_reported_even_when_another_rendered():
+    evidence = EditorialInput.model_validate(_input())
+    coverage = requested_event_coverage(
+        evidence, ["scenery_reveal", "interaction"],
+        [{"plan": {"asset_id": "sphere", "local_candidate_id": "event_entrance"}}],
+    )
+    assert coverage["rendered"] == ["scenery_reveal"]
+    assert coverage["missing"] == ["interaction"]
+    assert coverage["status"] == "FAIL"
 
 
 def test_invalid_phase_order_cannot_enter_plan():
@@ -86,6 +97,7 @@ def test_stitched_edit_selects_evidenced_scene_and_keeps_peak(tmp_path, monkeypa
     assert plan["sampling_qa"]["status"] == "PASS_WITH_GAP"
     delivery = json.loads((stage / "delivery.json").read_text(encoding="utf-8"))
     assert delivery["reel_duration_ns"] <= 1_000_000_000
+    assert delivery["requested_event_coverage"]["rendered"] == ["scenery_reveal"]
 
     exported = CliRunner().invoke(app, ["benchmark-run", job["job_id"], "--version-label", "fixture"])
     assert exported.exit_code == 0, exported.output

@@ -45,6 +45,10 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         (name for name in scene_order if re.search(SCENE_TERMS[name], normalized_task)),
         None,
     )
+    if scene == "sports" and re.search(r"\b(?:ski(?:ing)?|snowboard(?:ing)?)\b|滑雪", normalized_task):
+        scene = "ski"
+    elif scene == "family" and re.search(r"\blife\b|生活", normalized_task):
+        scene = "life"
     requested_events = [
         event
         for event, pattern in (
