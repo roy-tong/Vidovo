@@ -68,6 +68,7 @@ def test_cancel_requested_job_is_cooperative(tmp_path):
 
 
 def test_job_events_share_one_trace_and_attempt(tmp_path, monkeypatch):
+    pytest.importorskip("ovo_telemetry", reason="shared telemetry SDK is not installed")
     from ovo_telemetry import TelemetryClient
     import agent360.telemetry as telemetry
 
