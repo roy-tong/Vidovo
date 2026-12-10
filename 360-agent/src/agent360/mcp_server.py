@@ -1,4 +1,5 @@
 import os
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -152,6 +153,43 @@ def reframe_shot(project_path: str, shot_id: str, camera: dict) -> dict[str, obj
     )
 
 
+def instrument_tool_calls(server, telemetry) -> None:
+    """Wrap the tool manager so every ``tools/call`` is one attempt.
+
+    FastMCP registers ``FastMCP.call_tool`` as the handler during construction,
+    so replacing that instance attribute afterwards does not reach the handler.
+    The tool manager is the method the registered handler actually calls.
+    """
+    manager = getattr(server, "_tool_manager", None)
+    if manager is None:
+        return
+    original = manager.call_tool
+
+    async def instrumented(name, arguments, context=None, convert_result=False):
+        started = time.monotonic()
+        attempt_id = telemetry.new_attempt_id()
+        telemetry.emit("capability.invoked", status="pending",
+                       product_event="mcp.tool.started", attempt_id=attempt_id,
+                       details={"phase": "tool", "intent": str(name)})
+        try:
+            result = await original(name, arguments, context=context,
+                                    convert_result=convert_result)
+        except Exception as error:
+            telemetry.emit("capability.failed", status="failed",
+                           duration_ms=int((time.monotonic() - started) * 1000),
+                           error_code=type(error).__name__,
+                           product_event="mcp.tool.failed", attempt_id=attempt_id,
+                           details={"phase": "tool", "intent": str(name)})
+            raise
+        telemetry.emit("capability.completed", status="completed",
+                       duration_ms=int((time.monotonic() - started) * 1000),
+                       product_event="mcp.tool.completed", attempt_id=attempt_id,
+                       details={"phase": "tool", "intent": str(name)})
+        return result
+
+    manager.call_tool = instrumented
+
+
 def run() -> None:
     try:
         from agent360 import telemetry as _telemetry
@@ -159,6 +197,7 @@ def run() -> None:
         _telemetry.emit("product.invoked", status="pending",
                         product_event="mcp.server.started",
                         details={"phase": "startup"})
+        instrument_tool_calls(mcp, _telemetry)
     except Exception:
         pass
     mcp.run(transport="stdio")
