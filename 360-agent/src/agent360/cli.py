@@ -64,6 +64,14 @@ def edit_command(
         False, "--multi-shot",
         help="Allow S-grade multi-phase events to expand into Establishing/Action/Reaction sub-shots.",
     ),
+    vlm_guided: bool = typer.Option(
+        False, "--vlm-guided",
+        help="Use 6-view panoramic contact sheets with configured VLM provider to guide pre-edit directions.",
+    ),
+    horizon_lock: bool = typer.Option(
+        True, "--horizon-lock/--no-horizon-lock",
+        help="Apply IMU gravity horizon leveling when sensor data is available.",
+    ),
     camera_profile: Optional[str] = typer.Option(
         None, "--camera-profile",
         help="Saved profile name or a JSON profile path."),
@@ -88,6 +96,10 @@ def edit_command(
         preferences["auto_editorial"] = "true"
     if multi_shot:
         preferences["enable_multi_shot_expansion"] = "true"
+    if vlm_guided:
+        preferences["vlm_guided"] = "true"
+    if not horizon_lock:
+        preferences["horizon_lock"] = "false"
     if editorial_input is not None:
         from agent360.editorial import EditorialInput
 

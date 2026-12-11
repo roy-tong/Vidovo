@@ -703,3 +703,58 @@ def build_pilot_benchmark_scaffold(dataset_version: str = "pilot-v1-scaffold") -
         "shot_library_plan": shot_library_targets,
         "baselines_required": ["HUMAN_PRO", "INSTA360_STUDIO", "DJI", "VIDOVO"],
     }
+
+
+def import_gold_review_package(package_dir: Path) -> dict[str, Any]:
+    """Bridge a Vidovo gold-review package directory into editorial-benchmark HumanReview records."""
+    package_dir = Path(package_dir)
+    manifest_path = package_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"gold review manifest not found: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    adjudication_path = package_dir / "adjudication.json"
+    adjudication = (
+        json.loads(adjudication_path.read_text(encoding="utf-8"))
+        if adjudication_path.is_file() else {}
+    )
+    reviewer_files = sorted(package_dir.glob("reviewer-*.json"))
+    human_reviews = []
+    reviewers_found = []
+    for rf in reviewer_files:
+        doc = json.loads(rf.read_text(encoding="utf-8"))
+        reviewer_id = doc.get("reviewer") or rf.stem
+        if doc.get("reviewer_kind") == "HUMAN" and doc.get("reviewed_at"):
+            reviewers_found.append(reviewer_id)
+            shot_ratings = {}
+            for item in doc.get("shots", []):
+                mos = item.get("mos")
+                if isinstance(mos, int) and 1 <= mos <= 5:
+                    shot_ratings[item["shot_id"]] = {
+                        "mos": mos,
+                        "dimensions": item.get("dimensions") or [mos] * 7,
+                    }
+            if shot_ratings:
+                mean_mos = max(1, min(5, round(mean(v["mos"] for v in shot_ratings.values()))))
+                human_reviews.append(
+                    {
+                        "reviewer_id": reviewer_id,
+                        "role": doc.get("role") if doc.get("role") in ("EXPERT", "TARGET_USER", "INDEPENDENT") else "INDEPENDENT",
+                        "blind": True,
+                        "evidence_ref": str(rf),
+                        "shot_ratings": shot_ratings,
+                        "film_mos": doc.get("film_mos") or mean_mos,
+                        "film_dimensions": doc.get("film_dimensions") or [mean_mos] * 6,
+                        "hard_failures": doc.get("hard_failures") or [],
+                    }
+                )
+    return {
+        "schema": "org.ovolab.vidovo.gold-review-bridge/1",
+        "package_dir": str(package_dir),
+        "shot_count": len(manifest.get("shots", [])),
+        "human_reviewers": reviewers_found,
+        "adjudication_status": adjudication.get("status", "UNREVIEWED"),
+        "ready_for_benchmark": (
+            len(reviewers_found) >= 2 and adjudication.get("status") == "RESOLVED"
+        ),
+        "reviews": human_reviews,
+    }

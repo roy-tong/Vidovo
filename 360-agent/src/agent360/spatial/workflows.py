@@ -13,6 +13,7 @@ from agent360.spatial.critic import evaluate_render_perceptual_qa
 from agent360.spatial.graph import SpatialGraph
 from agent360.spatial.planning import ShotCandidatePlan, compile_camera_trajectory, generate_viewpoint_candidates
 from agent360.spatial.render import build_render_recipe_for_plan
+from uep.horizon import apply_horizon_leveling
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, UEPProject, sha256_file
 from uep.project_delivery import export_project_delivery, register_project_shots
@@ -424,6 +425,7 @@ def render_selected_project_shots(
     include_nle: bool = False,
     reuse_from_project: UEPProject | None = None,
     repair_shot_ids: frozenset[str] = frozenset(),
+    horizon_samples_by_asset: dict[str, list[dict]] | None = None,
 ) -> dict:
     payload = project.read_extension(NAMESPACE, "shot_plans")
     graph_document_ids = payload.get("graph_document_ids") or {
@@ -475,6 +477,10 @@ def render_selected_project_shots(
                     source_hashes[plan.graph_id] = sha256_file(source)
                 stream = streams[plan.graph_id]
                 camera = compile_camera_trajectory(plan, graph)
+                asset_imu = (horizon_samples_by_asset or {}).get(plan.asset_id)
+                if asset_imu and plan.framing_constraints.horizon == "stable":
+                    camera, horizon_receipt = apply_horizon_leveling(camera, asset_imu)
+                    shot["horizon_leveling"] = horizon_receipt
                 shot["plan"] = plan.model_dump(mode="json", by_alias=True)
                 recipe = build_render_recipe_for_plan(
                     plan,

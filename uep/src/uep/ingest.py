@@ -14,7 +14,7 @@ class SourceAsset(BaseModel):
 
     schema_: Literal["uep.source-asset/1"] = Field(default="uep.source-asset/1", alias="schema")
     asset_id: str
-    brand: Literal["dji", "insta360", "generic"]
+    brand: Literal["dji", "insta360", "gopro", "generic"]
     source_format: str
     status: Literal["UNCHECKED"] = "UNCHECKED"
     source_uris: List[str]
@@ -83,6 +83,17 @@ def discover_media(directory: Path) -> List[SourceAsset]:
         )
 
     for path in files:
+        if path.suffix.lower() == ".360":
+            assets.append(
+                SourceAsset(
+                    asset_id=_asset_id(f"gopro:{path}"),
+                    brand="gopro",
+                    source_format="360",
+                    source_uris=[path.as_uri()],
+                    size_bytes=path.stat().st_size,
+                )
+            )
+            continue
         if path.suffix.lower() not in (".mp4", ".mov"):
             continue
         assets.append(

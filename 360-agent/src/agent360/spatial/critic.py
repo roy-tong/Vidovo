@@ -8,6 +8,7 @@ import numpy as np
 
 from agent360.spatial.graph import SpatialGraph
 from agent360.spatial.planning import ShotPlanV2, evaluate_subject_completeness
+from uep.horizon import estimate_image_horizon_tilt_deg
 from uep.spatial import (
     VirtualCamera,
     quaternion_conjugate,
@@ -351,12 +352,33 @@ def evaluate_perceptual_qa(
     motion = evaluate_camera_motion(camera, maximum_speed or float("inf"))
     motion["constraint_limit_rad_s"] = maximum_speed
     completeness = evaluate_subject_completeness(camera, plan, graph)
+    horizon_checks = [estimate_image_horizon_tilt_deg(frame) for frame in rgb_frames]
+    worst_horizon = max(
+        horizon_checks,
+        key=lambda item: (item["status"] == "FAIL", item["abs_tilt_deg"] * item["confidence"]),
+        default={"tilt_deg": 0.0, "abs_tilt_deg": 0.0, "confidence": 0.0, "status": "UNCHECKED", "method": "none"},
+    )
+    visual_horizon = {
+        "status": worst_horizon["status"],
+        "max_abs_tilt_deg": max((h["abs_tilt_deg"] for h in horizon_checks), default=0.0),
+        "worst_tilt_deg": worst_horizon["tilt_deg"],
+        "confidence": worst_horizon["confidence"],
+        "method": worst_horizon["method"],
+        "sampled_frame_count": len(horizon_checks),
+    }
     deterministic_failure = motion["status"] == "FAIL" or completeness["status"] == "FAIL"
-    status = "FAIL" if deterministic_failure else sharpness_status
+    status = "FAIL" if deterministic_failure else (
+        "WARNING" if (sharpness_status == "WARNING" or visual_horizon["status"] == "FAIL") else "PASS"
+    )
     warnings = []
     if sharpness_status == "WARNING":
         warnings.append(
             f"sharpness {minimum:.6f} is below advisory threshold {sharpness_threshold:.6f}"
+        )
+    if visual_horizon["status"] == "FAIL":
+        warnings.append(
+            f"visual horizon tilt {visual_horizon['worst_tilt_deg']:.1f} deg "
+            f"(confidence {visual_horizon['confidence']:.2f}) exceeds 15 deg"
         )
     return {
         "schema": "org.ovolab.vidovo.perceptual-qa/1",
@@ -365,6 +387,7 @@ def evaluate_perceptual_qa(
         "sharpness": sharpness,
         "motion": motion,
         "completeness": completeness,
+        "visual_horizon": visual_horizon,
         "warnings": warnings,
         "delivery_blocking": deterministic_failure,
         "evaluation_kind": "OBJECTIVE_QUALITY_NOT_HUMAN_OR_MOS",
@@ -419,6 +442,7 @@ def evaluate_post_render_shot_critic(
         else None
     )
 
+    visual_horizon = perceptual.get("visual_horizon") or {}
     checks = {
         "subject_visible": min_visible >= plan.quality_constraints.min_subject_completeness,
         "action_complete": not peak_out,
@@ -431,6 +455,7 @@ def evaluate_post_render_shot_critic(
         ),
         "fov_stable": motion.get("fov_oscillation_count", 0) == 0,
         "no_spherical_hazard": not bool(composition.get("spherical_hazards")),
+        "visual_horizon_level": visual_horizon.get("status", "PASS") != "FAIL",
         "sampling_adequate": sampling.get("status", "PASS") != "FAIL" and not sampling.get("upsampling_required", False),
         "av_sync_within_one_frame": True if av_frames is None else av_frames <= 1.0,
     }
@@ -440,6 +465,9 @@ def evaluate_post_render_shot_critic(
     if not checks["no_subject_out_of_frame"] or not checks["action_complete"]:
         rework_route = "ADJUST_VIEWPOINT"
         reasons.append("subject visibility or peak action completeness failed")
+    elif not checks["visual_horizon_level"]:
+        rework_route = "ADJUST_VIEWPOINT"
+        reasons.append("rendered frame visual horizon tilt exceeds 15 deg")
     elif not checks["motion_smooth"] or not checks["fov_stable"]:
         rework_route = "SMOOTH_MOTION"
         reasons.append("camera motion smoothness, overshoot or FOV stability failed")

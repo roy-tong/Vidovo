@@ -5,10 +5,42 @@ from copy import deepcopy
 from pathlib import Path
 
 from agent360.intent import EditingIntent
+from uep.perception import visual_similarity
 from uep.review import review_candidates as review_uep_candidates
 
 
 SELECTION_ALGORITHM_VERSION = "highlight-selection-v1"
+VISUAL_DUPLICATE_THRESHOLD = 0.92
+MIN_REAL_CLIP_DURATION_NS = 3_000_000_000
+DEFAULT_EXPANDED_CLIP_NS = 3_600_000_000
+LONG_SOURCE_THRESHOLD_NS = 8_000_000_000
+
+
+def expand_short_signal_range(
+    candidate: dict,
+    source_duration_ns: int,
+    *,
+    target_min_ns: int = DEFAULT_EXPANDED_CLIP_NS,
+    existing_ranges: list[list[int]] | None = None,
+) -> tuple[int, int]:
+    """Expand sub-second signal spikes on real-length footage into watchable shot windows."""
+    start, end = int(candidate["source_range_ns"][0]), int(candidate["source_range_ns"][1])
+    if source_duration_ns < LONG_SOURCE_THRESHOLD_NS or end - start >= MIN_REAL_CLIP_DURATION_NS:
+        return start, end
+    center = (start + end) // 2
+    half = target_min_ns // 2
+    new_start = max(0, center - half)
+    new_end = min(source_duration_ns, new_start + target_min_ns)
+    new_start = max(0, new_end - target_min_ns)
+    for other_start, other_end in (existing_ranges or []):
+        if new_start < other_end and other_start < new_end:
+            if center >= other_end:
+                new_start = max(new_start, other_end)
+            elif center <= other_start:
+                new_end = min(new_end, other_start)
+    if new_end <= new_start:
+        return start, end
+    return new_start, new_end
 
 
 def apply_human_candidate_review(pool_path: Path, decisions: dict) -> dict:
@@ -146,6 +178,27 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
                 continue
         if any(_overlaps(candidate, highlight) for highlight in highlights):
             continue
+        pool_fps = selected_pool.get("visual_fingerprints") or {}
+        fp = candidate.get("visual_fingerprint") or pool_fps.get(candidate["candidate_id"])
+        if fp and any(
+            (h.get("visual_fingerprint") or pool_fps.get(h["candidate_id"]))
+            and visual_similarity(fp, h.get("visual_fingerprint") or pool_fps[h["candidate_id"]])
+            >= VISUAL_DUPLICATE_THRESHOLD
+            for h in highlights
+        ):
+            editorial_exclusions[candidate["candidate_id"]] = "VISUAL_DUPLICATE"
+            continue
+        source_duration_ns = int(selected_pool.get("source_duration_ns") or 0)
+        if editorial is None and source_duration_ns >= LONG_SOURCE_THRESHOLD_NS:
+            exp_start, exp_end = expand_short_signal_range(
+                candidate,
+                source_duration_ns,
+                existing_ranges=[h["source_range_ns"] for h in highlights],
+            )
+            if [exp_start, exp_end] != candidate["source_range_ns"]:
+                candidate["raw_signal_range_ns"] = list(candidate["source_range_ns"])
+                candidate["source_range_ns"] = [exp_start, exp_end]
+                metrics[candidate["candidate_id"]]["source_duration_ns"] = exp_end - exp_start
         candidate_metrics = metrics[candidate["candidate_id"]]
         candidate_duration_ns = candidate_metrics["source_duration_ns"]
         planning_candidate = candidate

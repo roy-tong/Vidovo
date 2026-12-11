@@ -148,7 +148,7 @@ def render_insv_dynamic(
     start_seconds: float,
     end_seconds: float,
     width: int = 1080,
-    horizon: str = "off",
+    horizon: str = "level",
 ) -> dict:
     executable = insv_studio_executable()
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -186,8 +186,20 @@ def render_insv_dynamic(
 
 def _openosv_environment() -> dict:
     env = _ffmpeg_environment()
-    library_dir = _workspace_root() / "third_party" / "homebrew" / "lib"
-    env["DYLD_LIBRARY_PATH"] = str(library_dir) + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
+    root = _workspace_root()
+    candidates = [
+        root / "third_party" / "homebrew" / "lib",
+        root / "third_party" / "homebrew" / "ffmpeg" / "lib",
+        root / "artifacts" / "toolchain" / "ffmpeg" / "lib",
+        Path("/opt/homebrew/lib"),
+        Path("/usr/local/lib"),
+    ]
+    lib_dirs = [str(p) for p in candidates if p.is_dir()]
+    existing = env.get("DYLD_LIBRARY_PATH", "")
+    if existing:
+        lib_dirs.append(existing)
+    if lib_dirs:
+        env["DYLD_LIBRARY_PATH"] = os.pathsep.join(lib_dirs)
     return env
 
 

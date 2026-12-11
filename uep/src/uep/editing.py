@@ -156,9 +156,13 @@ def _shot_content_for_reel(shot: dict, output_directory: Path, index: int) -> Pa
     output = output_directory / f"{index:04d}.mp4"
     duration_ns = _shot_source_duration_ns(shot)
     start_ns = recipe["handle_before_ns"]
-    frame_count = Fraction(duration_ns * recipe["frame_rate_num"], 1_000_000_000 * recipe["frame_rate_den"])
-    if frame_count.denominator != 1:
-        raise ValueError("shot source range is not aligned to its output frame rate")
+    from uep.temporal import TimeBase
+
+    time_base = TimeBase(num=recipe["frame_rate_den"], den=recipe["frame_rate_num"])
+    try:
+        frame_count = time_base.ns_to_frame_rounded(duration_ns)
+    except ValueError as exc:
+        raise ValueError("shot source range is not aligned to its output frame rate") from exc
     subprocess.run(
         [
             imageio_ffmpeg.get_ffmpeg_exe(),
@@ -175,7 +179,7 @@ def _shot_content_for_reel(shot: dict, output_directory: Path, index: int) -> Pa
             "-map",
             "0:a:0?",
             "-frames:v",
-            str(frame_count.numerator),
+            str(frame_count),
             "-t",
             f"{duration_ns / 1_000_000_000:.9f}",
             *video_encoder_arguments(default_video_codec()),

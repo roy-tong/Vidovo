@@ -74,7 +74,10 @@ def test_job_events_share_trace_and_use_attempt_when_supported(tmp_path, monkeyp
 
     client = TelemetryClient("vidovo", "1.9.3", home=str(tmp_path / "telemetry"),
                              auto_flush=False)
-    monkeypatch.setattr(telemetry, "_CLIENT", client)
+    if hasattr(telemetry, "_TELEMETRY"):
+        monkeypatch.setattr(telemetry._TELEMETRY, "_client", client)
+    else:
+        monkeypatch.setattr(telemetry, "_CLIENT", client)
 
     def executor(job, workspace, cancelled, report):
         return {"status": "DELIVERED"}

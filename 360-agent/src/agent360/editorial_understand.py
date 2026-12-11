@@ -478,7 +478,7 @@ def discover_editorial_understanding(
         vlm_verified = False
         vlm_scores: dict[str, float] = {}
         if vlm_router is not None and evidence_frame_refs:
-            judgment = vlm_router.run(
+            judgment = vlm_router.analyze(
                 VLMTask(
                     task_type="event_semantics",
                     candidate_id=event_id,

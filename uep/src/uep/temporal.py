@@ -30,6 +30,16 @@ class TimeBase:
             raise ValueError(f"media time {media_time_ns} is not frame-aligned")
         return frame.numerator
 
+    def ns_to_frame_rounded(self, media_time_ns: int) -> int:
+        """Convert integer-ns frame timestamps for rational frame rates (e.g. 30000/1001)."""
+        frame = Fraction(media_time_ns * self.den, self.num * 1_000_000_000)
+        if frame.denominator == 1:
+            return frame.numerator
+        nearest = round(frame)
+        if abs(self.frame_to_ns(nearest) - media_time_ns) <= 1:
+            return nearest
+        raise ValueError(f"media time {media_time_ns} is not frame-aligned")
+
 
 class ClockAnchor(BaseModel):
     sensor_tick: int

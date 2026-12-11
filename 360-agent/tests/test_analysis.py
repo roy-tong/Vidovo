@@ -109,6 +109,7 @@ def test_segmented_analysis_fuses_global_candidates_and_resumes(tmp_path, monkey
         source_sha256=source_sha256,
         workspace=workspace,
         segment_duration_ns=1_000_000_000,
+        detector_mode="legacy_white",
     )
 
     assert first["status"] == "DELIVERED"
@@ -176,6 +177,7 @@ def test_segmented_analysis_fuses_global_candidates_and_resumes(tmp_path, monkey
         source_sha256,
         workspace,
         segment_duration_ns=1_000_000_000,
+        detector_mode="legacy_white",
     )
 
     assert calls == {"observations": 0, "detections": 0}

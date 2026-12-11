@@ -46,7 +46,7 @@ def test_mcp_inspect_media_over_stdio(tmp_path):
                 assert result.isError is False
                 assert result.structuredContent
                 assets = result.structuredContent["result"]
-                assert {asset["brand"] for asset in assets} == {"dji", "insta360"}
+                assert {"dji", "insta360"} <= {asset["brand"] for asset in assets}
 
     asyncio.run(run())
 

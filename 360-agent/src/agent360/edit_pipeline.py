@@ -18,10 +18,18 @@ from agent360.spatial.graph import EventNode, Provenance
 from agent360.spatial.planning import ShotCandidatePlan, ShotIntent, generate_viewpoint_candidates
 from agent360.spatial.render import source_range_for_plan
 from agent360.spatial.workflows import NAMESPACE, render_selected_project_shots
+from agent360.vlm_editorial import (
+    OpenAICompatibleVLMProvider,
+    build_panoramic_contact_sheet,
+    vlm_plan_candidate_direction,
+    yaw_pitch_deg_to_xyz,
+)
 from uep.audio import analyze_audio_file
 from uep.ingest import SourceAsset
 from uep.media import EquirectangularSphericalStream
 from uep.project import UEPProject, sha256_file
+from uep.raw_workflow import _render_gopro_sphere
+from uep.vlm import CloudConsent, VLMTaskRouter
 
 
 def _asset_key(asset_id: str, index: int) -> str:
@@ -66,19 +74,23 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     receipts = []
     source = Path(job.source_directory).resolve()
     if source.is_file():
-        if source.suffix.casefold() not in (".mp4", ".mov"):
-            raise ValueError("a single-file edit input must be an equirectangular MP4 or MOV")
+        suffix = source.suffix.casefold()
+        if suffix not in (".mp4", ".mov", ".360"):
+            raise ValueError("a single-file edit input must be an equirectangular MP4, MOV, or GoPro .360")
         assets = [SourceAsset(
-            asset_id=source.stem, brand="generic", source_format=source.suffix[1:].lower(),
-            source_uris=[source.as_uri()], size_bytes=source.stat().st_size,
+            asset_id=source.stem,
+            brand="gopro" if suffix == ".360" else "generic",
+            source_format=suffix[1:],
+            source_uris=[source.as_uri()],
+            size_bytes=source.stat().st_size,
         )]
     else:
         assets = [
             asset for asset in legacy_executor.discover_media(source)
-            if asset.brand in ("dji", "insta360")
+            if asset.brand in ("dji", "insta360", "gopro")
         ]
     if not assets:
-        raise ValueError("no supported DJI or Insta360 RAW assets found")
+        raise ValueError("no supported DJI, Insta360, or GoPro RAW assets found")
 
     intent = legacy_executor.parse_editing_intent(job.task, job.preferences, job.output)
     raw_evidence = job.preferences.get("editorial_input")
@@ -96,7 +108,10 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     used_target_duration_ns = 0
     all_beat_times_ns: list[int] = []
     all_audio_cues: list[dict] = []
+    horizon_samples_by_asset: dict[str, list[dict]] = {}
     auto_editorial = str(job.preferences.get("auto_editorial", "")).strip().lower() in ("1", "true", "yes")
+    vlm_guided = str(job.preferences.get("vlm_guided", "")).strip().lower() in ("1", "true", "yes")
+    horizon_lock = str(job.preferences.get("horizon_lock", "true")).strip().lower() not in ("0", "false", "no")
     checked_report("ANALYZE", 0.15)
     for index, asset in enumerate(assets):
         if cancelled():
@@ -104,7 +119,10 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         key = _asset_key(asset.asset_id, index)
         workspace_asset = workspace / "assets" / key
         workspace_asset.mkdir(parents=True, exist_ok=True)
-        if source.is_file():
+        if asset.brand == "gopro":
+            spherical = workspace_asset / f"{asset.asset_id}_erp.mp4"
+            _render_gopro_sphere(Path(asset.source_uris[0].removeprefix("file://")), spherical)
+        elif source.is_file():
             spherical = source
         else:
             raw_receipt = legacy_executor.process_raw_asset(
@@ -131,9 +149,16 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         checked_report("DISCOVER", 0.4)
         pool = analysis["pool"]
         motion = []
-        if not source.is_file():
+        if not source.is_file() and asset.brand in ("dji", "insta360"):
             sensors = legacy_executor._sensors_for_asset(asset, workspace_asset)
             motion = legacy_executor.motion_candidates(sensors)
+            if horizon_lock and getattr(sensors, "status", None) == "AVAILABLE":
+                try:
+                    imu_samples = sensors.read_range(0, max(1, int(pool["source_duration_ns"])))
+                    if imu_samples:
+                        horizon_samples_by_asset[asset.asset_id] = imu_samples
+                except Exception:
+                    pass
         audio = analyze_audio_file(spherical)["candidates"] if (asset_evidence or auto_editorial) else []
         audio_editorial = (
             analyze_audio_editorial_cues(spherical)
@@ -155,7 +180,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             source_uri=spherical.resolve().as_uri(),
         )
         effective_evidence = evidence
-        if asset_evidence is None and auto_editorial:
+        if asset_evidence is None and (auto_editorial or vlm_guided):
             scene_graph_doc, event_graph_doc, auto_input = discover_editorial_understanding(
                 asset_id=asset.asset_id,
                 sphere_sha256=sphere_sha256,
@@ -166,6 +191,52 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 audio_analysis=audio_editorial,
                 intent_scene=intent.scene,
             )
+            if vlm_guided:
+                provider = OpenAICompatibleVLMProvider()
+                router = VLMTaskRouter(
+                    provider=provider,
+                    max_calls=8,
+                    cloud_authorized=provider.configured,
+                    cloud_consent=CloudConsent(
+                        allowed_assets=[asset.asset_id],
+                        allow_frames=True,
+                        allow_audio=False,
+                        allow_original_video=False,
+                        retention_policy="delete_after_task",
+                    ),
+                )
+                refined_events = []
+                with EquirectangularSphericalStream(spherical) as stream:
+                    for ev in auto_input.assets[0].events:
+                        mid_ns = (ev.source_range_ns[0] + ev.source_range_ns[1]) // 2
+                        sheet_path = workspace_asset / f"contact_sheet_{ev.event_id}.jpg"
+                        build_panoramic_contact_sheet(stream.read_frame(mid_ns).rgb, sheet_path)
+                        guidance = vlm_plan_candidate_direction(
+                            router=router,
+                            asset_id=asset.asset_id,
+                            candidate_id=ev.event_id,
+                            source_range_ns=ev.source_range_ns,
+                            contact_sheet_path=sheet_path,
+                        )
+                        updates: dict = {}
+                        if guidance.status == "APPLIED":
+                            if guidance.start_yaw_deg is not None:
+                                updates["viewport_start_direction_xyz"] = yaw_pitch_deg_to_xyz(
+                                    guidance.start_yaw_deg, guidance.start_pitch_deg or 0.0
+                                )
+                            if guidance.end_yaw_deg is not None:
+                                updates["viewport_end_direction_xyz"] = yaw_pitch_deg_to_xyz(
+                                    guidance.end_yaw_deg, guidance.end_pitch_deg or 0.0
+                                )
+                            if guidance.relevance_score is not None:
+                                dims = dict(ev.dimensions)
+                                dims["goal_relevance"] = guidance.relevance_score
+                                updates["dimensions"] = dims
+                            updates["evidence_refs"] = [*ev.evidence_refs, sheet_path.name]
+                        refined_events.append(ev.model_copy(update=updates) if updates else ev)
+                auto_input = auto_input.model_copy(
+                    update={"assets": [auto_input.assets[0].model_copy(update={"events": refined_events})]}
+                )
             project.save_extension(
                 NAMESPACE, f"scene_graph_{key}", scene_graph_doc.model_dump(mode="json", by_alias=True),
             )
@@ -461,10 +532,13 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         project.path / "extensions" / NAMESPACE / "shot_plans.json"
     )
     checked_report("RENDER", 0.75)
+    render_kwargs = {"include_nle": job.output.include_uep}
+    if horizon_lock and horizon_samples_by_asset:
+        render_kwargs["horizon_samples_by_asset"] = horizon_samples_by_asset
     render_result = render_selected_project_shots(
         project,
         workspace / "renders",
-        include_nle=job.output.include_uep,
+        **render_kwargs,
     )
     # Section 6.5: nine-point post-render shot critic and bounded single-round local rework.
     critic_reports = []
