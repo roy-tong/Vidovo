@@ -1,5 +1,18 @@
 # OVO Lab · Vidovo
 
+**Deterministic 360° spatial video & NLE timeline compiler (`UEP`: OTIO + Spatial Metadata Spec + NLE Compiler) — Open-Source Engineering Candidate.**
+
+> **30-Second Local Check (English Quickstart):**
+> ```bash
+> pip install vidovo
+> vidovo version
+> vidovo doctor          # checks FFmpeg/VideoToolbox, codecs, paths & environment (zero upload)
+> ```
+> **Status:** Open-source engineering candidate (`vidovo` + `uep`). Real Premiere/Resolve host validation (`NLE-001`), 10-min/1-hour footage benchmarks (`PERF-001/002`), and human Gold Set (`EVAL-001`) are open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
+> **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
+
+---
+
 Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.8.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
 
