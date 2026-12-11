@@ -306,3 +306,15 @@ def test_compile_uses_same_conservative_continuous_speed_critic_near_pole():
     assert not plan.motion_qa["continuous_speed_certified"]
     assert plan.constraint_status == "UNSATISFIED"
     assert any("cannot certify continuous angular speed near pole" in issue for issue in plan.constraint_issues)
+
+
+def test_pan_changes_attitude_while_zoom_changes_fov():
+    graph = _graph(directions=[[0, 0, 1], [0.1, 0, 1], [0.2, 0, 1]])
+    for action in ("Pan", "Zoom"):
+        plan = build_shot_plan(graph, ShotIntent(target_subject="person_001", camera_action=action))
+        camera = compile_camera_trajectory(plan, graph)
+        first, last = camera.keyframes[0], camera.keyframes[-1]
+        assert (first.quaternion_wxyz == last.quaternion_wxyz) == (action == "Zoom")
+        assert (first.hfov_rad > last.hfov_rad) == (action == "Zoom")
+        assert camera.keyframes[1].quaternion_wxyz == first.quaternion_wxyz
+        assert camera.keyframes[-2].quaternion_wxyz == last.quaternion_wxyz

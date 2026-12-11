@@ -45,6 +45,7 @@ def analyze_spherical_asset(
     cancelled = cancelled or (lambda: False)
     with EquirectangularSphericalStream(source) as stream:
         source_duration_ns = stream.duration_ns
+        source_dimensions = (stream.width, stream.height)
     segments = plan_segments(source_duration_ns, segment_duration_ns)
     checkpoint_path = workspace / "analysis-checkpoint.json"
     analysis_recipe = (
@@ -92,6 +93,7 @@ def analyze_spherical_asset(
     result = {
         "schema": "agent360.spherical-analysis/1",
         "sphere_sha256": source_sha256,
+        "source_dimensions": source_dimensions,
         **coverage,
         "coverage": coverage,
         "checkpoint": str(checkpoint_path),

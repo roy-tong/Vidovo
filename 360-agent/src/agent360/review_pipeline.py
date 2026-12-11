@@ -7,12 +7,13 @@ from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.editorial import preferred_motion
 from agent360.job_executor import finalize_delivery, parse_editing_intent
 from agent360.jobs import ArtifactRef, JobManifest
-from agent360.selection import apply_human_candidate_review
+from agent360.selection import apply_human_candidate_review, editorial_range_for_budget
 from agent360.edit_pipeline import _target_for_candidate
 from agent360.spatial.graph import SpatialGraph
-from agent360.spatial.planning import ShotPlanV2, generate_viewpoint_candidates
+from agent360.spatial.planning import ShotIntent, ShotPlanV2, generate_viewpoint_candidates
 from agent360.spatial.render import source_range_for_plan
 from agent360.spatial.workflows import NAMESPACE, render_selected_project_shots
 from uep.media import EquirectangularSphericalStream
@@ -200,13 +201,24 @@ def _add_newly_selected_plans(project: UEPProject, payload: dict, intent, decisi
             decision = decisions.get(review_id, decisions.get(candidate["candidate_id"]))
             if decision != "SELECTED" or review_id in existing:
                 continue
+            editorial = candidate.get("editorial")
+            subject = _target_for_candidate(graph, candidate)
+            if editorial and editorial["subject_ids"] and subject == "scene_anchor":
+                continue
+            preferred = preferred_motion(editorial["scene"], subject) if editorial else intent.camera_action
             generated = generate_viewpoint_candidates(
                 graph,
-                _target_for_candidate(graph, candidate),
+                subject,
                 aspect_ratio=intent.aspect_ratio,
                 source_range_ns=tuple(candidate["source_range_ns"]),
                 candidate_id=candidate["candidate_id"],
                 review_id=review_id,
+                source_dimensions=pool.get("source_dimensions"),
+                editorial=editorial,
+                intent=ShotIntent(
+                    target_subject=subject, aspect_ratio=intent.aspect_ratio,
+                    camera_action=intent.camera_action if intent.camera_action_pinned else preferred,
+                ),
             )
             payload["candidates"].extend(
                 value.model_dump(mode="json", by_alias=True) for value in generated
@@ -286,13 +298,30 @@ def _apply_plan_decisions(
                 continue
 
         aligned_duration_ns = None
+        preferred_action = intent.camera_action
+        if first_plan.get("editorial") and not intent.camera_action_pinned:
+            preferred_action = preferred_motion(first_plan["editorial"]["scene"], first_plan["target_subject"])
+        chosen = next((value for value in group if value["selected"]), None)
+        if chosen is None:
+            chosen = next((value for value in group if value["plan"]["camera_action"] == preferred_action), None)
         for index in indices:
             candidate = payload["candidates"][index]
             plan = deepcopy(candidate["plan"])
             if not was_selected and remaining_ns is not None:
                 requested_range = plan.get("requested_source_range_ns") or plan["source_range_ns"]
-                start_ns = requested_range[0]
-                end_ns = min(requested_range[1], start_ns + remaining_ns)
+                start_ns, end_ns = requested_range[0], min(requested_range[1], requested_range[0] + remaining_ns)
+                if plan.get("editorial"):
+                    peak = plan["editorial"].get("peak_range_ns")
+                    trim_input = {"source_range_ns": requested_range,
+                                  "editorial": {"phases": {"peak": peak} if peak else {}}}
+                    trimmed_range = editorial_range_for_budget(trim_input, remaining_ns)
+                    if trimmed_range is None:
+                        candidate.update(selected=False, budget_status="EXCLUDED",
+                                         exclusion_reason="EVENT_PEAK_EXCEEDS_TARGET_BUDGET")
+                        if candidate is chosen:
+                            exclusions.append(plan.get("review_id") or plan["local_candidate_id"])
+                        continue
+                    start_ns, end_ns = trimmed_range
                 plan.update(
                     {
                         "source_range_ns": [start_ns, end_ns],
@@ -300,7 +329,7 @@ def _apply_plan_decisions(
                         "target_duration_ns": remaining_ns,
                     }
                 )
-            selected = plan["camera_action"] == intent.camera_action
+            selected = candidate is chosen
             if selected:
                 plan["status"] = "HUMAN_VERIFIED"
             candidate.update(
@@ -312,11 +341,14 @@ def _apply_plan_decisions(
                 }
             )
             if selected and not was_selected and remaining_ns is not None:
-                aligned_range = source_range_for_plan(
-                    ShotPlanV2.model_validate(plan),
-                    source_duration_ns,
-                    frame_rate,
-                )
+                try:
+                    aligned_range = source_range_for_plan(
+                        ShotPlanV2.model_validate(plan), source_duration_ns, frame_rate,
+                    )
+                except ValueError as error:
+                    exclusions.append(plan.get("review_id") or plan["local_candidate_id"])
+                    candidate.update(selected=False, budget_status="EXCLUDED", exclusion_reason=str(error))
+                    continue
                 aligned_duration_ns = aligned_range[1] - aligned_range[0]
         if aligned_duration_ns is not None:
             used_duration_ns += aligned_duration_ns

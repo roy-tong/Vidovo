@@ -67,7 +67,7 @@ def test_cancel_requested_job_is_cooperative(tmp_path):
     assert service.get_job(job.job_id).status == "CANCELLED"
 
 
-def test_job_events_share_one_trace_and_attempt(tmp_path, monkeypatch):
+def test_job_events_share_trace_and_use_attempt_when_supported(tmp_path, monkeypatch):
     pytest.importorskip("ovo_telemetry", reason="shared telemetry SDK is not installed")
     from ovo_telemetry import TelemetryClient
     import agent360.telemetry as telemetry
@@ -89,7 +89,12 @@ def test_job_events_share_one_trace_and_attempt(tmp_path, monkeypatch):
                   and row.get("event_type") != "job.submitted"]
     assert job_events
     assert len({row["identity"]["trace_id"] for row in job_events}) == 1
-    assert len({row["identity"]["attempt_id"] for row in job_events}) == 1
+    attempts = {row["identity"].get("attempt_id") for row in job_events}
+    if hasattr(client, "attempt"):
+        assert len(attempts) == 1 and None not in attempts
+    else:
+        assert attempts == {None}
+    assert service.get_job(job.job_id).status == "DELIVERED"
 
 
 def test_job_service_binds_job_model_budget_for_executor(tmp_path):

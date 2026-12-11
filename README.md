@@ -72,6 +72,18 @@ export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
 .venv/bin/360agent edit ./samples/camera_raw --uep
 ```
 
+已有单目 2:1 等距柱状 MP4/MOV 可直接传给 `vidovo edit`。为场景和事件提供已标注区间、评分、可见性证据和朝向时，任务可使用事件分级和按画幅取景。
+
+```bash
+.venv/bin/vidovo editorial-schema input > editorial-input.schema.json
+.venv/bin/vidovo edit ./sphere.mp4 --editorial-input ./events.json --task "旅行景观揭示" --aspect-ratio 9:16
+.venv/bin/vidovo edit ./sphere.mp4 --auto-editorial --mode discovery --task "制作运动集锦" --multi-shot
+.venv/bin/vidovo benchmark-init-pilot ./pilot-56-scaffold.json
+.venv/bin/vidovo benchmark-review ./frozen-run.json --markdown ./review-report.md
+```
+
+[摄影规范](docs/cinematography-standard.md) · [高光分类](docs/highlight-taxonomy.md) · [镜头规划](docs/shot-planning-spec.md) · [评测标准](docs/evaluation-standard.md) · [数据集与对照](docs/benchmark-dataset-spec.md)
+
 默认 Edit 处理完整素材，按 Segment 分析并支持 checkpoint 恢复；自动选择保持 `INFERRED`，人工审核后才标记 `HUMAN_VERIFIED`。Edit job 的候选审查会创建新工程版本，只复用未变化的 Shot，并只重渲新选或修改的 Shot；Creative Discovery 按 ADR 只保存候选，不自动触发渲染。
 
 专业 Discovery 的 CandidateReview 使用四级查询相关性、显式拒绝原因和 nDCG@k；Shot Plan 可生成独立 Review HTML。Edit / Stream / RAW 缓存同时记录编码器参数和 FFmpeg executable/version/SHA-256，编码默认在 macOS 使用 VideoToolbox、其他平台使用 libx264。Codex CLI VLM 是显式云 Provider，默认不上传，调用前需要帧级授权、Job 预算和脱敏审计。

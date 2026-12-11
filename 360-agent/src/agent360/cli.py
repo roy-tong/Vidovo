@@ -48,19 +48,54 @@ def edit_command(
     individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
     highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
     include_uep: bool = typer.Option(False, "--uep"),
+    editorial_input: Optional[Path] = typer.Option(
+        None, "--editorial-input", exists=True, dir_okay=False,
+        help="Local event annotations or a model evidence export for this source.",
+    ),
+    auto_editorial: bool = typer.Option(
+        False, "--auto-editorial",
+        help="Run multimodal L1-L4 tiered discovery to build Scene/Event Graph automatically.",
+    ),
+    mode: str = typer.Option(
+        "auto", "--mode",
+        help="Interaction level: auto (one-line edit), discovery (full candidate pool), or pro (exports UEP/NLE).",
+    ),
+    multi_shot: bool = typer.Option(
+        False, "--multi-shot",
+        help="Allow S-grade multi-phase events to expand into Establishing/Action/Reaction sub-shots.",
+    ),
     camera_profile: Optional[str] = typer.Option(
         None, "--camera-profile",
         help="Saved profile name or a JSON profile path."),
 ) -> None:
     service = _job_service()
+    normalized_mode = mode.strip().lower()
+    if normalized_mode not in ("auto", "discovery", "pro"):
+        raise typer.BadParameter("expected auto, discovery, or pro", param_hint="--mode")
     output = OutputTarget(
         aspect_ratio=aspect_ratio,
         individual_clips=individual_clips,
         highlight_reel=highlight_reel,
         target_duration_seconds=target_duration_seconds,
-        include_uep=include_uep,
+        include_uep=include_uep or normalized_mode == "pro",
     )
-    preferences = {}
+    preferences: dict = {}
+    if normalized_mode != "auto":
+        preferences["interaction_mode"] = normalized_mode
+    if normalized_mode == "discovery":
+        preferences["edit_goal"] = "coverage"
+    if auto_editorial:
+        preferences["auto_editorial"] = "true"
+    if multi_shot:
+        preferences["enable_multi_shot_expansion"] = "true"
+    if editorial_input is not None:
+        from agent360.editorial import EditorialInput
+
+        try:
+            evidence = EditorialInput.model_validate_json(editorial_input.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            raise typer.BadParameter(str(exc), param_hint="--editorial-input") from exc
+        preferences["editorial_input"] = evidence.model_dump_json(by_alias=True)
     if camera_profile is not None:
         try:
             document = camera_profiles.resolve(camera_profile)
@@ -68,7 +103,7 @@ def edit_command(
             raise typer.BadParameter(str(exc))
         preferences["learned_camera_action"] = document["camera_action"]
         preferences["camera_profile_owner"] = document["owner"]
-    job = service.submit(str(source), task, preferences=preferences, output=output)
+    job = service.submit(str(source.resolve()), task, preferences=preferences, output=output)
     typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
     while True:
         current = service.get_job(job.job_id)
@@ -397,6 +432,77 @@ def render_clip_command(
         end_yaw_degrees,
     )
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("editorial-schema")
+def editorial_schema_command(kind: str = typer.Argument("input")) -> None:
+    """Print a JSON Schema for editorial input or a benchmark manifest."""
+    from agent360.editorial import EditorialInput
+    from agent360.editorial_benchmark import BenchmarkInput
+
+    models = {"input": EditorialInput, "benchmark": BenchmarkInput}
+    if kind not in models:
+        raise typer.BadParameter("expected input or benchmark", param_hint="kind")
+    typer.echo(json.dumps(models[kind].model_json_schema(), ensure_ascii=False, indent=2))
+
+
+@app.command("benchmark-run")
+def benchmark_run_command(
+    job_id: str,
+    version_label: str = typer.Option(__version__, "--version-label"),
+) -> None:
+    """Read candidate and rendered-shot records for one completed edit source."""
+    from agent360.editorial_benchmark import method_run_from_job
+
+    try:
+        run = method_run_from_job(_job_service().get_job(job_id), version_label)
+    except (KeyError, ValueError, OSError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="job_id") from exc
+    typer.echo(run.model_dump_json(indent=2))
+
+
+@app.command("benchmark-review")
+def benchmark_review_command(
+    manifest: Path = typer.Argument(..., exists=True, dir_okay=False),
+    require_pass: bool = typer.Option(False, "--require-pass"),
+    previous_report: Optional[Path] = typer.Option(None, "--previous-report", exists=True, dir_okay=False),
+    markdown: Optional[Path] = typer.Option(None, "--markdown", dir_okay=False, help="Write standardized Markdown review report."),
+) -> None:
+    """Score frozen cases, baseline results and independent human review evidence."""
+    from agent360.editorial_benchmark import (
+        BenchmarkInput,
+        evaluate_editorial_benchmark,
+        render_benchmark_markdown_report,
+    )
+
+    try:
+        document = BenchmarkInput.model_validate_json(manifest.read_text(encoding="utf-8"))
+        prior = json.loads(previous_report.read_text(encoding="utf-8")) if previous_report else None
+        if previous_report and not isinstance(prior, dict):
+            raise ValueError("previous report must be a JSON object")
+        report = evaluate_editorial_benchmark(document, prior)
+        if markdown is not None:
+            markdown.parent.mkdir(parents=True, exist_ok=True)
+            markdown.write_text(render_benchmark_markdown_report(report), encoding="utf-8")
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    if report["status"] == "FAIL" or (require_pass and report["status"] != "PASS"):
+        raise typer.Exit(1)
+
+
+@app.command("benchmark-init-pilot")
+def benchmark_init_pilot_command(
+    output: Path = typer.Argument(..., dir_okay=False),
+    dataset_version: str = typer.Option("pilot-v1-scaffold", "--dataset-version"),
+) -> None:
+    """Write the 56-case Pilot Benchmark scaffold (7 scenes x 8 cases) with shot rubric slots."""
+    from agent360.editorial_benchmark import build_pilot_benchmark_scaffold
+
+    scaffold = build_pilot_benchmark_scaffold(dataset_version=dataset_version)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(scaffold, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    typer.echo(json.dumps({"output": str(output), "cases": len(scaffold["cases"])}, ensure_ascii=False))
 
 
 @app.command("benchmark")

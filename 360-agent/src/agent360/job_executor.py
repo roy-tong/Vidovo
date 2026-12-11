@@ -5,6 +5,8 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.editorial import EditorialInput, requested_event_coverage
+from agent360.spatial.cinematography import output_dimensions as dimensions_for_aspect
 from agent360.analysis import analyze_spherical_asset
 from agent360.intent import parse_editing_intent
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget
@@ -42,7 +44,7 @@ def check_budget(job: JobManifest, workspace: Path, stage: str, elapsed_seconds:
 
 
 def output_dimensions(output: OutputTarget) -> tuple[int, int]:
-    return (1080, 1920) if output.aspect_ratio == "9:16" else (1920, 1080)
+    return dimensions_for_aspect(output.aspect_ratio)
 
 
 def build_discovery_pool(
@@ -112,6 +114,11 @@ def finalize_delivery(
         shots = list(render_result["successful_shots"])
     else:
         shots = [shot for shot in shots if shot.get("render_status") != "FAILED"]
+    event_coverage = None
+    if "editorial_input" in job.preferences:
+        intent = parse_editing_intent(job.task, job.preferences, job.output)
+        evidence = EditorialInput.model_validate_json(job.preferences["editorial_input"])
+        event_coverage = requested_event_coverage(evidence, intent.requested_events, shots)
     if not shots:
         proof = render_result.get("proof") if render_result else None
         receipt = {
@@ -122,6 +129,8 @@ def finalize_delivery(
             "project_path": str(project.path) if project else None,
             "proof_gates": proof["gates"] if proof else None,
         }
+        if event_coverage:
+            receipt["requested_event_coverage"] = event_coverage
         workspace.mkdir(parents=True, exist_ok=True)
         receipt_path = workspace / "delivery.json"
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
@@ -262,11 +271,16 @@ def finalize_delivery(
         "perceptual_warnings": proof.get("perceptual_warnings", []),
         "perceptual_metrics": proof.get("perceptual_metrics", []),
     }
+    if event_coverage:
+        receipt["requested_event_coverage"] = event_coverage
+    missing_events = event_coverage["missing"] if event_coverage else []
     receipt_path = workspace / "delivery.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     receipts.append(str(receipt_path))
     return {
-        "status": "DELIVERED" if validation["status"] == "PASS" else "PARTIAL",
+        "status": "DELIVERED" if validation["status"] == "PASS" and not missing_events else "PARTIAL",
+        "error": f"Requested annotated event types are absent from the render: {', '.join(missing_events)}"
+        if missing_events else None,
         "artifacts": artifacts,
         "receipt_refs": receipts,
         "project_path": str(project.path),

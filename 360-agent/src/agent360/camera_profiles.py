@@ -14,9 +14,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from agent360.editorial import CAMERA_ACTIONS
+
 SCHEMA = "vidovo.camera-profile/1"
 STORE_SCHEMA = "vidovo.camera-profiles/1"
-ACTIONS = ("Static", "Follow", "Reveal")
+ACTIONS = CAMERA_ACTIONS
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 
 

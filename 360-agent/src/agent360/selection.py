@@ -71,8 +71,24 @@ def _graph_observations(candidate: dict, graph) -> tuple[int, float]:
     return overlapping, coverage_ratio
 
 
+def editorial_range_for_budget(candidate: dict, target_duration_ns: int | None) -> tuple[int, int] | None:
+    start, end = candidate["source_range_ns"]
+    editorial = candidate.get("editorial")
+    if target_duration_ns is None or end - start <= target_duration_ns or editorial is None:
+        return start, end
+    core = editorial["phases"].get("peak")
+    if core is None or core[1] - core[0] > target_duration_ns:
+        return None
+    buffer_ns = target_duration_ns - (core[1] - core[0])
+    left = max(start, min(core[0] - buffer_ns // 2, end - target_duration_ns))
+    return left, left + target_duration_ns
+
+
 def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
     selected_pool = deepcopy(pool)
+    has_editorial_evidence = "editorial_evidence" in selected_pool
+    algorithm_version = "highlight-selection-v2" if has_editorial_evidence else SELECTION_ALGORITHM_VERSION
+    editorial_exclusions = {}
     metrics = {}
     for candidate in selected_pool["candidates"]:
         observation_count, coverage_ratio = _graph_observations(candidate, graph)
@@ -86,7 +102,10 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
         candidate_metrics = metrics[candidate["candidate_id"]]
         duration_ns = candidate_metrics["source_duration_ns"]
         duration_key = duration_ns if intent.pace == "fast" else -duration_ns if intent.pace == "slow" else 0
+        editorial = candidate.get("editorial")
         return (
+            -int(bool(editorial and editorial["matches_requested_event"])),
+            -(editorial["event_value"] if editorial else -1.0),
             -float(candidate.get("signal_strength", 0)),
             -candidate_metrics["graph_observation_count"],
             duration_key,
@@ -97,18 +116,58 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
     highlights = []
     duration_exclusions = []
     selected_duration_ns = 0
+    candidate_limit = (
+        len(ranked) if has_editorial_evidence and intent.selection_goal == "coverage"
+        and not intent.max_shots_pinned else intent.max_shots
+    )
     for candidate in ranked:
-        if len(highlights) >= intent.max_shots:
+        if len(highlights) >= candidate_limit:
             break
+        editorial = candidate.get("editorial")
+        if has_editorial_evidence:
+            if editorial is None:
+                editorial_exclusions[candidate["candidate_id"]] = "SIGNAL_ONLY"
+                continue
+            if editorial["renderability"] == "UNUSABLE":
+                editorial_exclusions[candidate["candidate_id"]] = "UNUSABLE"
+                continue
+            if not editorial["matches_requested_scene"] or (
+                intent.requested_events and not editorial["matches_requested_event"]
+            ):
+                editorial_exclusions[candidate["candidate_id"]] = "OUT_OF_SCOPE"
+                continue
+            if editorial["grade"] == "C" or (
+                editorial["grade"] == "B" and (
+                    intent.selection_goal == "curated"
+                    or intent.edit_goal in ("curated", "social_short", "sports_reel")
+                )
+            ):
+                editorial_exclusions[candidate["candidate_id"]] = "BELOW_EDITORIAL_THRESHOLD"
+                continue
         if any(_overlaps(candidate, highlight) for highlight in highlights):
             continue
         candidate_metrics = metrics[candidate["candidate_id"]]
         candidate_duration_ns = candidate_metrics["source_duration_ns"]
-        combined_duration_ns = _unique_source_duration_ns([*highlights, candidate])
+        planning_candidate = candidate
+        if editorial:
+            remaining = None if intent.target_duration_ns is None else (
+                intent.target_duration_ns - selected_duration_ns
+            )
+            planned_range = editorial_range_for_budget(candidate, remaining)
+            if planned_range is None:
+                duration_exclusions.append(candidate["candidate_id"])
+                continue
+            candidate["planned_source_range_ns"] = list(planned_range)
+            planning_candidate = {**candidate, "source_range_ns": planned_range}
+        combined_duration_ns = (
+            selected_duration_ns + _duration_ns(planning_candidate) if editorial
+            else _unique_source_duration_ns([*highlights, candidate])
+        )
         requires_trim = bool(
             intent.target_duration_ns is not None
             and candidate_duration_ns > intent.target_duration_ns
             and not highlights
+            and editorial is None
         )
         if (
             intent.target_duration_ns is not None
@@ -122,6 +181,12 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
             f"signal_strength={strength:.6g}",
             "lower-strength overlapping candidates are excluded",
         ]
+        if editorial:
+            reasons = [
+                f"event_value={editorial['event_value']} ({editorial['grade']})",
+                f"renderability={editorial['renderability']}",
+                "overlapping candidate ranges are excluded",
+            ]
         if intent.pace == "fast":
             reasons.append(f"fast pace prefers shorter source duration={candidate_duration_ns}ns as a tie-break")
         elif intent.pace == "slow":
@@ -137,7 +202,7 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
             {
                 "status": "SELECTED",
                 "selection_kind": "INFERRED",
-                "score": strength,
+                "score": editorial["event_value"] if editorial else strength,
                 "score_components": {
                     "signal_strength": strength,
                     **candidate_metrics,
@@ -158,17 +223,30 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
     target_duration_ns = intent.target_duration_ns
     selected_pool["selected_highlights"] = highlights
     selected_pool["selection_status"] = "INFERRED"
-    selected_pool["selection_algorithm_version"] = SELECTION_ALGORITHM_VERSION
+    selected_pool["selection_algorithm_version"] = algorithm_version
     selected_pool["editing_intent"] = intent.model_dump(mode="json")
-    selected_pool["unverified_event_requests"] = list(intent.unverified_event_requests)
+    evidenced_requests = {
+        candidate["event"]["type"] for candidate in selected_pool["candidates"]
+        if candidate.get("editorial", {}).get("source_kind") == "HUMAN"
+        and candidate["editorial"]["matches_requested_scene"]
+    }
+    unverified_requests = [
+        event for event in intent.unverified_event_requests if event not in evidenced_requests
+    ]
+    selected_pool["unverified_event_requests"] = unverified_requests
     selected_pool["unfulfilled_capabilities"] = [
-        f"event_detection:{event}" for event in intent.unverified_event_requests
+        f"event_detection:{event}" for event in unverified_requests
     ]
     selected_pool["selection_receipt"] = {
-        "algorithm_version": SELECTION_ALGORITHM_VERSION,
-        "candidate_intent_fields": ["max_shots", "target_duration_ns", "pace"],
+        "algorithm_version": algorithm_version,
+        "editorial_exclusions": editorial_exclusions,
+        "candidate_intent_fields": ["max_shots", "target_duration_ns", "pace"] + (
+            ["scene", "requested_events", "selection_goal"] if has_editorial_evidence else []
+        ),
         "planning_intent_fields": ["camera_action", "style", "aspect_ratio"],
-        "unchecked_intent_fields": ["scene", "requested_events", "unverified_event_requests"],
+        "unchecked_intent_fields": ["unverified_event_requests"] if has_editorial_evidence else [
+            "scene", "requested_events", "unverified_event_requests",
+        ],
         "pace": {
             "value": intent.pace,
             "duration_tie_break": (

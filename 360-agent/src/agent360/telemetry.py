@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 from . import __version__
 
+
 def _load_factory():
     try:
         from ovo_telemetry.product import ProductTelemetry
