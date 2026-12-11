@@ -23,6 +23,8 @@ def test_reads_the_folovo_handoff_fixture():
 
 
 def test_rejects_a_handoff_without_approval():
+    if not EXAMPLE.is_file():
+        pytest.skip("ovo-lab storyboard fixture not present")
     document = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     document.pop("approval")
     with pytest.raises(ValueError, match="approval"):
