@@ -20,13 +20,22 @@ from agent360 import telemetry as ovo_telemetry
 JobExecutor = Callable[[JobManifest, Path, Callable[[], bool], Callable[[str, float], None]], dict]
 
 
-def default_runtime_root(workspace: Optional[Path] = None) -> Path:
-    """Stable user-level runtime root, partitioned by workspace.
+def _resolve_workspace_root(workspace: Optional[Path] = None) -> Path:
+    if workspace is not None:
+        return Path(workspace).expanduser().resolve()
+    env_workspace = os.environ.get("AGENT360_WORKSPACE")
+    if env_workspace:
+        return Path(env_workspace).expanduser().resolve()
+    current = Path.cwd().resolve()
+    markers = (".git", "pyproject.toml", "uep.json", ".vidovo-workspace")
+    for candidate in (current, *current.parents):
+        if any((candidate / marker).exists() for marker in markers):
+            return candidate
+    return current
 
-    ``AGENT360_RUNTIME_DIR`` still wins. The fallback no longer depends on the
-    process working directory: Codex, MCP hosts and CLI runs from different
-    directories see the same job store for the same workspace.
-    """
+
+def default_runtime_root(workspace: Optional[Path] = None) -> Path:
+    """Stable user-level runtime root partitioned by resolved workspace/project root."""
     override = os.environ.get("AGENT360_RUNTIME_DIR")
     if override:
         return Path(override).expanduser()
@@ -36,8 +45,7 @@ def default_runtime_root(workspace: Optional[Path] = None) -> Path:
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
-    workspace = (workspace or Path.cwd()).resolve()
-    digest = hashlib.sha256(str(workspace).encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha256(str(_resolve_workspace_root(workspace)).encode("utf-8")).hexdigest()[:16]
     return base / "ovo" / "vidovo" / "workspaces" / digest
 
 
@@ -89,6 +97,28 @@ class JobService:
                 return False
         return True
 
+    def _owner_alive(self, job_id: str, runner: Path) -> bool:
+        """Check SQLite lease first (authoritative), falling back to legacy runner.json."""
+        import time as _time
+
+        snap = self.store.snapshot(job_id)
+        if snap and str(snap.get("lease_owner") or ""):
+            expires = float(snap.get("lease_expires_at") or 0)
+            pid = int(snap.get("lease_pid") or 0)
+            marker = str(snap.get("lease_start_marker") or "")
+            if expires > _time.time() and self._pid_alive(pid, marker):
+                return True
+            # Lease explicitly recorded in SQLite is expired or dead; authoritative.
+            return False
+        if runner.is_file():
+            try:
+                runner_doc = json.loads(runner.read_text(encoding="utf-8"))
+                pid = int(runner_doc.get("pid") or 0)
+                return self._pid_alive(pid, str(runner_doc.get("process_start") or ""))
+            except (ValueError, TypeError, json.JSONDecodeError, OSError):
+                return False
+        return False
+
     def _recover_stale_running(self) -> None:
         """Mark RUNNING jobs whose owning process is gone as INTERRUPTED.
 
@@ -112,23 +142,15 @@ class JobService:
             if job.status != "RUNNING":
                 continue
             runner = directory / "runner.json"
-            owner_alive = False
-            if runner.is_file():
-                try:
-                    runner_doc = json.loads(runner.read_text(encoding="utf-8"))
-                    pid = int(runner_doc.get("pid") or 0)
-                    owner_alive = self._pid_alive(
-                        pid, str(runner_doc.get("process_start") or ""))
-                except (ValueError, TypeError, json.JSONDecodeError, OSError):
-                    owner_alive = False
+            owner_alive = self._owner_alive(job.job_id, runner)
             if owner_alive:
                 continue
             job.stage_refs["previous_stage"] = job.current_stage
             job.status = "INTERRUPTED"
             job.current_stage = "INTERRUPTED"
             job.error = "process_interrupted: the owning process exited while the job was RUNNING"
-            self._write(job, expected_revision=self.store.snapshot(job.job_id)["revision"]
-                        if self.store.snapshot(job.job_id) else None)
+            snap = self.store.snapshot(job.job_id)
+            self._write(job, expected_revision=int(snap["revision"]) if snap else None)
             try:
                 runner.unlink()
             except FileNotFoundError:
@@ -275,9 +297,10 @@ class JobService:
                     changes["current_stage"] = "CANCELLED"
             previous_status = job.status
             previous_stage = job.current_stage
+            expected_rev = int(row["revision"]) if row is not None else None
             for key, value in changes.items():
                 setattr(job, key, value)
-            self._write_locked(job)
+            self._write_locked(job, expected_revision=expected_rev)
         self._emit_transition(job, previous_status, previous_stage)
 
     def _emit_transition(self, job: JobManifest, previous_status: str,
@@ -489,11 +512,21 @@ class JobService:
         directory = self._job_directory(job_id)
         with job_lock(directory):
             job = self._read_manifest(job_id)
+            if self.store.snapshot(job_id) is None:
+                self.store.seed_from_manifest(
+                    job_id, status=job.status, cancel_requested=job.cancel_requested,
+                    current_stage=job.current_stage, progress=job.progress)
+            updated_row = self.store.request_cancel(job_id)
             job.cancel_requested = True
-            if job.status in ("QUEUED", "RUNNING"):
-                job.status = "CANCELLED"
-                job.current_stage = "CANCELLED"
-            self._write_locked(job)
+            job.status = str(updated_row["status"])
+            job.current_stage = str(updated_row["current_stage"])
+            target = directory / "job.json"
+            temp = directory / f".job.{uuid.uuid4().hex}.tmp"
+            temp.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+            os.replace(temp, target)
+            with self._lock:
+                self._jobs[job.job_id] = job
+                self._revisions[job.job_id] = int(updated_row["revision"])
         if job.status == "CANCELLED":
             ovo_telemetry.emit(
                 "job.failed", task_id=job.job_id, run_id=job.job_id, status="cancelled",
@@ -510,16 +543,7 @@ class JobService:
         job = self.get_job(job_id)
         if job.status not in ("INTERRUPTED", "RUNNING"):
             raise ValueError(f"recovery check requires an interrupted job; current status is {job.status}")
-        owner_alive = False
-        runner = self._runner_path(job_id)
-        if runner.is_file():
-            try:
-                runner_doc = json.loads(runner.read_text(encoding="utf-8"))
-                owner_alive = self._pid_alive(
-                    int(runner_doc.get("pid") or 0),
-                    str(runner_doc.get("process_start") or ""))
-            except (ValueError, TypeError, json.JSONDecodeError, OSError):
-                owner_alive = False
+        owner_alive = self._owner_alive(job_id, self._runner_path(job_id))
         source_exists = Path(job.source_directory).exists()
         project_path = Path(job.stage_refs.get("project_path") or "")
         project_exists = bool(job.stage_refs.get("project_path")) and project_path.is_file()
@@ -582,7 +606,8 @@ class JobService:
             job.progress = 0
             job.stage_refs.pop("previous_stage", None)
             job.stage_refs["recovery_action"] = "resume"
-            self._write(job)
+            snap = self.store.snapshot(job_id)
+            self._write(job, expected_revision=int(snap["revision"]) if snap else None)
             ovo_telemetry.emit(
                 "job.recovered", task_id=job_id, run_id=job_id, status="pending",
                 product_status="resumed", product_event="video.job.recovered",
@@ -594,7 +619,8 @@ class JobService:
             job.status = "PARTIAL"
             job.current_stage = "RECOVERY_REPAIR"
             job.stage_refs["recovery_action"] = "repair"
-            self._write(job)
+            snap = self.store.snapshot(job_id)
+            self._write(job, expected_revision=int(snap["revision"]) if snap else None)
             ovo_telemetry.emit(
                 "job.recovered", task_id=job_id, run_id=job_id, status="pending",
                 product_status="repair_ready", product_event="video.job.recovered",
@@ -605,7 +631,8 @@ class JobService:
             job.current_stage = "RECOVERY_BLOCKED"
             job.error = ("recovery blocked: source directory is missing and no readable "
                          "project checkpoint is available")
-            self._write(job)
+            snap = self.store.snapshot(job_id)
+            self._write(job, expected_revision=int(snap["revision"]) if snap else None)
             ovo_telemetry.emit(
                 "job.recovered", task_id=job_id, run_id=job_id, status="blocked",
                 error_code="recovery_blocked", product_status="blocked",
@@ -689,7 +716,8 @@ class JobService:
             report = {**report, "render_status": "NOT_REQUESTED"}
         if job.mode == "discovery":
             job.stage_refs["reviewed"] = "true"
-        self._write(job)
+        snap = self.store.snapshot(job_id)
+        self._write(job, expected_revision=int(snap["revision"]) if snap else None)
         return report
 
     def repair_shots(self, job_id: str, shot_ids: Optional[list[str]] = None) -> dict:
@@ -718,7 +746,8 @@ class JobService:
         result = apply_candidate_review(revised, self._job_directory(job_id), {},
                                         repair_shot_ids=frozenset(shot_ids))
         if result["status"] == "DELIVERED":
-            self._write(revised)
+            snap = self.store.snapshot(job_id)
+            self._write(revised, expected_revision=int(snap["revision"]) if snap else None)
             ovo_telemetry.emit(
                 "capability.completed", task_id=job_id, run_id=job_id, status="completed",
                 product_event="video.shots.repaired",

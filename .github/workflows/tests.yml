@@ -16,10 +16,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Install both packages
+      - name: Install shared layer and both packages
         run: |
           python -m pip install --upgrade pip
+          python -m pip install 'ovo-lab>=1.1.0'
           python -m pip install -e './uep[test]' -e './360-agent[test]'
+          python -m pip check
       - name: UEP tests
         run: python -m pytest uep/tests
       - name: Vidovo agent tests
