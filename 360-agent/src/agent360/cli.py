@@ -24,10 +24,12 @@ from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
 from agent360 import camera_profiles
+from agent360.ipd.cli import build_ipd_app
 from agent360.runtime import create_job_service, default_runtime_root
 from agent360.jobs import OutputTarget
 
 app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
+app.add_typer(build_ipd_app(), name="ipd")
 
 try:  # interchange is optional until the paired uep release is installed
     from uep.interchange.cli import build_project_app  # noqa: E402

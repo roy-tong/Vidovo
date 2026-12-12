@@ -26,6 +26,8 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 - [v1.5.1 架构收敛计划](docs/superpowers/plans/2026-12-06-vidovo-v151-convergence.md)
 - [专业 Discovery 研究与证据](docs/vidovo-professional-discovery-evidence.md)
 - [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)
+- [IPD 研究与产品战略体系](docs/ipd/README.md)
+- [90 天 IPD 执行计划](docs/ipd/08-90-day-plan.md)
 
 ## 安装
 
@@ -54,6 +56,26 @@ python3.12 -m venv .venv
 ```
 
 `doctor` 检查运行目录、依赖、实际 FFmpeg 路径、隐私和分发风险，不会把未执行的原厂软件验收标记为通过。
+
+## IPD 研究与产品决策
+
+`docs/ipd/` 是 Vidovo 的 IPD 研究与产品战略体系，`docs/ipd/repository.json` 是机器可读的研究基线。当前基线为 **G0–G5 全部 `BLOCKED`**：真实用户参与者为 0，G0 缺 5 名用户的 E2 问题证据；工程证据不能替代用户、市场或商业证据。
+
+```bash
+# 证据计数、Gate 状态与下一个阻塞点
+.venv/bin/vidovo ipd status --repo docs/ipd/repository.json
+
+# 引用、证据等级与决策一致性
+.venv/bin/vidovo ipd validate --repo docs/ipd/repository.json
+
+# 机会 → 需求 → 能力 → 工单 → 证据的追溯
+.venv/bin/vidovo ipd trace --repo docs/ipd/repository.json
+
+# 单个 Gate；证据不足时退出码为 1
+.venv/bin/vidovo ipd gate G0 --repo docs/ipd/repository.json
+```
+
+从 [执行摘要](docs/ipd/00-executive-brief.md)、[用户研究](docs/ipd/02-user-needs.md) 和 [90 天计划](docs/ipd/08-90-day-plan.md) 开始。研究的第一个动作是 25 人 VOC 招募与前 5 人访谈，不是新增功能开发。
 
 ## 本地产品壳
 

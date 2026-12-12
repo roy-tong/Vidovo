@@ -1,0 +1,1902 @@
+{
+  "schema": "vidovo.ipd-repository/1",
+  "product": "OVO Lab · Vidovo",
+  "updated_on": "2026-12-12",
+  "status_note": "Baseline created 2026-12-12. All gates are blocked: no USER evidence, no calibrated market inputs, no real host verification. Engineering evidence is recorded but cannot satisfy user or business gates.",
+  "evidence": [
+    {
+      "evidence_id": "EV-MKT-001",
+      "domain": "MARKET",
+      "level": "E1",
+      "kind": "DESK_RESEARCH",
+      "claim": "Public product pages and the user-supplied competitor brief establish a feature baseline, not measured behavior.",
+      "source_ref": "docs/ipd/01-market-opportunity.md",
+      "captured_on": "2026-12-12",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "Desk review of Insta360 Studio, GoPro Quik, Adobe Premiere Pro, DaVinci Resolve and Jianying/CapCut public materials; no hands-on same-footage test.",
+      "verification": "SELF_REPORTED",
+      "notes": "Every competitor claim remains DESK_ONLY until the competitor lab runs the same footage and task."
+    },
+    {
+      "evidence_id": "EV-TEC-001",
+      "domain": "TECHNICAL",
+      "level": "E1",
+      "kind": "BENCHMARK",
+      "claim": "Repository contract and unit tests cover spatial graph, shot planning, render recipe and delivery contracts.",
+      "source_ref": "360-agent/tests/test_spatial_graph.py; 360-agent/tests/test_shot_planning.py; 360-agent/tests/test_render_recipe_v2.py",
+      "captured_on": "2026-12-11",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "Local test suite; calculation and contract regression only.",
+      "verification": "MEASURED",
+      "notes": ""
+    },
+    {
+      "evidence_id": "EV-TEC-002",
+      "domain": "TECHNICAL",
+      "level": "E2",
+      "kind": "BENCHMARK",
+      "claim": "Two real short spherical sources completed end-to-end delivery with Technical, Visual Parity and Perceptual PASS.",
+      "source_ref": "docs/release-v1.5.2.md",
+      "captured_on": "2026-12-07",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "DJI Osmo 360 II 585 frames / 23.4s and Insta360 X5 611 frames / 24.44s; editorial QA and host verification remain UNCHECKED; not extrapolated to 10-minute or 1-hour footage.",
+      "verification": "MEASURED",
+      "notes": ""
+    },
+    {
+      "evidence_id": "EV-TEC-003",
+      "domain": "TECHNICAL",
+      "level": "E2",
+      "kind": "BENCHMARK",
+      "claim": "File-level OTIO/XML readback, shot movement, trim and reframe pass on recorded fixtures.",
+      "source_ref": "docs/interop-real-sample-report.md",
+      "captured_on": "2026-12-07",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "File-level only; Premiere/Resolve host behavior remains UNCHECKED.",
+      "verification": "MEASURED",
+      "notes": ""
+    },
+    {
+      "evidence_id": "EV-TEC-004",
+      "domain": "TECHNICAL",
+      "level": "E2",
+      "kind": "PILOT",
+      "claim": "Global Codex Skill and Vidovo MCP completed Discovery, Shot Plan and read-only conflict readback in 9/9 recorded trials.",
+      "source_ref": "docs/evidence/professional-discovery/agent-001-discovery-trusted-trials.json; docs/evidence/professional-discovery/agent-001-shot-plan-fixed-trials.json; docs/evidence/professional-discovery/agent-001-readback-trials.json",
+      "captured_on": "2026-12-07",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "Three tasks x three trials on the local build; NLE host verification remains UNCHECKED.",
+      "verification": "MEASURED",
+      "notes": ""
+    },
+    {
+      "evidence_id": "EV-QUA-001",
+      "domain": "QUALITY",
+      "level": "E1",
+      "kind": "BENCHMARK",
+      "claim": "Synthetic fixtures validate QA calculations, including AV sync, frame count and hard-fail handling.",
+      "source_ref": "docs/evaluation-standard.md; 360-agent/tests/test_review_report.py",
+      "captured_on": "2026-12-11",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "Synthetic calculation regression; not a human MOS or real Gold Set.",
+      "verification": "MEASURED",
+      "notes": ""
+    },
+    {
+      "evidence_id": "EV-BIZ-001",
+      "domain": "BUSINESS",
+      "level": "E1",
+      "kind": "COST_MODEL",
+      "claim": "A bottom-up market and unit-economics model exists, but its customer counts, ARPU and cost inputs are not calibrated.",
+      "source_ref": "docs/ipd/05-business-case.md",
+      "captured_on": "2026-12-12",
+      "participants": 0,
+      "participant_ids": [],
+      "scope": "Model template only; no supplier quotes, invoices or observed willingness to pay.",
+      "verification": "SELF_REPORTED",
+      "notes": ""
+    }
+  ],
+  "opportunities": [
+    {
+      "opportunity_id": "OPP-01",
+      "name": "AI 空间摄影与智能导演",
+      "market_track": "PROFESSIONAL",
+      "hypothesis": "Users will pay for better shot decisions, not more editing controls.",
+      "competition": "HIGH",
+      "fit": "HIGH",
+      "status": "VALIDATING",
+      "need_ids": [
+        "NEED-02",
+        "NEED-03",
+        "NEED-04",
+        "NEED-05",
+        "NEED-06",
+        "NEED-07",
+        "NEED-08"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-02",
+      "name": "专业工程互操作",
+      "market_track": "INFRASTRUCTURE",
+      "hypothesis": "Studios and teams have recurring cross-NLE work worth paying for.",
+      "competition": "MEDIUM",
+      "fit": "HIGH",
+      "status": "VALIDATING",
+      "need_ids": [
+        "NEED-11"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001",
+        "EV-TEC-003"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-03",
+      "name": "AI 高光发现",
+      "market_track": "CREATOR",
+      "hypothesis": "Finding the right moment is a higher-frequency pain than rendering.",
+      "competition": "HIGH",
+      "fit": "HIGH",
+      "status": "VALIDATING",
+      "need_ids": [
+        "NEED-01",
+        "NEED-02"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-04",
+      "name": "多比例与批量生产",
+      "market_track": "PROFESSIONAL",
+      "hypothesis": "Teams will pay to cut unit delivery time and enforce consistency.",
+      "competition": "HIGH",
+      "fit": "MEDIUM",
+      "status": "OPEN",
+      "need_ids": [
+        "NEED-09",
+        "NEED-10"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-05",
+      "name": "Agent 视频生产能力",
+      "market_track": "INFRASTRUCTURE",
+      "hypothesis": "External agents need a reliable, inspectable video task endpoint.",
+      "competition": "MEDIUM",
+      "fit": "HIGH",
+      "status": "OPEN",
+      "need_ids": [
+        "NEED-12"
+      ],
+      "evidence_ids": [
+        "EV-TEC-004"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-06",
+      "name": "VR 沉浸式内容",
+      "market_track": "ADJACENT",
+      "hypothesis": "Demand may exist but the workflow and buyer are unverified.",
+      "competition": "MEDIUM",
+      "fit": "UNKNOWN",
+      "status": "PARKED",
+      "need_ids": [
+        "NEED-08",
+        "NEED-09"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-07",
+      "name": "无人机空间视频",
+      "market_track": "ADJACENT",
+      "hypothesis": "Flight metadata could improve post-flight reframing, but demand is unverified.",
+      "competition": "MEDIUM",
+      "fit": "UNKNOWN",
+      "status": "PARKED",
+      "need_ids": [
+        "NEED-04",
+        "NEED-06"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    },
+    {
+      "opportunity_id": "OPP-08",
+      "name": "基础全景剪辑",
+      "market_track": "CREATOR",
+      "hypothesis": "Table stakes; necessary to complete the job but not defensible alone.",
+      "competition": "HIGH",
+      "fit": "HIGH",
+      "status": "OPEN",
+      "need_ids": [
+        "NEED-01",
+        "NEED-04",
+        "NEED-07"
+      ],
+      "evidence_ids": [
+        "EV-MKT-001"
+      ]
+    }
+  ],
+  "needs": [
+    {
+      "need_id": "NEED-01",
+      "segments": [
+        "A_RECORDER",
+        "B_CREATOR"
+      ],
+      "job_statement": "把大量素材变成可理解、可选择的镜头集合",
+      "pain": "素材太多，不知道拍到了什么，只能逐个拖动查看",
+      "scenario_ids": [
+        "S01"
+      ],
+      "opportunity_ids": [
+        "OPP-03",
+        "OPP-08"
+      ],
+      "capability_ids": [
+        "CAP-UNDERSTAND",
+        "CAP-DISCOVER"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-02",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "找到值得使用的高光片段",
+      "pain": "人工筛选耗时且漏检，候选质量不稳定",
+      "scenario_ids": [
+        "S02"
+      ],
+      "opportunity_ids": [
+        "OPP-03",
+        "OPP-01"
+      ],
+      "capability_ids": [
+        "CAP-DISCOVER"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-03",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "持续关注人物或物体的动作",
+      "pain": "主体出框、跟丢或机械居中，关键动作不可读",
+      "scenario_ids": [
+        "S03"
+      ],
+      "opportunity_ids": [
+        "OPP-01"
+      ],
+      "capability_ids": [
+        "CAP-UNDERSTAND",
+        "CAP-DIRECT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    },
+    {
+      "need_id": "NEED-04",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "为每个事件找到最佳观看方向",
+      "pain": "手动 keyframe 反复试错，视角选择缺少依据",
+      "scenario_ids": [
+        "S04"
+      ],
+      "opportunity_ids": [
+        "OPP-01",
+        "OPP-08",
+        "OPP-07"
+      ],
+      "capability_ids": [
+        "CAP-UNDERSTAND",
+        "CAP-DIRECT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-05",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "确定合适视角与视场，兼顾主体和画质",
+      "pain": "广角畸变、特写模糊、采样不足难以权衡",
+      "scenario_ids": [
+        "S05"
+      ],
+      "opportunity_ids": [
+        "OPP-01"
+      ],
+      "capability_ids": [
+        "CAP-DIRECT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    },
+    {
+      "need_id": "NEED-06",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "生成自然、有目的、有摄影感的运镜",
+      "pain": "运镜生硬、眩晕、过度追踪或没有目的",
+      "scenario_ids": [
+        "S06"
+      ],
+      "opportunity_ids": [
+        "OPP-01",
+        "OPP-07"
+      ],
+      "capability_ids": [
+        "CAP-DIRECT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-07",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "把不同镜头组织成连贯段落",
+      "pain": "跳轴、重复、节奏断裂，镜头之间没有关系",
+      "scenario_ids": [
+        "S07"
+      ],
+      "opportunity_ids": [
+        "OPP-01",
+        "OPP-08"
+      ],
+      "capability_ids": [
+        "CAP-DIRECT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    },
+    {
+      "need_id": "NEED-08",
+      "segments": [
+        "B_CREATOR",
+        "C_PRO_EDITOR"
+      ],
+      "job_statement": "生成有逻辑、有节奏的完整视频",
+      "pain": "AI 只给片段，不给故事；用户仍需从头组织",
+      "scenario_ids": [
+        "S08"
+      ],
+      "opportunity_ids": [
+        "OPP-01",
+        "OPP-06"
+      ],
+      "capability_ids": [
+        "CAP-DIRECT",
+        "CAP-PRODUCE"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-09",
+      "segments": [
+        "B_CREATOR",
+        "D_SCALE_TEAM"
+      ],
+      "job_statement": "同一素材生成横屏、竖屏等多版本",
+      "pain": "重复构图、重复输出，版本之间不一致",
+      "scenario_ids": [
+        "S09"
+      ],
+      "opportunity_ids": [
+        "OPP-04",
+        "OPP-06"
+      ],
+      "capability_ids": [
+        "CAP-PRODUCE"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    },
+    {
+      "need_id": "NEED-10",
+      "segments": [
+        "D_SCALE_TEAM"
+      ],
+      "job_statement": "用标准流程批量处理素材并保持质量一致",
+      "pain": "人工成本高、流程不一致、重复劳动多",
+      "scenario_ids": [
+        "S10"
+      ],
+      "opportunity_ids": [
+        "OPP-04"
+      ],
+      "capability_ids": [
+        "CAP-PRODUCE",
+        "CAP-VALIDATE"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    },
+    {
+      "need_id": "NEED-11",
+      "segments": [
+        "C_PRO_EDITOR",
+        "D_SCALE_TEAM"
+      ],
+      "job_statement": "把空间视频工程迁移到专业软件继续编辑",
+      "pain": "空间信息、关键帧、素材引用和编辑意图丢失",
+      "scenario_ids": [
+        "S11"
+      ],
+      "opportunity_ids": [
+        "OPP-02"
+      ],
+      "capability_ids": [
+        "CAP-INTEROP"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P0"
+    },
+    {
+      "need_id": "NEED-12",
+      "segments": [
+        "E_AGENT_DEVELOPER"
+      ],
+      "job_statement": "把视频理解、镜头规划和渲染集成到其他 Agent",
+      "pain": "接口不可组合、任务状态不可见、结果不可验收",
+      "scenario_ids": [
+        "S12"
+      ],
+      "opportunity_ids": [
+        "OPP-05"
+      ],
+      "capability_ids": [
+        "CAP-AGENT"
+      ],
+      "evidence_ids": [],
+      "status": "HYPOTHESIS",
+      "priority_hypothesis": "P1"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "S01",
+      "name": "素材探索",
+      "user_task": "看懂大量素材并找到可用镜头",
+      "value_to_verify": "找素材是否更快",
+      "need_ids": [
+        "NEED-01"
+      ],
+      "ctq_refs": [
+        "content_understanding",
+        "tta_o"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S02",
+      "name": "高光发现",
+      "user_task": "找到精彩片段",
+      "value_to_verify": "高光召回与准确率",
+      "need_ids": [
+        "NEED-02"
+      ],
+      "ctq_refs": [
+        "highlight_precision",
+        "highlight_recall"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S03",
+      "name": "主体跟踪",
+      "user_task": "持续关注人物或物体",
+      "value_to_verify": "跟踪稳定性",
+      "need_ids": [
+        "NEED-03"
+      ],
+      "ctq_refs": [
+        "subject_visibility"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S04",
+      "name": "智能取景",
+      "user_task": "找到最佳观看方向",
+      "value_to_verify": "取景质量",
+      "need_ids": [
+        "NEED-04"
+      ],
+      "ctq_refs": [
+        "shot_mos",
+        "anchor_error"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S05",
+      "name": "IFOV 调整",
+      "user_task": "确定合适视角和视场",
+      "value_to_verify": "画面质量与主体表现",
+      "need_ids": [
+        "NEED-05"
+      ],
+      "ctq_refs": [
+        "sampling_ratio",
+        "shot_mos"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S06",
+      "name": "自动运镜",
+      "user_task": "生成动态镜头",
+      "value_to_verify": "运动自然度和摄影感",
+      "need_ids": [
+        "NEED-06"
+      ],
+      "ctq_refs": [
+        "motion_mos",
+        "jerk"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S07",
+      "name": "镜头衔接",
+      "user_task": "组织不同镜头",
+      "value_to_verify": "连贯性",
+      "need_ids": [
+        "NEED-07"
+      ],
+      "ctq_refs": [
+        "narrative_mos",
+        "duplicate_rate"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S08",
+      "name": "叙事剪辑",
+      "user_task": "生成完整视频",
+      "value_to_verify": "故事逻辑与节奏",
+      "need_ids": [
+        "NEED-08"
+      ],
+      "ctq_refs": [
+        "narrative_mos",
+        "film_mos"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S09",
+      "name": "多比例交付",
+      "user_task": "生成横屏、竖屏等多版本",
+      "value_to_verify": "多版本生产效率",
+      "need_ids": [
+        "NEED-09"
+      ],
+      "ctq_refs": [
+        "aspect_coverage",
+        "tta_o"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S10",
+      "name": "批量剪辑",
+      "user_task": "处理大量素材",
+      "value_to_verify": "单位素材人工耗时",
+      "need_ids": [
+        "NEED-10"
+      ],
+      "ctq_refs": [
+        "unit_cost",
+        "task_success"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S11",
+      "name": "工程转换",
+      "user_task": "跨软件迁移工程",
+      "value_to_verify": "信息保真与可编辑性",
+      "need_ids": [
+        "NEED-11"
+      ],
+      "ctq_refs": [
+        "interop_fidelity",
+        "host_verification"
+      ],
+      "status": "HYPOTHESIS"
+    },
+    {
+      "scenario_id": "S12",
+      "name": "Agent 调用",
+      "user_task": "自动化执行视频任务",
+      "value_to_verify": "端到端成功率",
+      "need_ids": [
+        "NEED-12"
+      ],
+      "ctq_refs": [
+        "agent_success",
+        "human_intervention"
+      ],
+      "status": "HYPOTHESIS"
+    }
+  ],
+  "capabilities": [
+    {
+      "capability_id": "CAP-MEDIA",
+      "name": "媒体接入与时空基础",
+      "layer": "INFRASTRUCTURE",
+      "description": "Media parsing, timebase, coordinate frames, projection and viewport evidence.",
+      "work_order_ids": [
+        "BASE-001",
+        "TIME-001",
+        "COORD-001",
+        "GEO-001A",
+        "GEO-001B"
+      ],
+      "scenario_ids": [
+        "S01",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S11"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-UNDERSTAND",
+      "name": "内容与空间理解",
+      "layer": "ALGORITHM",
+      "description": "Spatial graph, subject tracking, evidence states and adaptive viewports.",
+      "work_order_ids": [
+        "GRAPH-001",
+        "GRAPH-003",
+        "VIEW-001"
+      ],
+      "scenario_ids": [
+        "S01",
+        "S02",
+        "S03",
+        "S04"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-DISCOVER",
+      "name": "高光与镜头候选发现",
+      "layer": "ALGORITHM",
+      "description": "Candidate pools, highlight recall and review efficiency.",
+      "work_order_ids": [
+        "DISC-001",
+        "DISC-002",
+        "DISC-003"
+      ],
+      "scenario_ids": [
+        "S01",
+        "S02"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-DIRECT",
+      "name": "摄影决策与轨迹规划",
+      "layer": "ALGORITHM",
+      "description": "Shot intent, viewpoint, IFOV, motion and sequence planning.",
+      "work_order_ids": [
+        "PLAN-001",
+        "ENGINE-001",
+        "PLAN-002"
+      ],
+      "scenario_ids": [
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-PRODUCE",
+      "name": "渲染、质检与交付",
+      "layer": "PRODUCT",
+      "description": "Selected-shot rendering, QA, proof bundles, performance and recovery.",
+      "work_order_ids": [
+        "RENDER-001",
+        "QA-001",
+        "PROOF-001",
+        "PERF-001",
+        "PERF-002"
+      ],
+      "scenario_ids": [
+        "S08",
+        "S09",
+        "S10"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-INTEROP",
+      "name": "专业工程互操作",
+      "layer": "PRODUCT",
+      "description": "OTIO/UEP/NLE translation, readback, relink and fidelity reporting.",
+      "work_order_ids": [
+        "ROUND-002",
+        "NLE-001"
+      ],
+      "scenario_ids": [
+        "S11"
+      ],
+      "status": "EXPERIMENTAL"
+    },
+    {
+      "capability_id": "CAP-AGENT",
+      "name": "Agent 任务执行与回执",
+      "layer": "PRODUCT",
+      "description": "Job service, CLI, MCP, Skill and inspectable delivery receipts.",
+      "work_order_ids": [
+        "AGENT-001"
+      ],
+      "scenario_ids": [
+        "S12"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "capability_id": "CAP-EVAL",
+      "name": "评测、金标与质量门禁",
+      "layer": "VALIDATION",
+      "description": "Gold sets, blind MOS, benchmark manifests and quality gates.",
+      "work_order_ids": [
+        "EVAL-001",
+        "EVAL-002",
+        "EVAL-003"
+      ],
+      "scenario_ids": [
+        "S02",
+        "S03",
+        "S04",
+        "S06",
+        "S07",
+        "S08",
+        "S11",
+        "S12"
+      ],
+      "status": "BLOCKED"
+    },
+    {
+      "capability_id": "CAP-VALIDATE",
+      "name": "用户与商业验证",
+      "layer": "VALIDATION",
+      "description": "Real user tasks, willingness to pay, release and commercial evidence.",
+      "work_order_ids": [
+        "USER-001",
+        "USER-002",
+        "REL-001",
+        "REL-002"
+      ],
+      "scenario_ids": [
+        "S01",
+        "S02",
+        "S04",
+        "S06",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12"
+      ],
+      "status": "BLOCKED"
+    }
+  ],
+  "work_orders": [
+    {
+      "work_order_id": "BASE-001",
+      "title": "V1.1 baseline freeze and double-brand regression",
+      "capability_id": "CAP-MEDIA",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Frozen baseline, dependencies and double-brand regression receipt.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "uep/tests/test_temporal.py",
+        "uep/tests/test_spatial.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04",
+        "NEED-06",
+        "NEED-11"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "TIME-001",
+      "title": "TimeMap and clock alignment",
+      "capability_id": "CAP-MEDIA",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Synthetic clock truth and dual-brand mapping pass.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "uep/tests/test_temporal.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04",
+        "NEED-06"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "COORD-001",
+      "title": "Coordinate frame graph",
+      "capability_id": "CAP-MEDIA",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Per-frame transforms and naming tests pass.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "uep/tests/test_spatial.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04",
+        "NEED-06"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "GEO-001A",
+      "title": "Mathematical projection and inverse transform",
+      "capability_id": "CAP-MEDIA",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Projection error <= 1e-6 rad without NaN or flips.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "uep/tests/test_spatial.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04",
+        "NEED-06"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "GEO-001B",
+      "title": "Multi-view detection mapping and seam handling",
+      "capability_id": "CAP-MEDIA",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Detection mapping and seam/pole reports pass on fixtures.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_perception.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "GRAPH-001",
+      "title": "Vidovo Spatial Graph v0.1",
+      "capability_id": "CAP-UNDERSTAND",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Object/ObjectTrack/Observation identities and UNKNOWN states pass.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_spatial_graph.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "GRAPH-003",
+      "title": "Evidence states, provenance and revision",
+      "capability_id": "CAP-UNDERSTAND",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "OBSERVED/INFERRED/UNKNOWN/CONFLICTED/HUMAN_VERIFIED and cache invalidation pass.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_spatial_graph.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "VIEW-001",
+      "title": "Adaptive viewport evidence",
+      "capability_id": "CAP-UNDERSTAND",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Direction/FOV viewports and evidence hashes are reproducible.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_viewport.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-03",
+        "NEED-04",
+        "NEED-06"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "DISC-001",
+      "title": "Candidate pool and source tracking",
+      "capability_id": "CAP-DISCOVER",
+      "gate_id": "G2",
+      "status": "DONE",
+      "acceptance": "Candidates remain unselected until explicit review; sources are traceable.",
+      "owner_role": "Product Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_discovery_mode.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-01",
+        "NEED-02"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "DISC-002",
+      "title": "Low-resolution review and targeted modification",
+      "capability_id": "CAP-DISCOVER",
+      "gate_id": "G2",
+      "status": "DONE",
+      "acceptance": "A selected shot can be modified without re-analysing all footage.",
+      "owner_role": "Product Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_discovery_review.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-01",
+        "NEED-02"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "DISC-003",
+      "title": "Professional Discovery efficiency and trust",
+      "capability_id": "CAP-DISCOVER",
+      "gate_id": "G4",
+      "status": "BLOCKED",
+      "acceptance": "Recorded target-finding time, candidate efficiency and return-to-source rate.",
+      "owner_role": "Research Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_discovery_metrics.py"
+      ],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-01",
+        "NEED-02"
+      ],
+      "blocker": "USER-001 participant_count=0; no real target-finding or return-to-source records."
+    },
+    {
+      "work_order_id": "PLAN-001",
+      "title": "Shot Intent and Shot Plan v2",
+      "capability_id": "CAP-DIRECT",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Target, narrative intent, framing and quality constraints are represented.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_shot_planning.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-04",
+        "NEED-05",
+        "NEED-06",
+        "NEED-07"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "ENGINE-001",
+      "title": "Static/Follow/Reveal trajectory engine",
+      "capability_id": "CAP-DIRECT",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Three primitives are deterministic and reproducible.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_shot_planning.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-04",
+        "NEED-05",
+        "NEED-06"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "PLAN-002",
+      "title": "Multiple candidates per event with reasons",
+      "capability_id": "CAP-DIRECT",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "2-3 candidates share a Graph revision and remain comparable.",
+      "owner_role": "Product Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_shot_planning.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-001"
+      ],
+      "need_ids": [
+        "NEED-04",
+        "NEED-06",
+        "NEED-07"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "RENDER-001",
+      "title": "Selected-shot high-quality render with handles",
+      "capability_id": "CAP-PRODUCE",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Unselected candidates are not high-quality rendered; handles are correct.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_render_recipe_v2.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-002"
+      ],
+      "need_ids": [
+        "NEED-08",
+        "NEED-09"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "QA-001",
+      "title": "Deterministic delivery QA",
+      "capability_id": "CAP-PRODUCE",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Decode, frame count, timecode, AV sync, black frame and hash checks pass.",
+      "owner_role": "QA Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_output_contract.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-002"
+      ],
+      "need_ids": [
+        "NEED-08",
+        "NEED-09"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "PROOF-001",
+      "title": "Proof Bundle with visual parity",
+      "capability_id": "CAP-PRODUCE",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "Real video quality and recipe hashes enter the Proof Bundle.",
+      "owner_role": "QA Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_edit_pipeline.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-002"
+      ],
+      "need_ids": [
+        "NEED-08",
+        "NEED-09"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "PERF-001",
+      "title": "10-minute real-footage performance baseline",
+      "capability_id": "CAP-PRODUCE",
+      "gate_id": "G3",
+      "status": "BLOCKED",
+      "acceptance": "Cold/hot cache timing and memory on authorized 10-minute footage.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-09",
+        "NEED-10"
+      ],
+      "blocker": "No authorized 10-minute footage; the 23.4s run is not extrapolated."
+    },
+    {
+      "work_order_id": "PERF-002",
+      "title": "1-hour segmented performance and recovery",
+      "capability_id": "CAP-PRODUCE",
+      "gate_id": "G3",
+      "status": "BLOCKED",
+      "acceptance": "Hour-scale timing, disk, memory, cancellation and recovery.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-09",
+        "NEED-10"
+      ],
+      "blocker": "No authorized 1-hour footage; recovery is not measured at hour scale."
+    },
+    {
+      "work_order_id": "ROUND-002",
+      "title": "Limited three-way merge and relink",
+      "capability_id": "CAP-INTEROP",
+      "gate_id": "G3",
+      "status": "DONE",
+      "acceptance": "No silent editorial destruction; unsupported changes are reported.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "uep/tests/test_interchange_matrix.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-003"
+      ],
+      "need_ids": [
+        "NEED-11"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "NLE-001",
+      "title": "Premiere/Resolve host verification",
+      "capability_id": "CAP-INTEROP",
+      "gate_id": "G4",
+      "status": "BLOCKED",
+      "acceptance": "Specified host versions open, edit, save and read back without silent corruption.",
+      "owner_role": "Tech Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-11"
+      ],
+      "blocker": "No real Premiere/Resolve host; file-level readback is not host verification."
+    },
+    {
+      "work_order_id": "AGENT-001",
+      "title": "Global Codex Skill and MCP real trials",
+      "capability_id": "CAP-AGENT",
+      "gate_id": "G4",
+      "status": "DONE",
+      "acceptance": "Three tasks x three real natural-language trials complete with inspectable outputs.",
+      "owner_role": "Product Lead",
+      "version": "v1.12.0",
+      "test_refs": [
+        "360-agent/tests/test_mcp_server.py"
+      ],
+      "evidence_ids": [
+        "EV-TEC-004"
+      ],
+      "need_ids": [
+        "NEED-12"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "EVAL-001",
+      "title": "Double-annotated real Gold Set",
+      "capability_id": "CAP-EVAL",
+      "gate_id": "G4",
+      "status": "BLOCKED",
+      "acceptance": "Two independent reviewers, adjudication and a validated real-Gold manifest.",
+      "owner_role": "Eval Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-02",
+        "NEED-04",
+        "NEED-06",
+        "NEED-11"
+      ],
+      "blocker": "No two independent reviewers or real Gold Set."
+    },
+    {
+      "work_order_id": "EVAL-002",
+      "title": "Spatial perception A-E benchmark",
+      "capability_id": "CAP-EVAL",
+      "gate_id": "G4",
+      "status": "BLOCKED",
+      "acceptance": "Equal-budget A-E perception comparison on real Gold.",
+      "owner_role": "Eval Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-02",
+        "NEED-03",
+        "NEED-04"
+      ],
+      "blocker": "Depends on EVAL-001 real Gold Set."
+    },
+    {
+      "work_order_id": "EVAL-003",
+      "title": "Shot planning A-E and blind MOS",
+      "capability_id": "CAP-EVAL",
+      "gate_id": "G4",
+      "status": "BLOCKED",
+      "acceptance": "Planning comparison with blind MOS and pairwise preference.",
+      "owner_role": "Eval Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-04",
+        "NEED-06",
+        "NEED-07"
+      ],
+      "blocker": "Depends on EVAL-001/002 and a blind reviewer pool."
+    },
+    {
+      "work_order_id": "USER-001",
+      "title": "Five-creator formative workflow test",
+      "capability_id": "CAP-VALIDATE",
+      "gate_id": "G4",
+      "status": "TODO",
+      "acceptance": "Five target creators complete real tasks; blockers and raw attempts recorded.",
+      "owner_role": "Research Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-01",
+        "NEED-02",
+        "NEED-04",
+        "NEED-06",
+        "NEED-11"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "USER-002",
+      "title": "Pre-registered expansion and payment validation",
+      "capability_id": "CAP-VALIDATE",
+      "gate_id": "G5",
+      "status": "TODO",
+      "acceptance": "Nine pre-registered metrics with no post-hoc threshold changes.",
+      "owner_role": "Commercial Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-02",
+        "NEED-04",
+        "NEED-06",
+        "NEED-11"
+      ],
+      "blocker": null
+    },
+    {
+      "work_order_id": "REL-001",
+      "title": "Distributable package, licence and diagnostics",
+      "capability_id": "CAP-VALIDATE",
+      "gate_id": "G5",
+      "status": "BLOCKED",
+      "acceptance": "Install, doctor, licence and privacy audit outside the dev environment.",
+      "owner_role": "Release Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-09",
+        "NEED-10",
+        "NEED-11"
+      ],
+      "blocker": "Distribution mode and FFmpeg/INSV Studio legal decision remain pending."
+    },
+    {
+      "work_order_id": "REL-002",
+      "title": "V2.0 release, upgrade and rollback",
+      "capability_id": "CAP-VALIDATE",
+      "gate_id": "G5",
+      "status": "BLOCKED",
+      "acceptance": "Formal release, upgrade and rollback approved after all external gates.",
+      "owner_role": "Release Lead",
+      "version": "v1.12.0",
+      "test_refs": [],
+      "evidence_ids": [],
+      "need_ids": [
+        "NEED-09",
+        "NEED-10",
+        "NEED-11"
+      ],
+      "blocker": "Depends on USER-002 and formal release approval."
+    }
+  ],
+  "gates": [
+    {
+      "gate_id": "G0",
+      "name": "Opportunity Gate",
+      "question": "是否值得做？",
+      "entry_gate_ids": [],
+      "requirements": [
+        {
+          "requirement_id": "G0-MARKET-DESK",
+          "description": "Desk review of the value chain, competitors and public evidence.",
+          "domain": "MARKET",
+          "min_level": "E1",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "DESK_RESEARCH"
+          ]
+        },
+        {
+          "requirement_id": "G0-USER-PROBLEM",
+          "description": "At least five target users describe a real, recent problem in their own workflow.",
+          "domain": "USER",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 5,
+          "evidence_kinds": [
+            "INTERVIEW",
+            "OBSERVATION"
+          ]
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/01-market-opportunity.md",
+        "docs/ipd/02-user-needs.md",
+        "docs/ipd/10-research-questions.md"
+      ],
+      "reviewer_roles": [
+        "Product Lead",
+        "Research Lead",
+        "Commercial Lead"
+      ]
+    },
+    {
+      "gate_id": "G1",
+      "name": "Product Definition Gate",
+      "question": "到底做什么？",
+      "entry_gate_ids": [
+        "G0"
+      ],
+      "requirements": [
+        {
+          "requirement_id": "G1-USER-PROBLEM",
+          "description": "At least fifteen target users have recorded task, workflow, time and failure evidence.",
+          "domain": "USER",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 15,
+          "evidence_kinds": [
+            "INTERVIEW",
+            "OBSERVATION",
+            "DIARY"
+          ]
+        },
+        {
+          "requirement_id": "G1-MARKET",
+          "description": "Market opportunity map and calibrated bottom-up model inputs.",
+          "domain": "MARKET",
+          "min_level": "E1",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "DESK_RESEARCH",
+            "INTERVIEW"
+          ]
+        },
+        {
+          "requirement_id": "G1-TECH",
+          "description": "Technical feasibility hypotheses and capability boundaries recorded.",
+          "domain": "TECHNICAL",
+          "min_level": "E1",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": []
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/00-executive-brief.md",
+        "docs/ipd/03-product-definition.md",
+        "docs/ipd/07-evaluation.md"
+      ],
+      "reviewer_roles": [
+        "Product Lead",
+        "Research Lead",
+        "Design Lead",
+        "Tech Lead"
+      ]
+    },
+    {
+      "gate_id": "G2",
+      "name": "Experience Prototype Gate",
+      "question": "用户是否认可？",
+      "entry_gate_ids": [
+        "G1"
+      ],
+      "requirements": [
+        {
+          "requirement_id": "G2-USER-ACCEPT",
+          "description": "At least five target users complete a real task and accept the output.",
+          "domain": "USER",
+          "min_level": "E4",
+          "min_evidence": 1,
+          "min_participants": 5,
+          "evidence_kinds": [
+            "USABILITY_TEST"
+          ]
+        },
+        {
+          "requirement_id": "G2-EXPERT",
+          "description": "Expert blind review of the prototype output.",
+          "domain": "QUALITY",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "EXPERT_REVIEW",
+            "BLIND_MOS"
+          ]
+        },
+        {
+          "requirement_id": "G2-TECH",
+          "description": "Prototype runs end to end on frozen benchmark footage.",
+          "domain": "TECHNICAL",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "BENCHMARK"
+          ]
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/03-product-definition.md",
+        "docs/ipd/08-90-day-plan.md",
+        "docs/ipd/templates/golden-experience-spec.md"
+      ],
+      "reviewer_roles": [
+        "Product Lead",
+        "Research Lead",
+        "Design Lead",
+        "Tech Lead"
+      ]
+    },
+    {
+      "gate_id": "G3",
+      "name": "Engineering Feasibility Gate",
+      "question": "技术是否可行？",
+      "entry_gate_ids": [
+        "G2"
+      ],
+      "requirements": [
+        {
+          "requirement_id": "G3-TECH-BENCH",
+          "description": "At least three controlled technical benchmarks at the target scale.",
+          "domain": "TECHNICAL",
+          "min_level": "E2",
+          "min_evidence": 3,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "BENCHMARK",
+            "PILOT",
+            "HOST_TEST"
+          ]
+        },
+        {
+          "requirement_id": "G3-QUALITY",
+          "description": "Expert quality review of the core shot and film output.",
+          "domain": "QUALITY",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "EXPERT_REVIEW",
+            "BENCHMARK"
+          ]
+        },
+        {
+          "requirement_id": "G3-COST",
+          "description": "Cost model with supplier, compute or invoice inputs.",
+          "domain": "BUSINESS",
+          "min_level": "E2",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "COST_MODEL"
+          ]
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/04-technical-feasibility.md",
+        "docs/ipd/05-business-case.md",
+        "docs/ipd/06-stage-gate.md"
+      ],
+      "reviewer_roles": [
+        "Tech Lead",
+        "Eval Lead",
+        "Commercial Lead",
+        "Product Lead"
+      ]
+    },
+    {
+      "gate_id": "G4",
+      "name": "Design Validation Gate",
+      "question": "产品是否达标？",
+      "entry_gate_ids": [
+        "G3"
+      ],
+      "requirements": [
+        {
+          "requirement_id": "G4-USER-ACCEPT",
+          "description": "At least ten target users accept a complete beta task.",
+          "domain": "USER",
+          "min_level": "E4",
+          "min_evidence": 1,
+          "min_participants": 10,
+          "evidence_kinds": [
+            "USABILITY_TEST",
+            "PILOT"
+          ]
+        },
+        {
+          "requirement_id": "G4-QUALITY-MOS",
+          "description": "Blind MOS from the required reviewer roles.",
+          "domain": "QUALITY",
+          "min_level": "E4",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "BLIND_MOS"
+          ]
+        },
+        {
+          "requirement_id": "G4-TECH-HOST",
+          "description": "Target host or target environment validation.",
+          "domain": "TECHNICAL",
+          "min_level": "E4",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "HOST_TEST"
+          ]
+        },
+        {
+          "requirement_id": "G4-BIZ-PILOT",
+          "description": "A real pilot with measured delivery economics.",
+          "domain": "BUSINESS",
+          "min_level": "E3",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "PILOT"
+          ]
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/07-evaluation.md",
+        "docs/ipd/08-90-day-plan.md",
+        "docs/ipd/templates/gate-review.md"
+      ],
+      "reviewer_roles": [
+        "Product Lead",
+        "Research Lead",
+        "Tech Lead",
+        "Eval Lead",
+        "Commercial Lead"
+      ]
+    },
+    {
+      "gate_id": "G5",
+      "name": "Launch Gate",
+      "question": "是否值得规模化？",
+      "entry_gate_ids": [
+        "G4"
+      ],
+      "requirements": [
+        {
+          "requirement_id": "G5-USER-PAY",
+          "description": "At least three target users show a real payment intent or sign a pilot.",
+          "domain": "USER",
+          "min_level": "E5",
+          "min_evidence": 1,
+          "min_participants": 3,
+          "evidence_kinds": [
+            "PAYMENT_INTENT",
+            "CONTRACT"
+          ]
+        },
+        {
+          "requirement_id": "G5-BIZ-PAY",
+          "description": "Recorded payment, prepayment or signed commercial contract.",
+          "domain": "BUSINESS",
+          "min_level": "E5",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "PAYMENT",
+            "CONTRACT"
+          ]
+        },
+        {
+          "requirement_id": "G5-QUALITY",
+          "description": "Quality gate met on the release candidate.",
+          "domain": "QUALITY",
+          "min_level": "E4",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "BLIND_MOS"
+          ]
+        },
+        {
+          "requirement_id": "G5-TECH-HOST",
+          "description": "Host or production environment verified for the released build.",
+          "domain": "TECHNICAL",
+          "min_level": "E5",
+          "min_evidence": 1,
+          "min_participants": 0,
+          "evidence_kinds": [
+            "HOST_TEST"
+          ]
+        }
+      ],
+      "deliverable_refs": [
+        "docs/ipd/05-business-case.md",
+        "docs/ipd/06-stage-gate.md",
+        "docs/ipd/09-research-operations.md"
+      ],
+      "reviewer_roles": [
+        "Product Lead",
+        "Commercial Lead",
+        "Tech Lead",
+        "Eval Lead",
+        "Release Lead"
+      ]
+    }
+  ],
+  "decisions": [],
+  "experiments": [
+    {
+      "experiment_id": "EXP-GE01",
+      "name": "GE-01 action highlight and intelligent reframing",
+      "hypothesis": "Vidovo can find and reframe a 30-second vertical action highlight that target users accept.",
+      "method": "Same-footage A/B/C/D comparison: manual, native camera software, general agent, Vidovo; randomized output order.",
+      "success_criterion": "At least 4/5 target users accept; shot MOS >= 4.0; human edit distance <= 0.35.",
+      "stop_criterion": "Fewer than 2/5 accept after one repair cycle, or a hard failure repeats.",
+      "gate_id": "G2",
+      "scenario_ids": [
+        "S02",
+        "S03",
+        "S04",
+        "S06"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Research Lead"
+    },
+    {
+      "experiment_id": "EXP-GE02",
+      "name": "GE-02 travel exploration and narrative edit",
+      "hypothesis": "Vidovo can turn a day of travel footage into a 60-second narrative that users accept.",
+      "method": "Same-footage A/B/C/D comparison with event annotation and blind film review.",
+      "success_criterion": "Film MOS >= 4.0; highlight recall >= 90%; human edit distance <= 0.40.",
+      "stop_criterion": "Narrative MOS < 3.0 or a required event is missed.",
+      "gate_id": "G2",
+      "scenario_ids": [
+        "S01",
+        "S07",
+        "S08"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Research Lead"
+    },
+    {
+      "experiment_id": "EXP-GE03",
+      "name": "GE-03 project interoperability handoff",
+      "hypothesis": "Vidovo can preserve required edit decisions when handing a project to a professional NLE.",
+      "method": "Frozen project + target adapter + host readback; per-feature fidelity ledger.",
+      "success_criterion": "At least 90% of required edit decisions preserved; zero silent destructive changes; host opens and saves.",
+      "stop_criterion": "Any silent destruction of media binding or timeline structure.",
+      "gate_id": "G3",
+      "scenario_ids": [
+        "S11"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Tech Lead"
+    },
+    {
+      "experiment_id": "EXP-DISCOVERY",
+      "name": "Discovery efficiency and trust",
+      "hypothesis": "Candidate review reduces target-finding time without increasing return-to-source behaviour.",
+      "method": "Frozen task, manual baseline vs Vidovo, first-attempt records.",
+      "success_criterion": "Median target-finding time reduced by at least 50%; return-to-source <= 20%; trust >= 4/5.",
+      "stop_criterion": "No time reduction, or users must return to source in most tasks.",
+      "gate_id": "G4",
+      "scenario_ids": [
+        "S01",
+        "S02"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Research Lead"
+    },
+    {
+      "experiment_id": "EXP-COST",
+      "name": "Unit cost and margin",
+      "hypothesis": "Local-first execution can deliver accepted output at a sustainable gross margin.",
+      "method": "10-minute and 1-hour authorized footage; compute, model, storage and support cost per accepted output.",
+      "success_criterion": "Gross margin >= 60% at target price; cost measured per accepted output, not per render.",
+      "stop_criterion": "Contribution margin <= 0 at any tested price.",
+      "gate_id": "G3",
+      "scenario_ids": [
+        "S09",
+        "S10"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Commercial Lead"
+    },
+    {
+      "experiment_id": "EXP-PRICING",
+      "name": "Professional willingness to pay",
+      "hypothesis": "Professional teams will pay for reduced delivery time and preserved editability.",
+      "method": "Paid pilot or signed letter of intent after a measured workflow trial.",
+      "success_criterion": "At least 3 of 5 teams sign a paid pilot at the target price.",
+      "stop_criterion": "Zero teams sign after two price/packaging iterations.",
+      "gate_id": "G5",
+      "scenario_ids": [
+        "S10",
+        "S11"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Commercial Lead"
+    },
+    {
+      "experiment_id": "EXP-HOST",
+      "name": "NLE host verification",
+      "hypothesis": "The generated project can be opened, edited, saved and read back in the specified host.",
+      "method": "Specified Premiere/Resolve version, OS and project path; capture host receipts.",
+      "success_criterion": "Open, edit, save and readback pass with no silent corruption.",
+      "stop_criterion": "A host silently changes media binding or timeline structure.",
+      "gate_id": "G4",
+      "scenario_ids": [
+        "S11"
+      ],
+      "status": "PLANNED",
+      "result": null,
+      "evidence_ids": [],
+      "owner_role": "Tech Lead"
+    }
+  ]
+}
