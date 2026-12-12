@@ -46,12 +46,16 @@ class AdapterCapabilities(InteropModel):
     application: str
     display_name: str
     formats: List[str] = Field(default_factory=list)
+    read_formats: List[str] = Field(default_factory=list)
+    exchange_write_formats: List[str] = Field(default_factory=list)
+    native_write_formats: List[str] = Field(default_factory=list)
     versions: List[str] = Field(default_factory=list)
     reads: bool = False
     writes: bool = False
     native_read: bool = False
     native_write: bool = False
     host_bridge: Optional[str] = None
+    host_bridge_available: bool = False
     feature_support: Dict[str, str] = Field(default_factory=dict)
     evidence: EvidenceLevel = EvidenceLevel.UNKNOWN
     platforms: List[str] = Field(default_factory=list)

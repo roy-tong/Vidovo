@@ -35,6 +35,27 @@
       "title": "Formats",
       "type": "array"
     },
+    "read_formats": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Read Formats",
+      "type": "array"
+    },
+    "exchange_write_formats": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Exchange Write Formats",
+      "type": "array"
+    },
+    "native_write_formats": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Native Write Formats",
+      "type": "array"
+    },
     "versions": {
       "items": {
         "type": "string"
@@ -73,6 +94,11 @@
       ],
       "default": null,
       "title": "Host Bridge"
+    },
+    "host_bridge_available": {
+      "default": false,
+      "title": "Host Bridge Available",
+      "type": "boolean"
     },
     "feature_support": {
       "additionalProperties": {

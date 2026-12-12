@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, Optional
 
 from agent360.jobs import ArtifactRef, JobManifest
 from agent360.project_interop.jobs import InteropJob
+from uep.interchange.codecs.base import Authorization
 from uep.interchange.errors import InteropError
 from uep.interchange.pipeline import ConversionOptions, InteropEngine
 
@@ -41,6 +42,10 @@ def execute_interop_job(
     workspace: Path,
     cancelled: Callable[[], bool],
     report: Callable[[str, float], None],
+    *,
+    engine: Optional[InteropEngine] = None,
+    authorization: Optional[Authorization] = None,
+    adapter_options: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """``JobService`` executor for ``mode == 'interop'`` conversion jobs."""
 
@@ -50,18 +55,39 @@ def execute_interop_job(
     raw_options = job.preferences.get("interop_options_json") or "{}"
     options_dict = json.loads(raw_options)
     options_dict.setdefault("target_application", target)
+    opt_auth = options_dict.pop("authorization", None)
+    opt_adapter = options_dict.pop("adapter_options", None)
     options = ConversionOptions.model_validate(options_dict)
+
+    eff_auth = authorization
+    if eff_auth is None:
+        raw_auth = job.preferences.get("interop_authorization_json")
+        if raw_auth:
+            eff_auth = Authorization.model_validate(json.loads(raw_auth))
+        elif isinstance(opt_auth, dict):
+            eff_auth = Authorization.model_validate(opt_auth)
+    eff_adapter_options: Dict[str, Any] = {}
+    if isinstance(opt_adapter, dict):
+        eff_adapter_options.update(opt_adapter)
+    raw_adapter_opts = job.preferences.get("interop_adapter_options_json")
+    if raw_adapter_opts:
+        eff_adapter_options.update(json.loads(raw_adapter_opts))
+    if adapter_options:
+        eff_adapter_options.update(adapter_options)
 
     def progress(stage: str, value: float) -> None:
         if cancelled():
             raise InteropError("interop conversion cancelled", code="CANCELLED")
         report(stage.upper(), max(0.0, min(1.0, float(value))))
 
+    active_engine = engine if engine is not None else InteropEngine()
     try:
-        result = InteropEngine().convert(
+        result = active_engine.convert(
             source_path,
             output_dir,
             options,
+            authorization=eff_auth,
+            adapter_options=eff_adapter_options or None,
             progress_callback=progress,
         )
     except InteropError as error:
@@ -118,6 +144,25 @@ def execute_interop_job(
         job.stage_refs["output_directory"] = result.output_directory
     if result.warnings:
         job.stage_refs["warnings_json"] = json.dumps(result.warnings, ensure_ascii=False)
+
+    final_status = result.status if result.status in ("DELIVERED", "PARTIAL", "BLOCKED") else "FAILED"
+    try:
+        from agent360.c01_contracts import export_c01_bundle
+
+        projected_job = job.model_copy(update={"status": final_status, "artifacts": artifacts})
+        c01 = export_c01_bundle(
+            projected_job,
+            authorization_ref=str(
+                job.preferences.get("authorization_ref")
+                or (eff_auth.authorization_id if eff_auth is not None and getattr(eff_auth, "authorization_id", None) else "")
+                or (f"vidovo:interop:{job.job_id}" if final_status in ("DELIVERED", "PARTIAL") else "")
+            ),
+            workspace_id=str(workspace),
+        )
+        c01_path = _atomic_write_json(workspace / "c01-bundle.json", c01)
+        job.stage_refs["c01_bundle_path"] = str(c01_path)
+    except Exception:  # noqa: BLE001 - optional when ovo_acceptance is absent
+        pass
 
     if result.status in ("DELIVERED", "PARTIAL", "BLOCKED"):
         return {

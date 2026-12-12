@@ -200,13 +200,34 @@ def test_audio_comparison_passes_for_identical_waveforms(tmp_path):
 
 
 def test_host_validator_requires_all_operations():
+    # Bare owner_declared evidence without file/hash/version/run_id stays UNCHECKED
+    bare = HostValidator(
+        [
+            HostEvidence(application="premiere", operation=operation, status=GateStatus.PASS)
+            for operation in HostValidator.REQUIRED_OPERATIONS
+        ]
+    )
+    assert bare.gate() == GateStatus.UNCHECKED
+
     validator = HostValidator()
     for operation in HostValidator.REQUIRED_OPERATIONS:
         validator.record(
-            HostEvidence(application="premiere", operation=operation, status=GateStatus.PASS)
+            HostEvidence(
+                application="premiere",
+                version="26.1.0",
+                operation=operation,
+                status=GateStatus.PASS,
+                file_path=f"/tmp/project-{operation}.prproj",
+                before_sha256="sha256:" + "a" * 64,
+                after_sha256="sha256:" + "b" * 64,
+                run_id="host-run-001",
+                provenance="host_observed",
+            )
         )
 
-    assert validator.gate() == GateStatus.PASS
+    report = validator.report()
+    assert report.status == GateStatus.PASS
+    assert report.provenance == "host_observed"
 
     incomplete = HostValidator(
         [HostEvidence(application="premiere", operation="import", status=GateStatus.PASS)]

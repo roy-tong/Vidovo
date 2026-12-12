@@ -190,6 +190,8 @@ def convert_project(
     output_directory: str,
     options: Optional[dict] = None,
     plan_only: bool = False,
+    authorization: Optional[dict] = None,
+    adapter_options: Optional[dict] = None,
 ) -> dict[str, object]:
     """Translate a project into a target application project (or preview/resolve conflicts when plan_only=True)."""
     from agent360.project_interop import workflows
@@ -204,7 +206,14 @@ def convert_project(
             allow_bake=bool(opts.get("allow_bake", False)),
             allow_drop=bool(opts.get("allow_drop", False)),
         )
-    return workflows.convert_project(source, target, output_directory, options)
+    return workflows.convert_project(
+        source,
+        target,
+        output_directory,
+        options,
+        authorization=authorization,
+        adapter_options=adapter_options,
+    )
 
 
 @mcp.tool()

@@ -1,15 +1,47 @@
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
+import hmac
 import json
 from pathlib import Path
 
 import pytest
 
-from agent360.storyboard import SCHEMA, load_storyboard, shot_payloads, validate_storyboard
+from agent360.storyboard import (
+    CONFIRMATION_SCHEMA,
+    SCHEMA,
+    load_storyboard,
+    shot_payloads,
+    validate_storyboard,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLE = ROOT / "ovo-lab" / "examples" / "storyboard-handoff.json"
+TEST_SECRET = b"0123456789abcdef0123456789abcdef"
+
+
+def _signed_handoff(secret: bytes = TEST_SECRET) -> dict:
+    doc = copy.deepcopy(EMBEDDED_HANDOFF)
+    payload = {
+        "schema": CONFIRMATION_SCHEMA,
+        "project_id": doc["source"]["project_id"],
+        "draft_id": doc["source"]["draft_id"],
+        "review_id": doc["source"]["review_id"],
+        "content_sha256": doc["source"]["content_sha256"],
+        "review_verdict": "PASS",
+        "actor": doc["approval"]["actor"],
+        "issued_at": doc["approval"]["approved_at"],
+        "channel": "cli",
+    }
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    sig = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
+    doc["approval"]["confirmation_token"] = f"{body}.{sig}"
+    doc["approval"]["approval_signature"] = f"hmac-sha256:{sig}"
+    return doc
 
 EMBEDDED_HANDOFF = {
     "schema": "ovo.storyboard-handoff/1",
@@ -60,22 +92,38 @@ EMBEDDED_HANDOFF = {
 
 
 def test_reads_the_folovo_handoff_fixture(tmp_path: Path):
+    signed = _signed_handoff()
     fixture_path = tmp_path / "storyboard-handoff.json"
-    fixture_path.write_text(json.dumps(EMBEDDED_HANDOFF, ensure_ascii=False), encoding="utf-8")
-    document = load_storyboard(fixture_path)
+    fixture_path.write_text(json.dumps(signed, ensure_ascii=False), encoding="utf-8")
+    document = load_storyboard(fixture_path, secret=TEST_SECRET)
     assert document["schema"] == SCHEMA
     assert document["approval"]["actor"]
     payloads = shot_payloads(document)
     assert len(payloads) == len(document["shots"])
     assert payloads[0]["shot_id"] == document["shots"][0]["shot_id"]
     if EXAMPLE.is_file():
-        sibling_doc = load_storyboard(EXAMPLE)
+        # Static schema example without live HMAC secret validates structurally when verify_signature=False
+        sibling_doc = load_storyboard(EXAMPLE, verify_signature=False)
         assert sibling_doc["schema"] == SCHEMA
         assert len(shot_payloads(sibling_doc)) == len(sibling_doc["shots"])
 
 
-def test_rejects_a_handoff_without_approval():
+def test_rejects_a_handoff_without_approval_or_with_forged_signature():
     document = copy.deepcopy(EMBEDDED_HANDOFF)
     document.pop("approval")
     with pytest.raises(ValueError, match="approval"):
-        validate_storyboard(document)
+        validate_storyboard(document, secret=TEST_SECRET)
+
+    # Bare actor/review_id without confirmation_token must be rejected
+    with pytest.raises(ValueError, match="confirmation_token"):
+        validate_storyboard(copy.deepcopy(EMBEDDED_HANDOFF), secret=TEST_SECRET)
+
+    # Tampered content_sha256 must be rejected
+    tampered = _signed_handoff()
+    tampered["source"]["content_sha256"] = "sha256:" + "1" * 64
+    with pytest.raises(ValueError, match="content_sha256"):
+        validate_storyboard(tampered, secret=TEST_SECRET)
+
+    # Wrong HMAC secret must be rejected
+    with pytest.raises(ValueError, match="signature"):
+        validate_storyboard(_signed_handoff(), secret=b"fedcba9876543210fedcba9876543210")

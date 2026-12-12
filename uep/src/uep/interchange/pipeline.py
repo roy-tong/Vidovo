@@ -109,6 +109,13 @@ class AnalysisResult(InteropModel):
 class ConversionResult(InteropModel):
     schema_: str = Field(default="uep.conversion-result/1", alias="schema")
     status: str = "UNKNOWN"
+    artifact_status: str = "NONE"
+    structural_status: str = "UNCHECKED"
+    semantic_status: str = "UNCHECKED"
+    host_status: str = "UNCHECKED"
+    visual_status: str = "UNCHECKED"
+    audio_status: str = "UNCHECKED"
+    acceptance_status: str = "UNCHECKED"
     intake: ProjectIntakeReport
     plan: Optional[TranslationPlan] = None
     receipt: Optional[InteropTranslationReceipt] = None
@@ -534,10 +541,31 @@ class InteropEngine:
             + (list(delivery.warnings) if delivery else [])
             + [w for w in spatial_warnings if not delivery or w not in delivery.warnings]
         )
-        status = "PARTIAL" if validation.receipt.overall == "FAIL" else "DELIVERED"
+        overall = validation.receipt.overall
+        if overall == "PASS":
+            status = "DELIVERED"
+            acceptance_status = "PASS"
+        elif overall == "PARTIAL":
+            status = "PARTIAL"
+            acceptance_status = "PARTIAL"
+        else:
+            status = "PARTIAL"
+            acceptance_status = "FAIL"
+        artifact_status = (
+            "GENERATED"
+            if manifest is not None and manifest.project_file
+            else "NONE"
+        )
         report("delivered", 1.0)
         return ConversionResult(
             status=status,
+            artifact_status=artifact_status,
+            structural_status=validation.receipt.structural_validation.value,
+            semantic_status=validation.receipt.semantic_validation.value,
+            host_status=validation.receipt.host_validation.value,
+            visual_status=validation.receipt.visual_parity.value,
+            audio_status=validation.receipt.audio_parity.value,
+            acceptance_status=acceptance_status,
             intake=analysis.intake,
             plan=plan,
             receipt=validation.receipt,

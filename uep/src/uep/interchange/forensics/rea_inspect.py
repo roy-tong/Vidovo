@@ -28,6 +28,20 @@ from uep.interchange.model.enums import EvidenceLevel
 _XML_ID_ATTRS = ("ObjectID", "ObjectUID", "ID", "Id", "id", "DbId")
 _XML_REF_ATTRS = ("ObjectRef", "ObjectURef", "ref", "Ref", "SourceRef", "MediaRef")
 _JSON_REF_SUFFIXES = ("_id", "Id", "_ref", "Ref")
+_MEDIA_EXTENSIONS = frozenset({
+    ".mp4", ".mov", ".mxf", ".mkv", ".avi", ".webm", ".insv", ".osv", ".lrv",
+    ".wav", ".mp3", ".aac", ".flac", ".m4a", ".png", ".jpg", ".jpeg", ".webp",
+    ".tif", ".tiff", ".exr", ".dpx", ".prores",
+})
+
+
+def _read_bounded_bytes(path: Path, lim: ScanLimits) -> bytes:
+    size = path.stat().st_size
+    if size > lim.max_file_bytes:
+        raise ValueError(
+            f"file {path} ({size} bytes) exceeds ScanLimits.max_file_bytes ({lim.max_file_bytes})"
+        )
+    return path.read_bytes()
 
 
 class ContainerInspection(InteropModel):
@@ -103,7 +117,7 @@ class SnapshotDelta(InteropModel):
 
 def inspect_container(path: Path, *, limits: Optional[ScanLimits] = None) -> ContainerInspection:
     lim = limits or ScanLimits()
-    raw = path.read_bytes()
+    raw = _read_bounded_bytes(path, lim)
     digest = sha256_bytes(raw)
     if raw.startswith(b"PK\x03\x04"):
         members = []
@@ -311,9 +325,18 @@ def extract_schema(
     paths: List[Path],
     *,
     host_confirmed: bool = False,
+    application_version: str = "",
+    host_receipt_id: str = "",
+    operations: Optional[List[str]] = None,
     limits: Optional[ScanLimits] = None,
 ) -> ExtractedSchemaReport:
-    """Infer a field-level schema across one or more JSON/XML samples with evidence levels."""
+    """Infer a field-level schema across one or more JSON/XML samples with evidence levels.
+
+    Reaching ``CONFIRMED`` requires at least two validly parsed samples with
+    distinct content hashes, an explicit ``application_version``, and a
+    traceable ``host_receipt_id`` (duplicate files never satisfy multi-sample
+    confirmation).
+    """
 
     lim = limits or ScanLimits()
     total = len(paths)
@@ -321,42 +344,81 @@ def extract_schema(
     per_path_counts: Dict[str, int] = {}
     per_path_examples: Dict[str, Any] = {}
     warnings: List[str] = []
+    parsed_samples = 0
+    distinct_hashes: set[str] = set()
+    total_read_bytes = 0
 
-    for path in paths:
+    max_files = int(getattr(lim, "max_files", lim.max_archive_entries))
+    max_total_bytes = int(getattr(lim, "max_total_bytes", lim.max_uncompressed_bytes))
+    for path in paths[:max_files]:
+        size = path.stat().st_size
+        if size > lim.max_file_bytes or total_read_bytes + size > max_total_bytes:
+            warnings.append(f"skipped sample exceeding ScanLimits: {path}")
+            continue
         raw = path.read_bytes()
+        total_read_bytes += len(raw)
+        sample_hash = sha256_bytes(raw)
         data, _ = maybe_decompress_gzip(raw, lim)
         sample_seen: Dict[str, Tuple[set[str], Any]] = {}
         stripped = data.lstrip()
-        if stripped.startswith((b"{", b"[")):
-            _extract_json_field_types(json.loads(data.decode("utf-8")), "", sample_seen)
-        elif stripped.startswith(b"<"):
-            root = ET.fromstring(data)
+        try:
+            if stripped.startswith((b"{", b"[")):
+                _extract_json_field_types(json.loads(data.decode("utf-8")), "", sample_seen)
+            elif stripped.startswith(b"<"):
+                root = ET.fromstring(data)
 
-            def _walk_xml(elem: ET.Element, p: str) -> None:
-                tag = local_tag(elem.tag)
-                cur = f"{p}/{tag}" if p else tag
-                sample_seen.setdefault(cur, ({"element"}, None))
-                for attr, val in elem.attrib.items():
-                    sample_seen.setdefault(f"{cur}/@{attr}", ({"str"}, val))
-                for child in list(elem)[:50]:
-                    _walk_xml(child, cur)
+                def _walk_xml(elem: ET.Element, p: str) -> None:
+                    tag = local_tag(elem.tag)
+                    cur = f"{p}/{tag}" if p else tag
+                    sample_seen.setdefault(cur, ({"element"}, None))
+                    for attr, val in elem.attrib.items():
+                        sample_seen.setdefault(f"{cur}/@{attr}", ({"str"}, val))
+                    for child in list(elem)[:50]:
+                        _walk_xml(child, cur)
 
-            _walk_xml(root, "")
-        else:
-            warnings.append(f"skipped non-structured binary sample: {path}")
+                _walk_xml(root, "")
+            else:
+                warnings.append(f"skipped non-structured binary sample: {path}")
+                continue
+        except (ValueError, UnicodeDecodeError, ET.ParseError) as exc:
+            warnings.append(f"failed to parse structured sample {path}: {exc}")
             continue
+        parsed_samples += 1
+        distinct_hashes.add(sample_hash)
         for field_path, (types, example) in sample_seen.items():
             per_path_types.setdefault(field_path, set()).update(types)
             per_path_counts[field_path] = per_path_counts.get(field_path, 0) + 1
             if field_path not in per_path_examples and example is not None:
                 per_path_examples[field_path] = example
 
-    overall_evidence = (
-        EvidenceLevel.CONFIRMED
-        if host_confirmed and total >= 2
-        else (EvidenceLevel.OBSERVED if total >= 1 else EvidenceLevel.UNKNOWN)
+    has_traceable_host_confirmation = (
+        host_confirmed
+        and parsed_samples >= 2
+        and len(distinct_hashes) >= 2
+        and bool(str(application_version or "").strip())
+        and bool(str(host_receipt_id or "").strip())
     )
-    if total < 2:
+    if has_traceable_host_confirmation:
+        overall_evidence = EvidenceLevel.CONFIRMED
+    elif parsed_samples >= 1:
+        overall_evidence = EvidenceLevel.OBSERVED
+    else:
+        overall_evidence = EvidenceLevel.UNKNOWN
+
+    if host_confirmed and not has_traceable_host_confirmation:
+        reasons = []
+        if parsed_samples < 2:
+            reasons.append("at least 2 validly parsed samples required")
+        if len(distinct_hashes) < 2:
+            reasons.append("at least 2 distinct content hashes required (duplicates excluded)")
+        if not str(application_version or "").strip():
+            reasons.append("application_version is required")
+        if not str(host_receipt_id or "").strip():
+            reasons.append("host_receipt_id is required")
+        warnings.append(
+            "host_confirmed downgraded to OBSERVED: " + "; ".join(reasons)
+        )
+    elif parsed_samples < 2:
         warnings.append(
             "single-sample schema extraction stays OBSERVED; multi-sample and host verification are required for CONFIRMED"
         )
@@ -365,15 +427,15 @@ def extract_schema(
             path=field_path,
             types=sorted(per_path_types[field_path]),
             seen_in_samples=per_path_counts[field_path],
-            total_samples=total,
-            required=(per_path_counts[field_path] == total and total > 0),
+            total_samples=parsed_samples,
+            required=(per_path_counts[field_path] == parsed_samples and parsed_samples > 0),
             evidence=overall_evidence,
             example=per_path_examples.get(field_path),
         )
         for field_path in sorted(per_path_types)
     ]
     return ExtractedSchemaReport(
-        sample_count=total,
+        sample_count=parsed_samples,
         sample_paths=[str(p) for p in paths],
         evidence=overall_evidence,
         fields=fields,
@@ -381,18 +443,64 @@ def extract_schema(
     )
 
 
-def capture_snapshot(root: Path) -> DirectorySnapshot:
+def capture_snapshot(
+    root: Path,
+    *,
+    previous: Optional[DirectorySnapshot] = None,
+    limits: Optional[ScanLimits] = None,
+    hash_media: bool = False,
+) -> DirectorySnapshot:
+    """Capture a bounded directory snapshot using stat caching for large/media files.
+
+    Avoids repeatedly reading gigabytes of video media during polling: media
+    files (and unchanged files matching previous ``(size_bytes, mtime_ns)``)
+    reuse cached fingerprints or stat-only fingerprints instead of full reads.
+    """
+    lim = limits or ScanLimits()
     root = root.resolve()
     files: Dict[str, Dict[str, Any]] = {}
+    prev_files = previous.files if previous is not None else {}
     targets = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
-    for item in targets:
+    total_read_bytes = 0
+    max_files = int(getattr(lim, "max_files", lim.max_archive_entries))
+    max_total_bytes = int(getattr(lim, "max_total_bytes", lim.max_uncompressed_bytes))
+    for item in targets[:max_files]:
         rel = item.name if root.is_file() else item.relative_to(root).as_posix()
-        data = item.read_bytes()
-        files[rel] = {
-            "sha256": sha256_bytes(data),
-            "size_bytes": len(data),
-            "mtime_ns": item.stat().st_mtime_ns,
-        }
+        st = item.stat()
+        size_bytes = int(st.st_size)
+        mtime_ns = int(st.st_mtime_ns)
+        prev = prev_files.get(rel)
+        if (
+            isinstance(prev, dict)
+            and prev.get("size_bytes") == size_bytes
+            and prev.get("mtime_ns") == mtime_ns
+            and prev.get("sha256")
+        ):
+            files[rel] = dict(prev)
+            continue
+        is_media = item.suffix.lower() in _MEDIA_EXTENSIONS
+        can_hash = (
+            (hash_media or not is_media)
+            and size_bytes <= lim.max_file_bytes
+            and (total_read_bytes + size_bytes) <= max_total_bytes
+        )
+        if can_hash:
+            data = item.read_bytes()
+            total_read_bytes += len(data)
+            files[rel] = {
+                "sha256": sha256_bytes(data),
+                "size_bytes": len(data),
+                "mtime_ns": mtime_ns,
+                "fingerprint_mode": "sha256",
+            }
+        else:
+            stat_sig = sha256_bytes(f"{rel}:{size_bytes}:{mtime_ns}".encode("utf-8"))
+            files[rel] = {
+                "sha256": f"stat:{stat_sig}",
+                "size_bytes": size_bytes,
+                "mtime_ns": mtime_ns,
+                "fingerprint_mode": "stat_only",
+            }
     return DirectorySnapshot(
         root=str(root),
         captured_at=datetime.now(timezone.utc).isoformat(),
@@ -438,15 +546,17 @@ def watch_project_changes(
     poll_interval_seconds: float = 0.2,
     max_events: int = 10,
     on_change: Optional[Callable[[SnapshotDelta], None]] = None,
+    limits: Optional[ScanLimits] = None,
 ) -> List[SnapshotDelta]:
-    """Poll a project file or directory for changes and emit ``SnapshotDelta`` events."""
+    """Poll a project file or directory for changes using stat-cached incremental snapshots."""
 
-    baseline = capture_snapshot(root)
+    lim = limits or ScanLimits()
+    baseline = capture_snapshot(root, limits=lim)
     events: List[SnapshotDelta] = []
     deadline = time.monotonic() + max(0.0, duration_seconds)
     while time.monotonic() < deadline and len(events) < max_events:
         time.sleep(max(0.01, poll_interval_seconds))
-        current = capture_snapshot(root)
+        current = capture_snapshot(root, previous=baseline, limits=lim)
         delta = diff_snapshots(baseline, current)
         if delta.added or delta.removed or delta.modified:
             events.append(delta)

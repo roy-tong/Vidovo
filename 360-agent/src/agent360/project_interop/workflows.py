@@ -10,27 +10,58 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from uep.interchange.adapters.base import AdapterContext
+from uep.interchange.adapters.registry import AdapterRegistry
+from uep.interchange.codecs.base import Authorization
+from uep.interchange.codecs.registry import CodecRegistry
 from uep.interchange.forensics.rea import diff_files as rea_diff_files_impl
 from uep.interchange.media.relink import MediaRelinker
 from uep.interchange.pipeline import ConversionOptions, InteropEngine
 from uep.interchange.translation.loss_policy import LossPolicy, TranslationOptions
-from uep.interchange.adapters.base import AdapterContext
 
 
-def _engine() -> InteropEngine:
-    return InteropEngine()
+def _engine(
+    *,
+    engine: Optional[InteropEngine] = None,
+    codecs: Optional[CodecRegistry] = None,
+    adapters: Optional[AdapterRegistry] = None,
+) -> InteropEngine:
+    if engine is not None:
+        return engine
+    return InteropEngine(codecs=codecs, adapters=adapters)
+
+
+def _coerce_authorization(value: Optional[Any]) -> Optional[Authorization]:
+    if value is None:
+        return None
+    if isinstance(value, Authorization):
+        return value
+    if isinstance(value, dict):
+        return Authorization.model_validate(value)
+    raise ValueError("authorization must be an Authorization instance or dict")
 
 
 def _dump(value) -> dict:
     return value.model_dump(mode="json", by_alias=True)
 
 
-def inspect_project(path: str | Path) -> dict:
-    return _dump(_engine().inspect(Path(path)))
+def inspect_project(path: str | Path, *, engine: Optional[InteropEngine] = None) -> dict:
+    return _dump(_engine(engine=engine).inspect(Path(path)))
 
 
-def analyze_project(path: str | Path, output: Optional[str | Path] = None) -> dict:
-    analysis = _engine().analyze(Path(path))
+def analyze_project(
+    path: str | Path,
+    output: Optional[str | Path] = None,
+    *,
+    authorization: Optional[Any] = None,
+    engine: Optional[InteropEngine] = None,
+    codecs: Optional[CodecRegistry] = None,
+    adapters: Optional[AdapterRegistry] = None,
+) -> dict:
+    analysis = _engine(engine=engine, codecs=codecs, adapters=adapters).analyze(
+        Path(path),
+        authorization=_coerce_authorization(authorization),
+    )
     payload = _dump(analysis)
     if output is not None and analysis.project is not None:
         destination = Path(output)
@@ -53,8 +84,20 @@ def convert_project(
     target: str,
     output_directory: str | Path,
     options: Optional[Dict[str, Any]] = None,
+    *,
+    authorization: Optional[Any] = None,
+    adapter_options: Optional[Dict[str, Any]] = None,
+    engine: Optional[InteropEngine] = None,
+    codecs: Optional[CodecRegistry] = None,
+    adapters: Optional[AdapterRegistry] = None,
 ) -> dict:
     options = dict(options or {})
+    opt_auth = options.pop("authorization", None)
+    opt_adapter_options = options.pop("adapter_options", None)
+    merged_adapter_options = dict(opt_adapter_options or {})
+    if adapter_options:
+        merged_adapter_options.update(adapter_options)
+    auth = _coerce_authorization(authorization if authorization is not None else opt_auth)
     loss_policy = options.pop("loss_policy", LossPolicy.STRICT)
     if isinstance(loss_policy, str):
         loss_policy = LossPolicy(loss_policy)
@@ -83,7 +126,15 @@ def convert_project(
     )
     if options:
         raise ValueError(f"unknown conversion options: {sorted(options)}")
-    return _dump(_engine().convert(Path(source), Path(output_directory), conversion))
+    return _dump(
+        _engine(engine=engine, codecs=codecs, adapters=adapters).convert(
+            Path(source),
+            Path(output_directory),
+            conversion,
+            authorization=auth,
+            adapter_options=merged_adapter_options or None,
+        )
+    )
 
 
 def validate_translation(

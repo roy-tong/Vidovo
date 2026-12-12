@@ -167,7 +167,10 @@ def test_media_policy_relink_updates_compiled_project_paths(tmp_path):
             allow_approximate=True,
         ),
     )
-    assert res_relink.status == "DELIVERED"
+    assert res_relink.status == "PARTIAL"
+    assert res_relink.artifact_status == "GENERATED"
+    assert res_relink.host_status == "UNCHECKED"
+    assert res_relink.acceptance_status == "PARTIAL"
     assert res_relink.receipt is not None and res_relink.receipt.media_relink == GateStatus.PASS
     relinked_text = (out_relink / res_relink.project_file).read_text(encoding="utf-8")
     assert real_media.resolve().as_uri() in relinked_text
@@ -184,7 +187,8 @@ def test_media_policy_relink_updates_compiled_project_paths(tmp_path):
             allow_approximate=True,
         ),
     )
-    assert res_copy.status == "DELIVERED"
+    assert res_copy.status == "PARTIAL"
+    assert res_copy.artifact_status == "GENERATED"
     copied_assets = list((out_copy / "media" / "assets").glob("*moved_shot.mp4"))
     assert len(copied_assets) == 1
     copied_text = (out_copy / res_copy.project_file).read_text(encoding="utf-8")
@@ -203,7 +207,8 @@ def test_media_policy_relink_updates_compiled_project_paths(tmp_path):
             allow_approximate=True,
         ),
     )
-    assert res_ref.status == "DELIVERED"
+    assert res_ref.status == "PARTIAL"
+    assert res_ref.artifact_status == "GENERATED"
     ref_text = (out_ref / res_ref.project_file).read_text(encoding="utf-8")
     assert "file:///old/missing/moved_shot.mp4" in ref_text
     assert not (out_ref / "media" / "assets").exists()
@@ -252,7 +257,9 @@ def test_real_e1_planar_bake_renders_mp4_and_preserves_spherical_metadata(tmp_pa
             compile_e2_reframe=True,
         ),
     )
-    assert result.status == "DELIVERED", result.warnings
+    assert result.status == "PARTIAL", result.warnings
+    assert result.artifact_status == "GENERATED"
+    assert result.host_status == "UNCHECKED"
     assert result.spatial_delivery is not None
     assert result.spatial_delivery.level.value == "E1"
     assert result.spatial_delivery.baked_count == 1
@@ -542,10 +549,19 @@ def test_rea_toolkit_json_xml_gzip_sqlite_zip_graph_schema_watch(tmp_path):
     assert graph.node_count == 3
     assert graph.dangling_references == ["999"]
 
-    # Multi-sample schema extractor evidence levels
+    # Multi-sample schema extractor evidence levels:
+    # Duplicate samples or missing host receipt/version cannot become CONFIRMED.
     schema_single = extract_schema([j1])
     assert schema_single.evidence == EvidenceLevel.OBSERVED
-    schema_multi = extract_schema([j1, j2], host_confirmed=True)
+    schema_dupe = extract_schema(
+        [j1, j1], host_confirmed=True, application_version="26.1", host_receipt_id="hr-1"
+    )
+    assert schema_dupe.evidence == EvidenceLevel.OBSERVED
+    schema_no_receipt = extract_schema([j1, j2], host_confirmed=True)
+    assert schema_no_receipt.evidence == EvidenceLevel.OBSERVED
+    schema_multi = extract_schema(
+        [j1, j2], host_confirmed=True, application_version="26.1", host_receipt_id="hr-1"
+    )
     assert schema_multi.evidence == EvidenceLevel.CONFIRMED
 
     # Snapshot + watch delta
@@ -730,7 +746,8 @@ def test_real_e1_planar_bake_from_equirectangular_mp4_video(tmp_path):
             bake_height=180,
         ),
     )
-    assert res.status == "DELIVERED", res.warnings
+    assert res.status == "PARTIAL", res.warnings
+    assert res.artifact_status == "GENERATED"
     assert res.spatial_delivery is not None and res.spatial_delivery.baked_count == 1
     baked_mp4 = out_dir / "media" / "baked" / "e1_0000.mp4"
     assert baked_mp4.is_file() and baked_mp4.stat().st_size > 1000
