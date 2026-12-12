@@ -1,0 +1,2035 @@
+{
+  "$defs": {
+    "AudioMix": {
+      "additionalProperties": false,
+      "properties": {
+        "fade_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fade_out": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/KeyframeCurve"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "muted": {
+          "default": false,
+          "title": "Muted",
+          "type": "boolean"
+        },
+        "pan": {
+          "default": 0.0,
+          "title": "Pan",
+          "type": "number"
+        },
+        "volume": {
+          "default": 1.0,
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "title": "AudioMix",
+      "type": "object"
+    },
+    "CameraTrajectory": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_frame": {
+          "default": "stabilized_sphere",
+          "title": "Coordinate Frame",
+          "type": "string"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/SpatialKeyframe"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "default": "Virtual Camera",
+          "title": "Name",
+          "type": "string"
+        },
+        "projection": {
+          "default": "equirectangular",
+          "enum": [
+            "equirectangular",
+            "rectilinear",
+            "unknown"
+          ],
+          "title": "Projection",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "trajectory_id": {
+          "title": "Trajectory Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trajectory_id"
+      ],
+      "title": "CameraTrajectory",
+      "type": "object"
+    },
+    "CanonicalProject": {
+      "additionalProperties": false,
+      "properties": {
+        "media_assets": {
+          "items": {
+            "$ref": "#/$defs/MediaAsset"
+          },
+          "title": "Media Assets",
+          "type": "array"
+        },
+        "media_representations": {
+          "items": {
+            "$ref": "#/$defs/MediaRepresentation"
+          },
+          "title": "Media Representations",
+          "type": "array"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "object_identities": {
+          "items": {
+            "$ref": "#/$defs/ObjectIdentity"
+          },
+          "title": "Object Identities",
+          "type": "array"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "provenance": {
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          },
+          "title": "Provenance",
+          "type": "array"
+        },
+        "revision": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema": {
+          "const": "uep.canonical-project/1",
+          "default": "uep.canonical-project/1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ProjectIdentity"
+        },
+        "spatial_trajectories": {
+          "items": {
+            "$ref": "#/$defs/CameraTrajectory"
+          },
+          "title": "Spatial Trajectories",
+          "type": "array"
+        },
+        "timelines": {
+          "items": {
+            "$ref": "#/$defs/Timeline"
+          },
+          "title": "Timelines",
+          "type": "array"
+        },
+        "vendor_extensions": {
+          "items": {
+            "$ref": "#/$defs/VendorExtension"
+          },
+          "title": "Vendor Extensions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "source"
+      ],
+      "title": "CanonicalProject",
+      "type": "object"
+    },
+    "ClipItem": {
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "$ref": "#/$defs/AudioMix"
+        },
+        "clip_id": {
+          "title": "Clip Id",
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/ColorPipeline"
+        },
+        "crop": {
+          "$ref": "#/$defs/Crop"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "title": "Effects",
+          "type": "array"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "item_type": {
+          "const": "clip",
+          "default": "clip",
+          "title": "Item Type",
+          "type": "string"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/KeyframeCurve"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "markers": {
+          "items": {
+            "$ref": "#/$defs/Marker"
+          },
+          "title": "Markers",
+          "type": "array"
+        },
+        "media_representation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Media Representation Id"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "opaque_payload_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Opaque Payload Refs",
+          "type": "array"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "record_range": {
+          "$ref": "#/$defs/TimeRange"
+        },
+        "source_range": {
+          "$ref": "#/$defs/TimeRange"
+        },
+        "speed": {
+          "$ref": "#/$defs/SpeedMap"
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "title": "Transitions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "record_range",
+        "clip_id",
+        "name",
+        "source_range"
+      ],
+      "title": "ClipItem",
+      "type": "object"
+    },
+    "ColorPipeline": {
+      "additionalProperties": false,
+      "properties": {
+        "cdl": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cdl"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/KeyframeCurve"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "lut_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lut Path"
+        },
+        "matrix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matrix"
+        },
+        "primaries": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primaries"
+        },
+        "transfer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transfer"
+        }
+      },
+      "title": "ColorPipeline",
+      "type": "object"
+    },
+    "Crop": {
+      "additionalProperties": false,
+      "properties": {
+        "bottom": {
+          "default": 0.0,
+          "title": "Bottom",
+          "type": "number"
+        },
+        "left": {
+          "default": 0.0,
+          "title": "Left",
+          "type": "number"
+        },
+        "right": {
+          "default": 0.0,
+          "title": "Right",
+          "type": "number"
+        },
+        "top": {
+          "default": 0.0,
+          "title": "Top",
+          "type": "number"
+        }
+      },
+      "title": "Crop",
+      "type": "object"
+    },
+    "Effect": {
+      "additionalProperties": false,
+      "properties": {
+        "effect_id": {
+          "title": "Effect Id",
+          "type": "string"
+        },
+        "effect_type": {
+          "default": "unknown",
+          "title": "Effect Type",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/KeyframeCurve"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "opaque_payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpaquePayload"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "vendor": {
+          "default": "unknown",
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "effect_id",
+        "name"
+      ],
+      "title": "Effect",
+      "type": "object"
+    },
+    "EvidenceLevel": {
+      "description": "How strongly a format conclusion is supported by evidence.",
+      "enum": [
+        "CONFIRMED",
+        "OBSERVED",
+        "INFERRED",
+        "UNKNOWN"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    },
+    "GapItem": {
+      "additionalProperties": false,
+      "properties": {
+        "gap_id": {
+          "title": "Gap Id",
+          "type": "string"
+        },
+        "item_type": {
+          "const": "gap",
+          "default": "gap",
+          "title": "Item Type",
+          "type": "string"
+        },
+        "name": {
+          "default": "Gap",
+          "title": "Name",
+          "type": "string"
+        },
+        "record_range": {
+          "$ref": "#/$defs/TimeRange"
+        }
+      },
+      "required": [
+        "record_range",
+        "gap_id"
+      ],
+      "title": "GapItem",
+      "type": "object"
+    },
+    "Keyframe": {
+      "additionalProperties": false,
+      "properties": {
+        "in_handle": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In Handle"
+        },
+        "interpolation": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "bezier",
+            "hold",
+            "constant"
+          ],
+          "title": "Interpolation",
+          "type": "string"
+        },
+        "out_handle": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Out Handle"
+        },
+        "time": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "title": "Keyframe",
+      "type": "object"
+    },
+    "KeyframeCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "curve_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Curve Id"
+        },
+        "extrapolation": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "linear",
+            "loop"
+          ],
+          "title": "Extrapolation",
+          "type": "string"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/Keyframe"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "property": {
+          "title": "Property",
+          "type": "string"
+        }
+      },
+      "required": [
+        "property"
+      ],
+      "title": "KeyframeCurve",
+      "type": "object"
+    },
+    "MappingStatus": {
+      "description": "Outcome of translating one editing feature.",
+      "enum": [
+        "EXACT",
+        "APPROXIMATED",
+        "BAKED",
+        "PRESERVED_OPAQUE",
+        "DROPPED",
+        "BLOCKED",
+        "UNKNOWN"
+      ],
+      "title": "MappingStatus",
+      "type": "string"
+    },
+    "Marker": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "marker_id": {
+          "title": "Marker Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "time": {
+          "$ref": "#/$defs/TimeValue"
+        }
+      },
+      "required": [
+        "marker_id",
+        "name",
+        "time"
+      ],
+      "title": "Marker",
+      "type": "object"
+    },
+    "MediaAsset": {
+      "additionalProperties": false,
+      "description": "A source media asset independent of any one application's Media ID.",
+      "properties": {
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "audio_channels": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Channels"
+        },
+        "audio_sample_rate": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Sample Rate"
+        },
+        "duration_ns": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ns"
+        },
+        "frame_rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timebase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "media_type": {
+          "default": "unknown",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "original_paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Original Paths",
+          "type": "array"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "proxy_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proxy Of"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size Bytes"
+        },
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "required": [
+        "asset_id",
+        "uri"
+      ],
+      "title": "MediaAsset",
+      "type": "object"
+    },
+    "MediaRepresentation": {
+      "additionalProperties": false,
+      "description": "A concrete representation of an asset (original, proxy, rendered shot).",
+      "properties": {
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "duration_ns": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ns"
+        },
+        "frame_rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timebase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "kind": {
+          "default": "original",
+          "enum": [
+            "original",
+            "proxy",
+            "spherical",
+            "rendered_shot",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "representation_id": {
+          "title": "Representation Id",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "required": [
+        "representation_id",
+        "asset_id",
+        "uri"
+      ],
+      "title": "MediaRepresentation",
+      "type": "object"
+    },
+    "MergeConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "base_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Value"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "ours_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ours Value"
+        },
+        "resolution": {
+          "default": "UNRESOLVED",
+          "enum": [
+            "UNRESOLVED",
+            "OURS",
+            "THEIRS"
+          ],
+          "title": "Resolution",
+          "type": "string"
+        },
+        "theirs_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Theirs Value"
+        }
+      },
+      "required": [
+        "object_id",
+        "field"
+      ],
+      "title": "MergeConflict",
+      "type": "object"
+    },
+    "NestedItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_type": {
+          "const": "nested",
+          "default": "nested",
+          "title": "Item Type",
+          "type": "string"
+        },
+        "name": {
+          "default": "Nested Timeline",
+          "title": "Name",
+          "type": "string"
+        },
+        "nested_id": {
+          "title": "Nested Id",
+          "type": "string"
+        },
+        "record_range": {
+          "$ref": "#/$defs/TimeRange"
+        },
+        "timeline": {
+          "$ref": "#/$defs/Timeline"
+        }
+      },
+      "required": [
+        "record_range",
+        "nested_id",
+        "timeline"
+      ],
+      "title": "NestedItem",
+      "type": "object"
+    },
+    "ObjectIdentity": {
+      "additionalProperties": false,
+      "description": "Permanent identity mapping between native objects and UEP objects.\n\nNames and paths are not identity.  Reused media, renamed clips and repeated\nreferences require a stable mapping table.",
+      "properties": {
+        "object_type": {
+          "title": "Object Type",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_application": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Application"
+        },
+        "source_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Object Id"
+        },
+        "target_application": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Application"
+        },
+        "target_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Object Id"
+        },
+        "uep_id": {
+          "title": "Uep Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uep_id",
+        "object_type"
+      ],
+      "title": "ObjectIdentity",
+      "type": "object"
+    },
+    "OpaquePayload": {
+      "additionalProperties": false,
+      "description": "Unknown native data preserved by reference.\n\n``raw_payload_ref`` points at a sidecar file inside the interop package.\nThe engine never claims to understand a payload with ``support_status``\nother than EXACT/APPROXIMATED.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "effect_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effect Id"
+        },
+        "media_type": {
+          "default": "application/octet-stream",
+          "title": "Media Type",
+          "type": "string"
+        },
+        "node_type": {
+          "title": "Node Type",
+          "type": "string"
+        },
+        "payload_id": {
+          "title": "Payload Id",
+          "type": "string"
+        },
+        "raw_data": {
+          "anyOf": [
+            {
+              "format": "binary",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Data"
+        },
+        "raw_payload_ref": {
+          "title": "Raw Payload Ref",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "support_status": {
+          "$ref": "#/$defs/MappingStatus",
+          "default": "UNKNOWN"
+        },
+        "vendor": {
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload_id",
+        "node_type",
+        "vendor",
+        "raw_payload_ref",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "OpaquePayload",
+      "type": "object"
+    },
+    "ProjectIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "UNKNOWN"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "native_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Format"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "source_application": {
+          "default": "unknown",
+          "title": "Source Application",
+          "type": "string"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        }
+      },
+      "required": [
+        "project_id",
+        "name"
+      ],
+      "title": "ProjectIdentity",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where one canonical object came from and how strongly it is known.",
+      "properties": {
+        "adapter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adapter"
+        },
+        "evidence": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "UNKNOWN"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform"
+        },
+        "source_application": {
+          "default": "unknown",
+          "title": "Source Application",
+          "type": "string"
+        },
+        "source_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Object Id"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        }
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "SpatialKeyframe": {
+      "additionalProperties": false,
+      "properties": {
+        "hfov_rad": {
+          "exclusiveMaximum": 3.141592653589793,
+          "exclusiveMinimum": 0,
+          "title": "Hfov Rad",
+          "type": "number"
+        },
+        "interpolation": {
+          "default": "slerp",
+          "enum": [
+            "slerp",
+            "linear",
+            "hold"
+          ],
+          "title": "Interpolation",
+          "type": "string"
+        },
+        "media_time_ns": {
+          "minimum": 0,
+          "title": "Media Time Ns",
+          "type": "integer"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Position"
+        },
+        "quaternion_wxyz": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Quaternion Wxyz",
+          "type": "array"
+        }
+      },
+      "required": [
+        "media_time_ns",
+        "quaternion_wxyz",
+        "hfov_rad"
+      ],
+      "title": "SpatialKeyframe",
+      "type": "object"
+    },
+    "SpeedMap": {
+      "additionalProperties": false,
+      "description": "Constant speed plus optional variable-speed curve.",
+      "properties": {
+        "preserve_pitch": {
+          "default": true,
+          "title": "Preserve Pitch",
+          "type": "boolean"
+        },
+        "reverse": {
+          "default": false,
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/SpeedSegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "speed_den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Speed Den",
+          "type": "integer"
+        },
+        "speed_num": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Speed Num",
+          "type": "integer"
+        },
+        "time_remap": {
+          "items": {
+            "$ref": "#/$defs/TimeRemapPoint"
+          },
+          "title": "Time Remap",
+          "type": "array"
+        }
+      },
+      "title": "SpeedMap",
+      "type": "object"
+    },
+    "SpeedSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "record_range_ns": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Record Range Ns",
+          "type": "array"
+        },
+        "reverse": {
+          "default": false,
+          "title": "Reverse",
+          "type": "boolean"
+        },
+        "speed_den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Speed Den",
+          "type": "integer"
+        },
+        "speed_num": {
+          "exclusiveMinimum": 0,
+          "title": "Speed Num",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "record_range_ns",
+        "speed_num"
+      ],
+      "title": "SpeedSegment",
+      "type": "object"
+    },
+    "TimeRange": {
+      "additionalProperties": false,
+      "description": "A non-empty half-open range ``[start, start + duration)``.",
+      "properties": {
+        "duration": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "start": {
+          "$ref": "#/$defs/TimeValue"
+        }
+      },
+      "required": [
+        "start",
+        "duration"
+      ],
+      "title": "TimeRange",
+      "type": "object"
+    },
+    "TimeRemapPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "record_time": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "source_time": {
+          "$ref": "#/$defs/TimeValue"
+        }
+      },
+      "required": [
+        "record_time",
+        "source_time"
+      ],
+      "title": "TimeRemapPoint",
+      "type": "object"
+    },
+    "TimeValue": {
+      "additionalProperties": false,
+      "description": "An integer tick count at a rational timebase.",
+      "properties": {
+        "timebase": {
+          "$ref": "#/$defs/Timebase"
+        },
+        "value": {
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "TimeValue",
+      "type": "object"
+    },
+    "Timebase": {
+      "additionalProperties": false,
+      "description": "Ticks per second expressed as an exact rational number.",
+      "properties": {
+        "den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Den",
+          "type": "integer"
+        },
+        "num": {
+          "exclusiveMinimum": 0,
+          "title": "Num",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "num"
+      ],
+      "title": "Timebase",
+      "type": "object"
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "frame_rate": {
+          "$ref": "#/$defs/Timebase"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "timeline_id": {
+          "title": "Timeline Id",
+          "type": "string"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/Track"
+          },
+          "title": "Tracks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "timeline_id",
+        "name"
+      ],
+      "title": "Timeline",
+      "type": "object"
+    },
+    "Track": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "index": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "clip": "#/$defs/ClipItem",
+                "gap": "#/$defs/GapItem",
+                "nested": "#/$defs/NestedItem",
+                "transition": "#/$defs/TransitionItem"
+              },
+              "propertyName": "item_type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ClipItem"
+              },
+              {
+                "$ref": "#/$defs/GapItem"
+              },
+              {
+                "$ref": "#/$defs/TransitionItem"
+              },
+              {
+                "$ref": "#/$defs/NestedItem"
+              }
+            ]
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "default": "video",
+          "enum": [
+            "video",
+            "audio",
+            "subtitle",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "track_id": {
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "name"
+      ],
+      "title": "Track",
+      "type": "object"
+    },
+    "Transform": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_x": {
+          "default": 0.0,
+          "title": "Anchor X",
+          "type": "number"
+        },
+        "anchor_y": {
+          "default": 0.0,
+          "title": "Anchor Y",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "position_x": {
+          "default": 0.0,
+          "title": "Position X",
+          "type": "number"
+        },
+        "position_y": {
+          "default": 0.0,
+          "title": "Position Y",
+          "type": "number"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "scale_x": {
+          "default": 1.0,
+          "title": "Scale X",
+          "type": "number"
+        },
+        "scale_y": {
+          "default": 1.0,
+          "title": "Scale Y",
+          "type": "number"
+        }
+      },
+      "title": "Transform",
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "alignment": {
+          "default": "center",
+          "enum": [
+            "center",
+            "start",
+            "end"
+          ],
+          "title": "Alignment",
+          "type": "string"
+        },
+        "duration": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "opaque_payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpaquePayload"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "transition_id": {
+          "title": "Transition Id",
+          "type": "string"
+        },
+        "transition_type": {
+          "default": "unknown",
+          "title": "Transition Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transition_id",
+        "name",
+        "duration"
+      ],
+      "title": "Transition",
+      "type": "object"
+    },
+    "TransitionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_type": {
+          "const": "transition",
+          "default": "transition",
+          "title": "Item Type",
+          "type": "string"
+        },
+        "record_range": {
+          "$ref": "#/$defs/TimeRange"
+        },
+        "transition": {
+          "$ref": "#/$defs/Transition"
+        }
+      },
+      "required": [
+        "record_range",
+        "transition"
+      ],
+      "title": "TransitionItem",
+      "type": "object"
+    },
+    "VendorExtension": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "title": "Document",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "UNKNOWN"
+        },
+        "namespace": {
+          "title": "Namespace",
+          "type": "string"
+        },
+        "opaque_payloads": {
+          "items": {
+            "$ref": "#/$defs/OpaquePayload"
+          },
+          "title": "Opaque Payloads",
+          "type": "array"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "vendor": {
+          "title": "Vendor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "vendor",
+        "document"
+      ],
+      "title": "VendorExtension",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "applied_from_ours": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Applied From Ours",
+      "type": "array"
+    },
+    "applied_from_theirs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Applied From Theirs",
+      "type": "array"
+    },
+    "base_project_id": {
+      "title": "Base Project Id",
+      "type": "string"
+    },
+    "conflicts": {
+      "items": {
+        "$ref": "#/$defs/MergeConflict"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "merged_project": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CanonicalProject"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "ours_project_id": {
+      "title": "Ours Project Id",
+      "type": "string"
+    },
+    "schema": {
+      "default": "uep.three-way-merge/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "status": {
+      "default": "CONFLICT",
+      "enum": [
+        "MERGED",
+        "CONFLICT"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "strategy": {
+      "default": "manual",
+      "enum": [
+        "manual",
+        "prefer_ours",
+        "prefer_theirs"
+      ],
+      "title": "Strategy",
+      "type": "string"
+    },
+    "theirs_project_id": {
+      "title": "Theirs Project Id",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "base_project_id",
+    "ours_project_id",
+    "theirs_project_id"
+  ],
+  "title": "MergeResult",
+  "type": "object"
+}

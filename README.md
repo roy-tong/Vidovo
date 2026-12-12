@@ -13,7 +13,7 @@
 
 ---
 
-Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.8.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
+Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.11.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [X @elliwoodtong](https://x.com/elliwoodtong) · [OVO Discord](https://discord.gg/UqrM8MCXb)
@@ -32,7 +32,7 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
 
 ```bash
-pip install vidovo==1.10.0
+pip install vidovo==1.11.0
 vidovo version
 ```
 
@@ -141,6 +141,38 @@ export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
 ```
 
 先检查回读报告，再使用 `--apply`。支持基于现有 Shot ID 的删除、移动和裁剪；无法映射的新增剪辑会报告冲突。重新取景会创建新的相机和 RenderRecipe 身份，不修改其他镜头。
+
+## 工程互操作（Interop）
+
+`uep project` / `vidovo project` 提供六层剪辑工程互操作：Forensics、Codec、Native Adapter、UEP Canonical Model、Translation 和 Validation。默认严格损失策略；`APPROXIMATED`、`BAKED`、`DROPPED` 必须显式允许。加密或受保护工程返回 `BLOCKED`，不提供解密或绕过访问控制。
+
+```bash
+# 识别工程容器、编码、压缩、保护状态与版本
+.venv/bin/uep project inspect ./samples/projects/basic_cut.prproj
+
+# 解析为统一 UEP Canonical Project
+.venv/bin/uep project analyze ./samples/projects/basic_cut.prproj --output ./canonical.json
+
+# 能力矩阵与目标软件支持
+.venv/bin/uep project adapters
+.venv/bin/uep project capabilities premiere
+.venv/bin/uep project matrix
+
+# 跨软件转换（示例：Premiere 工程 → FCP7 XML 包）
+.venv/bin/uep project convert ./samples/projects/basic_cut.prproj \
+  --target premiere --format fcp7_xml --output ./artifacts/interop-package \
+  --allow-approximate
+
+# 验证结构、语义、素材和宿主回执
+.venv/bin/uep project validate ./samples/projects/basic_cut.prproj \
+  ./artifacts/interop-package/project.xml --application fcp7-xml
+
+# 工程差异与回读
+.venv/bin/uep project diff ./source_project ./translated_project
+.venv/bin/uep project readback ./source_project --target premiere --input ./modified.xml
+```
+
+生成工程不等于宿主核验，也不等于编辑验收。`translation-receipt` 中 `host_validation`、`visual_parity` 和 `audio_parity` 在缺少真实证据时保持 `UNCHECKED`。架构与外部 Gate 见 [工程互操作引擎](docs/project-interop-engine.md)，全部源/目标组合见 [转换矩阵](docs/interop-conversion-matrix.md)，完成度审计见 [Readiness Review](docs/interop-readiness-review.md)；契约见 `uep/specs/interchange/`，合成样本见 `uep/fixtures/interchange/`。
 
 ## Codex Skill 与 MCP
 

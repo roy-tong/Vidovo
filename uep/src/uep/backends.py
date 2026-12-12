@@ -33,6 +33,11 @@ def insv_studio_executable() -> Path:
     ]
     for candidate in candidates:
         if candidate and candidate.is_file():
+            # Prefer the native binary over the #!/bin/bash wrapper because macOS SIP
+            # strips DYLD_LIBRARY_PATH when exec'ing /bin/bash.
+            native = candidate.with_name(f"{candidate.name}-real")
+            if native.is_file():
+                return native.resolve()
             return candidate.resolve()
     raise BackendUnavailable(
         "INSV Studio CLI not found; set INSV_STUDIO_CLI to the standalone insv executable"
@@ -60,6 +65,11 @@ def osvtool_executable() -> Path:
     ]
     for candidate in candidates:
         if candidate and candidate.is_file():
+            # Prefer the native binary over the #!/bin/bash wrapper because macOS SIP
+            # strips DYLD_LIBRARY_PATH when exec'ing /bin/bash.
+            native = candidate.with_name(f"{candidate.name}-real")
+            if native.is_file():
+                return native.resolve()
             return candidate.resolve()
     raise BackendUnavailable(
         "osvtool not found; build OpenOSV or set OSVTOOL_CLI to the executable"
@@ -187,7 +197,10 @@ def render_insv_dynamic(
 def _openosv_environment() -> dict:
     env = _ffmpeg_environment()
     root = _workspace_root()
+    cellar = root / "third_party" / "homebrew" / "Cellar"
+    cellar_libs = sorted(cellar.glob("*/*/lib")) if cellar.is_dir() else []
     candidates = [
+        *cellar_libs,
         root / "third_party" / "homebrew" / "lib",
         root / "third_party" / "homebrew" / "ffmpeg" / "lib",
         root / "artifacts" / "toolchain" / "ffmpeg" / "lib",

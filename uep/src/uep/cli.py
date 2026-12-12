@@ -17,6 +17,10 @@ from uep.validation import _load_recipe_for_shot, _path_from_uri, validate_proje
 
 app = typer.Typer(help="Universal Editing Protocol runtime", no_args_is_help=True)
 
+from uep.interchange.cli import build_project_app  # noqa: E402
+
+app.add_typer(build_project_app(), name="project")
+
 
 def _inspect_file(path: Path) -> dict:
     suffix = path.suffix.lower()

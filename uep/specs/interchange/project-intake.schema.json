@@ -1,0 +1,285 @@
+{
+  "$defs": {
+    "Capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "can_inspect": {
+          "default": true,
+          "title": "Can Inspect",
+          "type": "boolean"
+        },
+        "can_decode": {
+          "default": false,
+          "title": "Can Decode",
+          "type": "boolean"
+        },
+        "can_parse": {
+          "default": false,
+          "title": "Can Parse",
+          "type": "boolean"
+        },
+        "can_write": {
+          "default": false,
+          "title": "Can Write",
+          "type": "boolean"
+        }
+      },
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "Detection": {
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "default": "unknown",
+          "title": "Application",
+          "type": "string"
+        },
+        "format": {
+          "default": "unknown",
+          "title": "Format",
+          "type": "string"
+        },
+        "container": {
+          "default": "unknown",
+          "title": "Container",
+          "type": "string"
+        },
+        "compression": {
+          "default": "unknown",
+          "title": "Compression",
+          "type": "string"
+        },
+        "encoding": {
+          "default": "unknown",
+          "title": "Encoding",
+          "type": "string"
+        },
+        "protection_status": {
+          "$ref": "#/$defs/ProtectionStatus",
+          "default": "UNKNOWN"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform"
+        },
+        "confidence": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "title": "Detection",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "finding": {
+          "title": "Finding",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "UNKNOWN"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "finding",
+        "value"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "EvidenceLevel": {
+      "description": "How strongly a format conclusion is supported by evidence.",
+      "enum": [
+        "CONFIRMED",
+        "OBSERVED",
+        "INFERRED",
+        "UNKNOWN"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    },
+    "FileFingerprint": {
+      "additionalProperties": false,
+      "properties": {
+        "relative_path": {
+          "title": "Relative Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "relative_path",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "FileFingerprint",
+      "type": "object"
+    },
+    "ProtectionStatus": {
+      "description": "Protection state of a project payload.\n\nEncoding and compression are not encryption.  ``ENCRYPTED_CONFIRMED`` is\nreserved for payloads with positive cryptographic evidence.",
+      "enum": [
+        "PLAIN",
+        "ENCODED",
+        "COMPRESSED",
+        "ENCRYPTED_CONFIRMED",
+        "PROTECTED_CONTAINER",
+        "UNKNOWN"
+      ],
+      "title": "ProtectionStatus",
+      "type": "string"
+    },
+    "SourceFingerprint": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "is_directory": {
+          "default": false,
+          "title": "Is Directory",
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/FileFingerprint"
+          },
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "SourceFingerprint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Standardized result of L1 project forensics.\n\n``detection`` describes the outermost payload.  ``inner`` describes the\nfirst decoded payload when the outer container is compressed or archived.",
+  "properties": {
+    "schema": {
+      "const": "uep.project-intake/1",
+      "default": "uep.project-intake/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceFingerprint"
+    },
+    "detection": {
+      "$ref": "#/$defs/Detection"
+    },
+    "capabilities": {
+      "$ref": "#/$defs/Capabilities"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "sample_files": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sample Files",
+      "type": "array"
+    },
+    "inner": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Detection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "archive_entries": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Archive Entries",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source",
+    "detection"
+  ],
+  "title": "ProjectIntakeReport",
+  "type": "object"
+}

@@ -288,6 +288,10 @@ def finalize_delivery(
 
 
 def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> dict:
+    if job.mode == "interop":
+        from agent360.project_interop.runtime_bridge import execute_interop_job
+
+        return execute_interop_job(job, workspace, cancelled, report)
     if job.mode == "edit":
         from agent360.edit_pipeline import execute_spatial_edit
 

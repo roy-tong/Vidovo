@@ -1,3 +1,4 @@
+import json
 import os
 import time
 from pathlib import Path
@@ -6,7 +7,7 @@ from typing import Optional
 from mcp.server.fastmcp import FastMCP
 
 from agent360.jobs import OutputTarget, ResourceBudget
-from agent360.runtime import create_job_service
+from agent360.runtime import create_job_service, default_runtime_root
 from uep.ingest import discover_media
 
 mcp = FastMCP("360 Editing Agent")
@@ -16,7 +17,7 @@ _service = None
 def _service_instance():
     global _service
     if _service is None:
-        root = Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime"))
+        root = default_runtime_root()
         _service = create_job_service(root)
     return _service
 
@@ -151,6 +152,226 @@ def reframe_shot(project_path: str, shot_id: str, camera: dict) -> dict[str, obj
         shot_id,
         VirtualCamera.model_validate(camera),
     )
+
+
+@mcp.tool()
+def inspect_project(
+    path: str,
+    relink_search_roots: Optional[list[str]] = None,
+) -> dict[str, object]:
+    """Fingerprint and classify a project file or directory; optionally run multi-level media relink."""
+    from agent360.project_interop import workflows
+
+    if relink_search_roots is not None:
+        return workflows.relink_media(path, search_roots=relink_search_roots)
+    return workflows.inspect_project(path)
+
+
+@mcp.tool()
+def analyze_project(path: str, output: Optional[str] = None) -> dict[str, object]:
+    """Parse a project into the canonical UEP project model."""
+    from agent360.project_interop import workflows
+
+    return workflows.analyze_project(path, output)
+
+
+@mcp.tool()
+def get_project_capabilities(application: Optional[str] = None) -> list[dict]:
+    """Return the adapter and feature capability matrix."""
+    from agent360.project_interop import workflows
+
+    return workflows.get_project_capabilities(application)
+
+
+@mcp.tool()
+def convert_project(
+    source: str,
+    target: str,
+    output_directory: str,
+    options: Optional[dict] = None,
+    plan_only: bool = False,
+) -> dict[str, object]:
+    """Translate a project into a target application project (or preview/resolve conflicts when plan_only=True)."""
+    from agent360.project_interop import workflows
+
+    if plan_only:
+        opts = dict(options or {})
+        return workflows.resolve_translation_conflicts(
+            source,
+            target,
+            target_format=opts.get("target_format"),
+            allow_approximate=bool(opts.get("allow_approximate", False)),
+            allow_bake=bool(opts.get("allow_bake", False)),
+            allow_drop=bool(opts.get("allow_drop", False)),
+        )
+    return workflows.convert_project(source, target, output_directory, options)
+
+
+@mcp.tool()
+def validate_translation(
+    source: str,
+    target_path: str,
+    application: Optional[str] = None,
+    host_evidence_path: Optional[str] = None,
+    visual_reference: Optional[str] = None,
+    visual_candidate: Optional[str] = None,
+    audio_reference: Optional[str] = None,
+    audio_candidate: Optional[str] = None,
+) -> dict[str, object]:
+    """Validate a translated project against its source with explicit evidence."""
+    from agent360.project_interop import workflows
+
+    return workflows.validate_translation(
+        source,
+        target_path,
+        application,
+        host_evidence_path=host_evidence_path,
+        visual_reference=visual_reference,
+        visual_candidate=visual_candidate,
+        audio_reference=audio_reference,
+        audio_candidate=audio_candidate,
+    )
+
+
+@mcp.tool()
+def readback_interop_project(
+    source: str,
+    target: str,
+    input_path: str,
+    apply: bool = False,
+    ours_path: Optional[str] = None,
+    merge_strategy: str = "manual",
+    merge_output: Optional[str] = None,
+) -> dict[str, object]:
+    """Read back host edits as a structural diff, or run three-way merge when ours_path is supplied."""
+    from agent360.project_interop import workflows
+
+    if ours_path is not None:
+        return workflows.merge_projects(
+            source,
+            ours_path,
+            input_path,
+            strategy=merge_strategy,
+            output=merge_output,
+        )
+    return workflows.readback_project(source, target, input_path, apply)
+
+
+@mcp.tool()
+def diff_projects(
+    source: str,
+    target_path: str,
+    mode: str = "canonical",
+    ignore_volatile: bool = True,
+) -> dict[str, object]:
+    """Structural diff between two projects (or L1 REA file diff when mode='rea')."""
+    from agent360.project_interop import workflows
+
+    if mode == "rea":
+        return workflows.rea_diff_files(source, target_path, ignore_volatile=ignore_volatile)
+    return workflows.diff_projects(source, target_path)
+
+
+@mcp.tool()
+def get_translation_receipt(path: str) -> dict[str, object]:
+    """Read a translation receipt from a package directory or JSON file."""
+    from agent360.project_interop import workflows
+
+    return workflows.get_translation_receipt(path)
+
+
+@mcp.tool()
+def submit_project_conversion(
+    source: str,
+    target: str,
+    output_directory: str,
+    options: Optional[dict] = None,
+    wait: bool = False,
+) -> dict[str, object]:
+    """Submit a durable project conversion job into the unified JobService runtime."""
+    from agent360.project_interop.runtime_bridge import interop_job_from_manifest
+    from uep.interchange.pipeline import ConversionOptions
+
+    payload = dict(options or {})
+    payload.setdefault("target_application", target)
+    validated = ConversionOptions.model_validate(payload)
+    service = _service_instance()
+    manifest = service.submit_interop(
+        source,
+        target,
+        output_directory,
+        validated.model_dump(mode="json", by_alias=True),
+        wait=wait,
+    )
+    snap = service.store.snapshot(manifest.job_id)
+    return interop_job_from_manifest(
+        manifest, revision=int(snap["revision"]) if snap else 1
+    ).model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def get_project_conversion(job_id: str, task_result: bool = False) -> dict[str, object]:
+    from agent360.project_interop.runtime_bridge import interop_job_from_manifest
+
+    service = _service_instance()
+    manifest = service.get_job(job_id)
+    if task_result:
+        return manifest.task_result()
+    snap = service.store.snapshot(manifest.job_id)
+    return interop_job_from_manifest(
+        manifest, revision=int(snap["revision"]) if snap else 1
+    ).model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def cancel_project_conversion(job_id: str) -> dict[str, object]:
+    from agent360.project_interop.runtime_bridge import interop_job_from_manifest
+
+    service = _service_instance()
+    manifest = service.cancel_job(job_id)
+    snap = service.store.snapshot(manifest.job_id)
+    return interop_job_from_manifest(
+        manifest, revision=int(snap["revision"]) if snap else 1
+    ).model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def recover_project_conversion(job_id: str, action: str = "auto") -> dict[str, object]:
+    from agent360.project_interop.runtime_bridge import interop_job_from_manifest
+
+    service = _service_instance()
+    service.recover_job(job_id, action)
+    manifest = service.get_job(job_id)
+    snap = service.store.snapshot(manifest.job_id)
+    return interop_job_from_manifest(
+        manifest, revision=int(snap["revision"]) if snap else 1
+    ).model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def list_project_conversions(limit: int = 100) -> list[dict]:
+    from agent360.project_interop.runtime_bridge import interop_job_from_manifest
+
+    service = _service_instance()
+    out = []
+    for manifest in service.list_jobs(mode="interop", limit=limit):
+        snap = service.store.snapshot(manifest.job_id)
+        out.append(
+            interop_job_from_manifest(
+                manifest, revision=int(snap["revision"]) if snap else 1
+            ).model_dump(mode="json", by_alias=True)
+        )
+    return out
+
+
+@mcp.tool()
+def get_project_conversion_receipt(job_id: str) -> dict[str, object]:
+    service = _service_instance()
+    manifest = service.get_job(job_id)
+    receipt_path = manifest.stage_refs.get("receipt_path")
+    if not receipt_path:
+        raise ValueError(f"job {job_id} has no receipt")
+    return json.loads(Path(receipt_path).read_text(encoding="utf-8"))
 
 
 def instrument_tool_calls(server, telemetry) -> None:

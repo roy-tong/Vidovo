@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "ReaDiffChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "before": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before"
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "removed",
+            "changed",
+            "byte_range"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ],
+      "title": "ReaDiffChange",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "after_path": {
+      "title": "After Path",
+      "type": "string"
+    },
+    "after_sha256": {
+      "title": "After Sha256",
+      "type": "string"
+    },
+    "after_size_bytes": {
+      "title": "After Size Bytes",
+      "type": "integer"
+    },
+    "before_path": {
+      "title": "Before Path",
+      "type": "string"
+    },
+    "before_sha256": {
+      "title": "Before Sha256",
+      "type": "string"
+    },
+    "before_size_bytes": {
+      "title": "Before Size Bytes",
+      "type": "integer"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/ReaDiffChange"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "filtered_volatile_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Filtered Volatile Paths",
+      "type": "array"
+    },
+    "identical": {
+      "default": false,
+      "title": "Identical",
+      "type": "boolean"
+    },
+    "mode": {
+      "enum": [
+        "binary",
+        "json",
+        "xml",
+        "sqlite",
+        "zip"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "schema": {
+      "const": "uep.rea-diff/1",
+      "default": "uep.rea-diff/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "mode",
+    "before_path",
+    "after_path",
+    "before_sha256",
+    "after_sha256",
+    "before_size_bytes",
+    "after_size_bytes"
+  ],
+  "title": "ReaDiffReport",
+  "type": "object"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "org.ovolab.uep.premiere.bridge",
+  "name": "UEP Premiere Interop Bridge",
+  "version": "1.0.0",
+  "main": "index.js",
+  "manifestVersion": 5,
+  "host": [
+    {
+      "app": "premierepro",
+      "minVersion": "25.0.0"
+    }
+  ],
+  "entrypoints": [
+    {
+      "type": "command",
+      "id": "uepVerifyRoundtrip",
+      "label": {
+        "default": "UEP: Verify Interop Roundtrip"
+      }
+    }
+  ],
+  "requiredPermissions": {
+    "localFileSystem": "fullAccess"
+  }
+}

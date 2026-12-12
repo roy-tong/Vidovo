@@ -46,7 +46,7 @@ class JobManifest(JobModel):
         default="agent360.job-manifest/1", alias="schema"
     )
     job_id: str
-    mode: Literal["discovery", "edit"] = "edit"
+    mode: Literal["discovery", "edit", "interop"] = "edit"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     source_directory: str
     task: str
@@ -85,8 +85,15 @@ class JobManifest(JobModel):
                   "description": "重新读取任务状态。", "requires_user": False}
         if self.status == "DELIVERED":
             status = "partial_result" if completed or evidence else "waiting_external"
-            detail = ("候选镜头已交付，采用结果待记录。" if self.mode == "discovery"
-                      else "工程交付已结束，成片质量和采用结果待验收。")
+            detail = (
+                "候选镜头已交付，采用结果待记录。"
+                if self.mode == "discovery"
+                else (
+                    "工程互操作转换已交付，宿主打开与编辑验收待完成。"
+                    if self.mode == "interop"
+                    else "工程交付已结束，成片质量和采用结果待验收。"
+                )
+            )
             action = {"kind": "instruction", "description": detail, "requires_user": True}
             missing.append({"code": "business_acceptance_pending", "detail": detail,
                             "scope": scope, "blocking": True})

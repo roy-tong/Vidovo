@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.10">
+  <resources>
+    <format id="r1" name="FFVideoFormat1080p24" frameDuration="100/2400s" width="1920" height="1080"/>
+    <asset id="a1" name="Shot A" src="file:///fixtures/media/shot_a.mp4" duration="240/24s" hasVideo="1" videoSources="1"/>
+    <asset id="a2" name="Shot B" src="file:///fixtures/media/shot_b.mp4" duration="240/24s" hasVideo="1" videoSources="1"/>
+  </resources>
+  <library><event name="Interop Samples"><project name="Basic Cut">
+    <sequence format="r1" duration="240/24s" tcStart="0s"><spine>
+      <clip name="Shot A" offset="0s" duration="120/24s" start="0s"><video ref="a1" offset="0s" duration="120/24s"/></clip>
+      <clip name="Shot B" offset="120/24s" duration="120/24s" start="0s"><video ref="a2" offset="0s" duration="120/24s"/></clip>
+    </spine></sequence>
+  </project></event></library>
+</fcpxml>

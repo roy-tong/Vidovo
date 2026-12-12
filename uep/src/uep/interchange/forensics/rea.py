@@ -1,0 +1,51 @@
+"""L1 REA reverse-engineering analysis facade (Spec Section 4.2 & 4.3)."""
+
+from uep.interchange.forensics.rea_diff import (
+    ReaDiffChange,
+    ReaDiffReport,
+    diff_binary,
+    diff_files,
+    diff_json,
+    diff_sqlite,
+    diff_xml,
+)
+from uep.interchange.forensics.rea_inspect import (
+    ContainerInspection,
+    DirectorySnapshot,
+    ExtractedSchemaReport,
+    ObjectGraphEdge,
+    ObjectGraphNode,
+    ObjectReferenceGraph,
+    SchemaFieldSpec,
+    SnapshotDelta,
+    capture_snapshot,
+    diff_snapshots,
+    extract_object_graph,
+    extract_schema,
+    inspect_container,
+    watch_project_changes,
+)
+
+__all__ = [
+    "ContainerInspection",
+    "DirectorySnapshot",
+    "ExtractedSchemaReport",
+    "ObjectGraphEdge",
+    "ObjectGraphNode",
+    "ObjectReferenceGraph",
+    "ReaDiffChange",
+    "ReaDiffReport",
+    "SchemaFieldSpec",
+    "SnapshotDelta",
+    "capture_snapshot",
+    "diff_binary",
+    "diff_files",
+    "diff_json",
+    "diff_snapshots",
+    "diff_sqlite",
+    "diff_xml",
+    "extract_object_graph",
+    "extract_schema",
+    "inspect_container",
+    "watch_project_changes",
+]

@@ -573,3 +573,118 @@ time.sleep(60)
     assert service.get_job(job_id).status == "DELIVERED"
     assert partial.read_bytes() == b"partial-render"
     service.close()
+
+
+def test_cancel_from_another_process_is_seen_by_the_runner(tmp_path):
+    import threading
+
+    started = threading.Event()
+    observed = {}
+
+    def executor(job, workspace, cancelled, report):
+        started.set()
+        deadline = time.monotonic() + 8
+        while not cancelled() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        observed["cancelled"] = cancelled()
+        return {"status": "PARTIAL", "artifacts": []}
+
+    service = JobService(tmp_path / "runtime", executor)
+    job = service.submit("/tmp/source", "test")
+    assert started.wait(5)
+    script = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from agent360.runtime import JobService\n"
+        "service = JobService(Path(sys.argv[1]), lambda *a: {'status': 'PARTIAL'})\n"
+        "service.cancel_job(sys.argv[2])\n"
+        "service.close()\n"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src") + os.pathsep + env.get(
+        "PYTHONPATH", "")
+    completed = subprocess.run([sys.executable, "-c", script, str(tmp_path / "runtime"), job.job_id],
+                               capture_output=True, text=True, env=env, timeout=20)
+    assert completed.returncode == 0, completed.stderr
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        current = service.get_job(job.job_id)
+        if current.status == "CANCELLED":
+            break
+        time.sleep(0.05)
+    service.close()
+    assert observed.get("cancelled") is True
+    assert service.get_job(job.job_id).status == "CANCELLED"
+
+
+def test_executor_cannot_complete_a_job_with_an_unknown_status(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "FAILED"}
+
+    service = JobService(tmp_path / "runtime", executor)
+    job = service.submit("/tmp/source", "test")
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        current = service.get_job(job.job_id)
+        if current.status in ("DELIVERED", "PARTIAL", "FAILED"):
+            break
+        time.sleep(0.02)
+    service.close()
+    assert service.get_job(job.job_id).status == "FAILED"
+    assert "invalid result status" in (service.get_job(job.job_id).error or "")
+
+
+def test_unknown_executor_status_is_not_mapped_to_delivered(tmp_path):
+    def executor(job, workspace, cancelled, report):
+        return {"status": "TELEPORTED"}
+
+    service = JobService(tmp_path / "runtime", executor)
+    job = service.submit("/tmp/source", "test")
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        current = service.get_job(job.job_id)
+        if current.status in ("DELIVERED", "PARTIAL", "FAILED"):
+            break
+        time.sleep(0.02)
+    service.close()
+    assert service.get_job(job.job_id).status == "FAILED"
+
+
+def test_cas_conflict_preserves_manifest_on_disk(tmp_path):
+    from agent360.job_store import JobConflict
+
+    service = _service(tmp_path)
+    job = _persist_job(service.storage_root, tmp_path, job_id="job_cas", status="QUEUED")
+    service.store.upsert(job.job_id, status="QUEUED", cancel_requested=False,
+                         current_stage="QUEUED", progress=0.0)
+    # Bump revision to 2 in store.
+    service.store.upsert(job.job_id, status="RUNNING", cancel_requested=False,
+                         current_stage="INSPECT", progress=0.1)
+    stale = JobManifest.model_validate_json(
+        (service.storage_root / job.job_id / "job.json").read_text(encoding="utf-8"))
+    stale.status = "DELIVERED"
+    with pytest.raises(JobConflict):
+        service._write(stale, expected_revision=1)
+    on_disk = JobManifest.model_validate_json(
+        (service.storage_root / job.job_id / "job.json").read_text(encoding="utf-8"))
+    assert on_disk.status == "QUEUED"
+    service.close()
+
+
+def test_lease_reclaims_when_pid_start_marker_differs(tmp_path):
+    service = _service(tmp_path)
+    job = _persist_job(service.storage_root, tmp_path, job_id="job_pid_reuse", status="RUNNING")
+    service.store.upsert(job.job_id, status="RUNNING", cancel_requested=False,
+                         current_stage="RENDER", progress=0.5)
+    # Simulate an old process holding the lease with current PID but stale start marker.
+    acquired = service.store.acquire_lease(
+        job.job_id, owner="stale-runner", pid=os.getpid(),
+        start_marker="Thu Jan  1 00:00:00 1970", ttl_seconds=600.0)
+    assert acquired is True
+    # A new runner with the real start marker must be able to reclaim despite PID collision.
+    reclaimed = service.store.acquire_lease(
+        job.job_id, owner="fresh-runner", pid=os.getpid(),
+        start_marker=service._process_start_marker(os.getpid()), ttl_seconds=600.0)
+    assert reclaimed is True
+    assert service.store.lease_owner(job.job_id)["owner"] == "fresh-runner"
+    service.close()

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xmeml>
+<xmeml version="5">
+  <sequence id="sequence-basic-cut">
+    <name>Basic Cut</name><duration>240</duration>
+    <rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate>
+    <media>
+      <video>
+        <format><samplecharacteristics><width>1920</width><height>1080</height><rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate></samplecharacteristics></format>
+        <track>
+          <clipitem id="clip-shot-a"><name>Shot A</name><enabled>TRUE</enabled><duration>120</duration>
+            <rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate><start>0</start><end>120</end><in>0</in><out>120</out>
+            <file id="file-shot-a"><name>shot_a.mp4</name><pathurl>file:///fixtures/media/shot_a.mp4</pathurl><duration>240</duration>
+              <rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate><media><video><samplecharacteristics><width>1920</width><height>1080</height></samplecharacteristics></video></media></file>
+          </clipitem>
+          <clipitem id="clip-shot-b"><name>Shot B</name><enabled>TRUE</enabled><duration>120</duration>
+            <rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate><start>120</start><end>240</end><in>0</in><out>120</out>
+            <file id="file-shot-b"><name>shot_b.mp4</name><pathurl>file:///fixtures/media/shot_b.mp4</pathurl><duration>240</duration>
+              <rate><timebase>24</timebase><ntsc>FALSE</ntsc></rate><media><video><samplecharacteristics><width>1920</width><height>1080</height></samplecharacteristics></video></media></file>
+          </clipitem>
+        </track>
+      </video>
+    </media>
+  </sequence>
+</xmeml>

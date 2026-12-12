@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vidovo"
-version = "1.10.0"
+version = "1.11.0"
 description = "AI spatial cinematography and editing runtime with UEP, Spatial Graph, MCP and NLE interoperability"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-telemetry = ["ovo-lab>=0.17.0"]
+telemetry = ["ovo-lab>=1.0.0"]
 test = ["pytest>=8,<9"]
 
 [project.scripts]

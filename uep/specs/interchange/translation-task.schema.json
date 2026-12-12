@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "LossPolicy": {
+      "enum": [
+        "strict",
+        "allow_approximate",
+        "allow_bake",
+        "allow_drop",
+        "permissive"
+      ],
+      "title": "LossPolicy",
+      "type": "string"
+    },
+    "TaskSource": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "application": {
+          "default": "unknown",
+          "title": "Application",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "TaskSource",
+      "type": "object"
+    },
+    "TaskTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "title": "Application",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format"
+        }
+      },
+      "required": [
+        "application"
+      ],
+      "title": "TaskTarget",
+      "type": "object"
+    },
+    "TaskValidation": {
+      "additionalProperties": false,
+      "properties": {
+        "structural_roundtrip": {
+          "default": true,
+          "title": "Structural Roundtrip",
+          "type": "boolean"
+        },
+        "host_open": {
+          "default": true,
+          "title": "Host Open",
+          "type": "boolean"
+        },
+        "host_reopen": {
+          "default": true,
+          "title": "Host Reopen",
+          "type": "boolean"
+        },
+        "visual_parity": {
+          "default": true,
+          "title": "Visual Parity",
+          "type": "boolean"
+        }
+      },
+      "title": "TaskValidation",
+      "type": "object"
+    },
+    "TranslationOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "loss_policy": {
+          "$ref": "#/$defs/LossPolicy",
+          "default": "strict"
+        },
+        "allow_approximate": {
+          "default": false,
+          "title": "Allow Approximate",
+          "type": "boolean"
+        },
+        "allow_bake": {
+          "default": false,
+          "title": "Allow Bake",
+          "type": "boolean"
+        },
+        "allow_drop": {
+          "default": false,
+          "title": "Allow Drop",
+          "type": "boolean"
+        },
+        "preserve_effects": {
+          "default": true,
+          "title": "Preserve Effects",
+          "type": "boolean"
+        },
+        "preserve_keyframes": {
+          "default": true,
+          "title": "Preserve Keyframes",
+          "type": "boolean"
+        },
+        "preserve_audio": {
+          "default": true,
+          "title": "Preserve Audio",
+          "type": "boolean"
+        },
+        "preserve_vendor_metadata": {
+          "default": true,
+          "title": "Preserve Vendor Metadata",
+          "type": "boolean"
+        },
+        "media_policy": {
+          "default": "relink",
+          "enum": [
+            "relink",
+            "copy",
+            "reference"
+          ],
+          "title": "Media Policy",
+          "type": "string"
+        },
+        "visual_parity": {
+          "default": true,
+          "title": "Visual Parity",
+          "type": "boolean"
+        },
+        "host_verification": {
+          "default": true,
+          "title": "Host Verification",
+          "type": "boolean"
+        }
+      },
+      "title": "TranslationOptions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "uep.translation-task/1",
+      "default": "uep.translation-task/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/TaskSource"
+    },
+    "target": {
+      "$ref": "#/$defs/TaskTarget"
+    },
+    "options": {
+      "$ref": "#/$defs/TranslationOptions"
+    },
+    "validation": {
+      "$ref": "#/$defs/TaskValidation"
+    }
+  },
+  "required": [
+    "source",
+    "target"
+  ],
+  "title": "TranslationTask",
+  "type": "object"
+}

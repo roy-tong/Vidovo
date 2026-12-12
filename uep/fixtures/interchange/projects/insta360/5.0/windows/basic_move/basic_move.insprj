@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "project": {
+    "name": "Pano Move",
+    "fps": 30,
+    "duration": 5000000
+  },
+  "media": {
+    "path": "/fixtures/media/pano.mp4",
+    "width": 5760,
+    "height": 2880,
+    "duration": 5000000
+  },
+  "view": {
+    "id": "camera-1",
+    "name": "Virtual Camera",
+    "keyframes": [
+      {
+        "time": 0,
+        "yaw": 0.0,
+        "pitch": 0.0,
+        "roll": 0.0,
+        "fov": 90.0
+      },
+      {
+        "time": 2500000,
+        "yaw": 45.0,
+        "pitch": -10.0,
+        "roll": 0.0,
+        "fov": 75.0
+      }
+    ]
+  },
+  "stitch": {
+    "mode": "dynamic"
+  },
+  "speed": {
+    "mode": "constant",
+    "value": 1.0
+  }
+}

@@ -1,0 +1,317 @@
+{
+  "$defs": {
+    "GateStatus": {
+      "description": "Validation gate result.\n\n``UNCHECKED`` is a first-class result: an untested gate must never be\nreported as passing.",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNCHECKED",
+        "EXPIRED"
+      ],
+      "title": "GateStatus",
+      "type": "string"
+    },
+    "MappingCount": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "default": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "exact": {
+          "default": 0,
+          "title": "Exact",
+          "type": "integer"
+        },
+        "approximated": {
+          "default": 0,
+          "title": "Approximated",
+          "type": "integer"
+        },
+        "baked": {
+          "default": 0,
+          "title": "Baked",
+          "type": "integer"
+        },
+        "preserved_opaque": {
+          "default": 0,
+          "title": "Preserved Opaque",
+          "type": "integer"
+        },
+        "dropped": {
+          "default": 0,
+          "title": "Dropped",
+          "type": "integer"
+        },
+        "blocked": {
+          "default": 0,
+          "title": "Blocked",
+          "type": "integer"
+        },
+        "unknown": {
+          "default": 0,
+          "title": "Unknown",
+          "type": "integer"
+        }
+      },
+      "title": "MappingCount",
+      "type": "object"
+    },
+    "MappingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "effects": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "keyframes": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "transitions": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "media": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "spatial": {
+          "$ref": "#/$defs/MappingCount"
+        },
+        "null_mappings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Null Mappings",
+          "type": "array"
+        }
+      },
+      "title": "MappingSummary",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "title": "Application",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        }
+      },
+      "required": [
+        "application"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "TargetRef": {
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "title": "Application",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        }
+      },
+      "required": [
+        "application",
+        "format"
+      ],
+      "title": "TargetRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "uep.translation-receipt/1",
+      "default": "uep.translation-receipt/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "receipt_id": {
+      "title": "Receipt Id",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "target": {
+      "$ref": "#/$defs/TargetRef"
+    },
+    "mapping": {
+      "$ref": "#/$defs/MappingSummary"
+    },
+    "media_relink": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "structural_validation": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "semantic_validation": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "host_validation": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "visual_parity": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "audio_parity": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "overall": {
+      "default": "PARTIAL",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ],
+      "title": "Overall",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "translation_plan_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Translation Plan Sha256"
+    },
+    "canonical_project_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Canonical Project Sha256"
+    },
+    "receipt_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Receipt Sha256"
+    }
+  },
+  "required": [
+    "receipt_id",
+    "created_at",
+    "source",
+    "target"
+  ],
+  "title": "InteropTranslationReceipt",
+  "type": "object"
+}

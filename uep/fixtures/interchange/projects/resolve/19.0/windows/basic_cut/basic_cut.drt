@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Resolve Version="19.0">
+  <Timeline>
+    <Name>Basic Cut</Name>
+    <FrameRate>24</FrameRate><Start>0</Start><Duration>240</Duration>
+    <VideoTrack><Name>V1</Name>
+      <Clip><Name>Shot A</Name><Start>0</Start><End>120</End><SourceStart>0</SourceStart><SourceDuration>120</SourceDuration><MediaPath>/fixtures/media/shot_a.mp4</MediaPath></Clip>
+      <Clip><Name>Shot B</Name><Start>120</Start><End>240</End><SourceStart>0</SourceStart><SourceDuration>120</SourceDuration><MediaPath>/fixtures/media/shot_b.mp4</MediaPath></Clip>
+    </VideoTrack>
+    <AudioTrack><Name>A1</Name>
+      <Clip><Name>Music</Name><Start>0</Start><End>240</End><SourceStart>0</SourceStart><SourceDuration>240</SourceDuration><MediaPath>/fixtures/media/music.wav</MediaPath></Clip>
+    </AudioTrack>
+  </Timeline>
+</Resolve>

@@ -24,10 +24,47 @@ from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
 from agent360 import camera_profiles
-from agent360.runtime import create_job_service
+from agent360.runtime import create_job_service, default_runtime_root
 from agent360.jobs import OutputTarget
 
 app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
+
+try:  # interchange is optional until the paired uep release is installed
+    from uep.interchange.cli import build_project_app  # noqa: E402
+except ImportError:  # pragma: no cover - older installed uep
+    _vidovo_project_app = None
+else:
+    _vidovo_project_app = build_project_app()
+    from agent360.project_interop.jobs_cli import job_app as interop_job_app  # noqa: E402
+
+    _vidovo_project_app.add_typer(interop_job_app, name="job")
+    app.add_typer(_vidovo_project_app, name="project")
+
+EXIT_CODES = {
+    "DELIVERED": 0,
+    "PARTIAL": 2,
+    "FAILED": 1,
+    "BLOCKED": 1,
+    "CANCELLED": 3,
+    "INTERRUPTED": 1,
+    "RUNNING": 1,
+    "QUEUED": 1,
+}
+
+
+def exit_code_for_status(status: str, *, allow_partial: bool = False) -> int:
+    """Machine-readable task outcome; PARTIAL is not success by default."""
+    if status == "DELIVERED":
+        return 0
+    if status == "PARTIAL" and allow_partial:
+        return 0
+    return EXIT_CODES.get(str(status), 1)
+
+
+def exit_for_status(status: str, *, allow_partial: bool = False) -> None:
+    code = exit_code_for_status(status, allow_partial=allow_partial)
+    if code:
+        raise typer.Exit(code=code)
 
 
 @app.command("inspect")
@@ -36,7 +73,7 @@ def inspect_command(path: Path = typer.Argument(..., exists=True)) -> None:
 
 
 def _job_service():
-    return create_job_service(Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime")))
+    return create_job_service(default_runtime_root())
 
 
 @app.command("edit")
@@ -75,6 +112,9 @@ def edit_command(
     camera_profile: Optional[str] = typer.Option(
         None, "--camera-profile",
         help="Saved profile name or a JSON profile path."),
+    allow_partial: bool = typer.Option(
+        False, "--allow-partial",
+        help="Treat a PARTIAL delivery as success (exit 0); the default is exit 2."),
 ) -> None:
     service = _job_service()
     normalized_mode = mode.strip().lower()
@@ -123,8 +163,7 @@ def edit_command(
             break
         time.sleep(0.5)
     typer.echo(current.model_dump_json(by_alias=True, indent=2))
-    if current.status in ("FAILED", "BLOCKED"):
-        raise typer.Exit(code=1)
+    exit_for_status(current.status, allow_partial=allow_partial)
 
 
 @app.command("job")
@@ -167,8 +206,7 @@ def repair_shots_command(job_id: str, shot_ids: Optional[list[str]] = typer.Argu
     except (ValueError, KeyError) as exc:
         raise typer.BadParameter(str(exc))
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
-    if result["status"] != "DELIVERED":
-        raise typer.Exit(code=1)
+    exit_for_status(result["status"])
 
 
 @app.command("artifact")
@@ -279,7 +317,7 @@ def serve_command(
     if allow_remote and wildcard and not public_hosts:
         typer.echo("wildcard --host requires --public-host", err=True)
         raise typer.Exit(code=2)
-    runtime_root = Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime"))
+    runtime_root = default_runtime_root()
     try:
         serve(
             host,
@@ -303,7 +341,7 @@ def version_command() -> None:
 def doctor_command() -> None:
     from agent360.diagnostics import doctor_report
 
-    report = doctor_report(Path(os.environ.get("AGENT360_RUNTIME_DIR", ".agent-runtime")))
+    report = doctor_report(default_runtime_root())
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
     if report["status"] == "BLOCKED":
         raise typer.Exit(code=1)

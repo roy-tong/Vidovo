@@ -1,0 +1,97 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "frame_count": {
+      "default": 0,
+      "title": "Frame Count",
+      "type": "integer"
+    },
+    "handle_after_ns": {
+      "default": 0,
+      "title": "Handle After Ns",
+      "type": "integer"
+    },
+    "handle_before_ns": {
+      "default": 0,
+      "title": "Handle Before Ns",
+      "type": "integer"
+    },
+    "note": {
+      "default": "E1 baking requires a local equirectangular source; missing or proprietary raw sources stay UNCHECKED",
+      "title": "Note",
+      "type": "string"
+    },
+    "output_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Path"
+    },
+    "output_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Sha256"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "render_recipe_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Render Recipe Sha256"
+    },
+    "schema": {
+      "default": "uep.e1-bake-request/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source_uri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Uri"
+    },
+    "status": {
+      "default": "UNCHECKED",
+      "title": "Status",
+      "type": "string"
+    },
+    "trajectory_id": {
+      "title": "Trajectory Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "trajectory_id"
+  ],
+  "title": "E1BakeRequest",
+  "type": "object"
+}

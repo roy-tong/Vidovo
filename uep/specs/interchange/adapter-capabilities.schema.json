@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "EvidenceLevel": {
+      "description": "How strongly a format conclusion is supported by evidence.",
+      "enum": [
+        "CONFIRMED",
+        "OBSERVED",
+        "INFERRED",
+        "UNKNOWN"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "uep.adapter-capabilities/1",
+      "default": "uep.adapter-capabilities/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "application": {
+      "title": "Application",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "formats": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Formats",
+      "type": "array"
+    },
+    "versions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Versions",
+      "type": "array"
+    },
+    "reads": {
+      "default": false,
+      "title": "Reads",
+      "type": "boolean"
+    },
+    "writes": {
+      "default": false,
+      "title": "Writes",
+      "type": "boolean"
+    },
+    "native_read": {
+      "default": false,
+      "title": "Native Read",
+      "type": "boolean"
+    },
+    "native_write": {
+      "default": false,
+      "title": "Native Write",
+      "type": "boolean"
+    },
+    "host_bridge": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Host Bridge"
+    },
+    "feature_support": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Feature Support",
+      "type": "object"
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceLevel",
+      "default": "UNKNOWN"
+    },
+    "platforms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
+    },
+    "status": {
+      "default": "UNAVAILABLE",
+      "enum": [
+        "AVAILABLE",
+        "EXPERIMENTAL",
+        "UNAVAILABLE",
+        "BLOCKED",
+        "RESEARCH_ONLY"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "application",
+    "display_name"
+  ],
+  "title": "AdapterCapabilities",
+  "type": "object"
+}

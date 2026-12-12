@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "GateStatus": {
+      "description": "Validation gate result.\n\n``UNCHECKED`` is a first-class result: an untested gate must never be\nreported as passing.",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNCHECKED",
+        "EXPIRED"
+      ],
+      "title": "GateStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "default": "uep.host-evidence/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "application": {
+      "title": "Application",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version"
+    },
+    "platform": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Platform"
+    },
+    "operation": {
+      "enum": [
+        "import",
+        "open",
+        "save",
+        "reopen",
+        "export",
+        "roundtrip",
+        "visual",
+        "audio"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/GateStatus",
+      "default": "UNCHECKED"
+    },
+    "artifacts": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    },
+    "observed_at": {
+      "title": "Observed At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "application",
+    "operation"
+  ],
+  "title": "HostEvidence",
+  "type": "object"
+}

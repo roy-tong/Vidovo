@@ -1,0 +1,178 @@
+{
+  "draft_id": "jianying-basic-cut",
+  "draft_name": "Basic Cut",
+  "version": 360000,
+  "duration": 10000000,
+  "fps": 30,
+  "app_source": "lv",
+  "canvas_config": {
+    "width": 1920,
+    "height": 1080,
+    "ratio": "16:9"
+  },
+  "materials": {
+    "videos": [
+      {
+        "id": "video-a",
+        "type": "video",
+        "path": "/fixtures/media/shot_a.mp4",
+        "duration": 8000000,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "material_name": "Shot A"
+      },
+      {
+        "id": "video-b",
+        "type": "video",
+        "path": "/fixtures/media/shot_b.mp4",
+        "duration": 8000000,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "material_name": "Shot B"
+      }
+    ],
+    "audios": [
+      {
+        "id": "audio-music",
+        "type": "audio",
+        "path": "/fixtures/media/music.wav",
+        "duration": 10000000,
+        "material_name": "Music"
+      }
+    ],
+    "texts": [
+      {
+        "id": "text-title",
+        "type": "text",
+        "content": {
+          "text": "Basic Cut"
+        },
+        "material_name": "Title"
+      }
+    ],
+    "transitions": [
+      {
+        "id": "transition-cross",
+        "type": "transition",
+        "name": "Cross Dissolve",
+        "duration": 500000
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "id": "track-v1",
+      "type": "video",
+      "name": "V1",
+      "segments": [
+        {
+          "id": "seg-a",
+          "material_id": "video-a",
+          "target_timerange": {
+            "start": 0,
+            "duration": 4000000
+          },
+          "source_timerange": {
+            "start": 0,
+            "duration": 4000000
+          },
+          "speed": 1.0,
+          "volume": 1.0,
+          "visible": true,
+          "clip": {
+            "transform": {
+              "x": 10,
+              "y": -5,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 0
+            }
+          },
+          "common_keyframes": [
+            {
+              "property_type": "PositionX",
+              "keyframe_list": [
+                {
+                  "time_offset": 0,
+                  "values": [
+                    10
+                  ]
+                },
+                {
+                  "time_offset": 4000000,
+                  "values": [
+                    30
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seg-b",
+          "material_id": "video-b",
+          "target_timerange": {
+            "start": 4000000,
+            "duration": 4000000
+          },
+          "source_timerange": {
+            "start": 0,
+            "duration": 4000000
+          },
+          "speed": 1.0,
+          "volume": 1.0,
+          "visible": true,
+          "extra_material_refs": [
+            "transition-cross"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "track-a1",
+      "type": "audio",
+      "name": "A1",
+      "segments": [
+        {
+          "id": "seg-music",
+          "material_id": "audio-music",
+          "target_timerange": {
+            "start": 0,
+            "duration": 8000000
+          },
+          "source_timerange": {
+            "start": 0,
+            "duration": 8000000
+          },
+          "speed": 1.0,
+          "volume": 0.8,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "track-t1",
+      "type": "text",
+      "name": "T1",
+      "segments": [
+        {
+          "id": "seg-title",
+          "material_id": "text-title",
+          "target_timerange": {
+            "start": 0,
+            "duration": 2000000
+          },
+          "source_timerange": {
+            "start": 0,
+            "duration": 2000000
+          },
+          "speed": 1.0,
+          "volume": 1.0,
+          "visible": true
+        }
+      ]
+    }
+  ]
+}

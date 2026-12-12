@@ -1,0 +1,247 @@
+{
+  "schema": "uep.interop-samples/1",
+  "description": "Synthetic cross-application project samples. No original footage; no host verification is implied.",
+  "samples": [
+    {
+      "sample_id": "premiere-26.3-windows-empty",
+      "application": "premiere",
+      "version": "26.3",
+      "platform": "windows",
+      "sample_type": "empty",
+      "path": "projects/premiere/26.3/windows/empty/empty.prproj",
+      "sha256": "979a25e511f0a960636bf45904d53bfab160203eeb901fd0912f374a9faff8e2",
+      "size_bytes": 101,
+      "steps": [
+        "create empty project",
+        "save"
+      ],
+      "known_operations": [
+        "create empty project",
+        "save"
+      ],
+      "expected": {
+        "application": "premiere",
+        "tracks": 0,
+        "clips": 0
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "premiere-26.3-windows-basic-cut",
+      "application": "premiere",
+      "version": "26.3",
+      "platform": "windows",
+      "sample_type": "basic_cut",
+      "path": "projects/premiere/26.3/windows/basic_cut/basic_cut.prproj",
+      "sha256": "f662c2c52999fcf648a6d9630ce25480a4a07b7bd9aa7cdbd1c4f3932222b7ef",
+      "size_bytes": 629,
+      "steps": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add transform",
+        "add keyframes"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add transform",
+        "add keyframes"
+      ],
+      "expected": {
+        "application": "premiere",
+        "tracks": 2,
+        "clips": 3
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "resolve-19.0-windows-basic-cut",
+      "application": "resolve",
+      "version": "19.0",
+      "platform": "windows",
+      "sample_type": "basic_cut",
+      "path": "projects/resolve/19.0/windows/basic_cut/basic_cut.drt",
+      "sha256": "8fbfd2bd725cc5f0978a50db4117e5c45b15302bfb2f54e6df7e2d3e1c5d1c8e",
+      "size_bytes": 845,
+      "steps": [
+        "import two clips",
+        "cut",
+        "add audio"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut",
+        "add audio"
+      ],
+      "expected": {
+        "application": "resolve",
+        "tracks": 2,
+        "clips": 3
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "jianying-11.4-windows-basic-cut",
+      "application": "jianying",
+      "version": "11.4",
+      "platform": "windows",
+      "sample_type": "basic_cut",
+      "path": "projects/jianying/11.4/windows/basic_cut/draft_content.json",
+      "sha256": "ab9d642e68926ad0043fdfeb1a9f4e68d11858e3ce47e153c4242a33e28e29e1",
+      "size_bytes": 3859,
+      "steps": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add text",
+        "add transition",
+        "add keyframes"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add text",
+        "add transition",
+        "add keyframes"
+      ],
+      "expected": {
+        "application": "jianying",
+        "tracks": 3,
+        "clips": 4
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "capcut-5.0-windows-basic-cut",
+      "application": "capcut",
+      "version": "5.0",
+      "platform": "windows",
+      "sample_type": "basic_cut",
+      "path": "projects/capcut/5.0/windows/basic_cut/draft_content.json",
+      "sha256": "95aba4c85fd853968c85f49a07b0896f7b62e736c85ce955224833dbbd251224",
+      "size_bytes": 3892,
+      "steps": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add text",
+        "add transition"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut",
+        "add audio",
+        "add text",
+        "add transition"
+      ],
+      "expected": {
+        "application": "capcut",
+        "tracks": 3,
+        "clips": 4
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "insta360-5.0-windows-basic-move",
+      "application": "insta360",
+      "version": "5.0",
+      "platform": "windows",
+      "sample_type": "basic_move",
+      "path": "projects/insta360/5.0/windows/basic_move/basic_move.insprj",
+      "sha256": "a8c71a9120464a657664b505cda89292d6cd29ad6187091e1965df7a5949be0c",
+      "size_bytes": 667,
+      "steps": [
+        "import spherical clip",
+        "add camera keyframes",
+        "change FOV"
+      ],
+      "known_operations": [
+        "import spherical clip",
+        "add camera keyframes",
+        "change FOV"
+      ],
+      "expected": {
+        "application": "insta360",
+        "tracks": 1,
+        "clips": 1,
+        "spatial_keyframes": 2
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "fcp7-legacy-basic-cut",
+      "application": "fcp7-xml",
+      "version": "5",
+      "platform": "any",
+      "sample_type": "basic_cut",
+      "path": "projects/fcp7/legacy/basic_cut/basic_cut.xml",
+      "sha256": "85b1e304fedb779f5abecc1a2d2708af4b8036e0eda9ef5875fcc4e1b13a1a28",
+      "size_bytes": 1652,
+      "steps": [
+        "import two clips",
+        "cut"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut"
+      ],
+      "expected": {
+        "application": "fcp7-xml",
+        "tracks": 1,
+        "clips": 2
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "fcpxml-1.10-basic-cut",
+      "application": "final-cut",
+      "version": "1.10",
+      "platform": "macOS",
+      "sample_type": "basic_cut",
+      "path": "projects/fcpxml/1.10/basic_cut/basic_cut.fcpxml",
+      "sha256": "814c204681f67a2571d322773c00ecabe83fa6efa2e2cfba9b697270ade3f1fe",
+      "size_bytes": 913,
+      "steps": [
+        "import two clips",
+        "cut"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut"
+      ],
+      "expected": {
+        "application": "final-cut",
+        "tracks": 1,
+        "clips": 2
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    },
+    {
+      "sample_id": "otio-0.18-basic-cut",
+      "application": "otio",
+      "version": "0.18",
+      "platform": "any",
+      "sample_type": "basic_cut",
+      "path": "projects/otio/0.18/basic_cut/basic_cut.otio",
+      "sha256": "f914bf09070989bd52258e4373e9e18ac57262a385ac839afe8b344f2cf8af43",
+      "size_bytes": 5040,
+      "steps": [
+        "import two clips",
+        "cut"
+      ],
+      "known_operations": [
+        "import two clips",
+        "cut"
+      ],
+      "expected": {
+        "application": "otio",
+        "tracks": 1,
+        "clips": 2
+      },
+      "authorization": "Synthetic fixture created by the Vidovo test suite. No original footage. Do not treat as host verification."
+    }
+  ]
+}

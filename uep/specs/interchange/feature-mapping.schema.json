@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "uep.feature-mapping/1",
+  "type": "object",
+  "additionalProperties": {
+    "type": "string",
+    "enum": [
+      "EXACT",
+      "APPROXIMATED",
+      "BAKED",
+      "PRESERVED_OPAQUE",
+      "DROPPED",
+      "BLOCKED",
+      "UNKNOWN"
+    ]
+  }
+}

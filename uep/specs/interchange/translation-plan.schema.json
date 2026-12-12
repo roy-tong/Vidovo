@@ -1,0 +1,478 @@
+{
+  "$defs": {
+    "EvidenceLevel": {
+      "description": "How strongly a format conclusion is supported by evidence.",
+      "enum": [
+        "CONFIRMED",
+        "OBSERVED",
+        "INFERRED",
+        "UNKNOWN"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    },
+    "FeatureSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "default": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "exact": {
+          "default": 0,
+          "title": "Exact",
+          "type": "integer"
+        },
+        "approximated": {
+          "default": 0,
+          "title": "Approximated",
+          "type": "integer"
+        },
+        "baked": {
+          "default": 0,
+          "title": "Baked",
+          "type": "integer"
+        },
+        "preserved_opaque": {
+          "default": 0,
+          "title": "Preserved Opaque",
+          "type": "integer"
+        },
+        "dropped": {
+          "default": 0,
+          "title": "Dropped",
+          "type": "integer"
+        },
+        "blocked": {
+          "default": 0,
+          "title": "Blocked",
+          "type": "integer"
+        },
+        "unknown": {
+          "default": 0,
+          "title": "Unknown",
+          "type": "integer"
+        }
+      },
+      "title": "FeatureSummary",
+      "type": "object"
+    },
+    "LossPolicy": {
+      "enum": [
+        "strict",
+        "allow_approximate",
+        "allow_bake",
+        "allow_drop",
+        "permissive"
+      ],
+      "title": "LossPolicy",
+      "type": "string"
+    },
+    "MappingStatus": {
+      "description": "Outcome of translating one editing feature.",
+      "enum": [
+        "EXACT",
+        "APPROXIMATED",
+        "BAKED",
+        "PRESERVED_OPAQUE",
+        "DROPPED",
+        "BLOCKED",
+        "UNKNOWN"
+      ],
+      "title": "MappingStatus",
+      "type": "string"
+    },
+    "ProjectIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "source_application": {
+          "default": "unknown",
+          "title": "Source Application",
+          "type": "string"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform"
+        },
+        "native_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Format"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "evidence": {
+          "$ref": "#/$defs/EvidenceLevel",
+          "default": "UNKNOWN"
+        }
+      },
+      "required": [
+        "project_id",
+        "name"
+      ],
+      "title": "ProjectIdentity",
+      "type": "object"
+    },
+    "TargetIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "application": {
+          "title": "Application",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform"
+        }
+      },
+      "required": [
+        "application",
+        "format"
+      ],
+      "title": "TargetIdentity",
+      "type": "object"
+    },
+    "TranslationConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Id"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "severity": {
+          "default": "BLOCKER",
+          "title": "Severity",
+          "type": "string"
+        },
+        "resolution_options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Resolution Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "feature",
+        "message"
+      ],
+      "title": "TranslationConflict",
+      "type": "object"
+    },
+    "TranslationDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Object Id"
+        },
+        "source_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Value"
+        },
+        "target_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Value"
+        },
+        "status": {
+          "$ref": "#/$defs/MappingStatus",
+          "default": "UNKNOWN"
+        },
+        "allowed": {
+          "default": false,
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "resolution_options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Resolution Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "feature"
+      ],
+      "title": "TranslationDecision",
+      "type": "object"
+    },
+    "TranslationOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "loss_policy": {
+          "$ref": "#/$defs/LossPolicy",
+          "default": "strict"
+        },
+        "allow_approximate": {
+          "default": false,
+          "title": "Allow Approximate",
+          "type": "boolean"
+        },
+        "allow_bake": {
+          "default": false,
+          "title": "Allow Bake",
+          "type": "boolean"
+        },
+        "allow_drop": {
+          "default": false,
+          "title": "Allow Drop",
+          "type": "boolean"
+        },
+        "preserve_effects": {
+          "default": true,
+          "title": "Preserve Effects",
+          "type": "boolean"
+        },
+        "preserve_keyframes": {
+          "default": true,
+          "title": "Preserve Keyframes",
+          "type": "boolean"
+        },
+        "preserve_audio": {
+          "default": true,
+          "title": "Preserve Audio",
+          "type": "boolean"
+        },
+        "preserve_vendor_metadata": {
+          "default": true,
+          "title": "Preserve Vendor Metadata",
+          "type": "boolean"
+        },
+        "media_policy": {
+          "default": "relink",
+          "enum": [
+            "relink",
+            "copy",
+            "reference"
+          ],
+          "title": "Media Policy",
+          "type": "string"
+        },
+        "visual_parity": {
+          "default": true,
+          "title": "Visual Parity",
+          "type": "boolean"
+        },
+        "host_verification": {
+          "default": true,
+          "title": "Host Verification",
+          "type": "boolean"
+        }
+      },
+      "title": "TranslationOptions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "default": "uep.translation-plan/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/ProjectIdentity"
+    },
+    "target": {
+      "$ref": "#/$defs/TargetIdentity"
+    },
+    "options": {
+      "$ref": "#/$defs/TranslationOptions"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/TranslationDecision"
+      },
+      "title": "Decisions",
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "$ref": "#/$defs/TranslationConflict"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "can_proceed": {
+      "default": false,
+      "title": "Can Proceed",
+      "type": "boolean"
+    },
+    "feature_summary": {
+      "$ref": "#/$defs/FeatureSummary"
+    },
+    "plan_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plan Sha256"
+    }
+  },
+  "required": [
+    "plan_id",
+    "created_at",
+    "source",
+    "target"
+  ],
+  "title": "TranslationPlan",
+  "type": "object"
+}

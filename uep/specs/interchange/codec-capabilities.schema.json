@@ -1,0 +1,79 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "uep.codec-capabilities/1",
+      "default": "uep.codec-capabilities/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "reads": {
+      "title": "Reads",
+      "type": "boolean"
+    },
+    "writes": {
+      "title": "Writes",
+      "type": "boolean"
+    },
+    "containers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Containers",
+      "type": "array"
+    },
+    "versions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Versions",
+      "type": "array"
+    },
+    "platforms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
+    },
+    "authorization_required": {
+      "default": false,
+      "title": "Authorization Required",
+      "type": "boolean"
+    },
+    "status": {
+      "default": "AVAILABLE",
+      "enum": [
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "BLOCKED",
+        "EXPERIMENTAL"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "display_name",
+    "reads",
+    "writes"
+  ],
+  "title": "CodecCapabilities",
+  "type": "object"
+}

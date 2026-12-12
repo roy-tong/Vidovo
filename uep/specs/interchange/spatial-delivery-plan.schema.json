@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "SpatialDeliveryLevel": {
+      "enum": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "title": "SpatialDeliveryLevel",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "baked_count": {
+      "default": 0,
+      "title": "Baked Count",
+      "type": "integer"
+    },
+    "level": {
+      "$ref": "#/$defs/SpatialDeliveryLevel"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "requires_bake": {
+      "default": false,
+      "title": "Requires Bake",
+      "type": "boolean"
+    },
+    "schema": {
+      "default": "uep.spatial-delivery-plan/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "target_application": {
+      "title": "Target Application",
+      "type": "string"
+    },
+    "trajectory_count": {
+      "default": 0,
+      "title": "Trajectory Count",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "level",
+    "target_application"
+  ],
+  "title": "SpatialDeliveryPlan",
+  "type": "object"
+}

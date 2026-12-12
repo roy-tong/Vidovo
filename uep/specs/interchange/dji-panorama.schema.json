@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "uep.dji-panorama/1",
+  "description": "Documented DJI panoramic media + spatial metadata handoff. This is not a native DJI Studio/Mimo project file.",
+  "type": "object",
+  "required": ["schema", "version", "project", "media", "projection", "view"],
+  "properties": {
+    "schema": {"const": "uep.dji-panorama/1"},
+    "version": {"type": "string"},
+    "id": {"type": "string"},
+    "clip_name": {"type": "string"},
+    "project": {
+      "type": "object",
+      "required": ["name", "fps", "duration"],
+      "properties": {
+        "name": {"type": "string"},
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "duration": {"type": "integer", "minimum": 0}
+      }
+    },
+    "media": {
+      "type": "object",
+      "required": ["path", "duration"],
+      "properties": {
+        "path": {"type": "string"},
+        "width": {"type": ["integer", "null"]},
+        "height": {"type": ["integer", "null"]},
+        "duration": {"type": "integer", "minimum": 0},
+        "media_type": {"type": "string"}
+      }
+    },
+    "projection": {"const": "equirectangular"},
+    "view": {
+      "type": "object",
+      "required": ["keyframes"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["time", "quaternion_wxyz", "fov"],
+            "properties": {
+              "time": {"type": "integer", "minimum": 0},
+              "quaternion_wxyz": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {"type": "number"}
+              },
+              "fov": {"type": "number", "exclusiveMinimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "stitch": {"type": "object"},
+    "speed": {
+      "type": "object",
+      "properties": {
+        "mode": {"type": "string"},
+        "value": {"type": "number", "exclusiveMinimum": 0}
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from agent360 import __version__
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget, ResourceBudget
-from agent360.runtime import create_job_service
+from agent360.runtime import create_job_service, default_runtime_root
 
 LOGGER = logging.getLogger(__name__)
 
@@ -192,7 +192,7 @@ def create_server(
 def serve(
     host: str = "127.0.0.1",
     port: int = 8765,
-    runtime_root: Path = Path(".agent-runtime"),
+    runtime_root: Optional[Path] = None,
     service: Any = None,
     allow_remote: bool = False,
     auth_token: Optional[str] = None,
@@ -201,7 +201,7 @@ def serve(
     server = create_server(
         host,
         port,
-        runtime_root,
+        runtime_root or default_runtime_root(),
         service=service,
         allow_remote=allow_remote,
         auth_token=auth_token,

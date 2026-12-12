@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
+import sys
 import threading
 import uuid
 from collections import Counter
@@ -12,9 +14,31 @@ from pathlib import Path
 from typing import Callable, Dict, Optional
 
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget, ResourceBudget, submit_edit_job
+from agent360.job_store import JobConflict, JobStore, RESULT_STATUSES, job_lock
 from agent360 import telemetry as ovo_telemetry
 
 JobExecutor = Callable[[JobManifest, Path, Callable[[], bool], Callable[[str, float], None]], dict]
+
+
+def default_runtime_root(workspace: Optional[Path] = None) -> Path:
+    """Stable user-level runtime root, partitioned by workspace.
+
+    ``AGENT360_RUNTIME_DIR`` still wins. The fallback no longer depends on the
+    process working directory: Codex, MCP hosts and CLI runs from different
+    directories see the same job store for the same workspace.
+    """
+    override = os.environ.get("AGENT360_RUNTIME_DIR")
+    if override:
+        return Path(override).expanduser()
+    if os.name == "nt":  # pragma: no cover - exercised on Windows CI
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    elif sys.platform == "darwin":  # pragma: no cover - platform-specific
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    workspace = (workspace or Path.cwd()).resolve()
+    digest = hashlib.sha256(str(workspace).encode("utf-8")).hexdigest()[:16]
+    return base / "ovo" / "vidovo" / "workspaces" / digest
 
 
 class JobService:
@@ -24,7 +48,9 @@ class JobService:
         self.executor = executor
         self.pool = ThreadPoolExecutor(max_workers=workers)
         self._jobs: Dict[str, JobManifest] = {}
+        self._revisions: Dict[str, int] = {}
         self._lock = threading.Lock()
+        self.store = JobStore(self.storage_root)
         self._recover_stale_running()
 
     def _job_directory(self, job_id: str) -> Path:
@@ -78,6 +104,11 @@ class JobService:
                     (directory / "job.json").read_text(encoding="utf-8"))
             except Exception:
                 continue
+            if self.store.snapshot(job.job_id) is None:
+                self.store.seed_from_manifest(
+                    job.job_id, status=job.status,
+                    cancel_requested=job.cancel_requested,
+                    current_stage=job.current_stage, progress=job.progress)
             if job.status != "RUNNING":
                 continue
             runner = directory / "runner.json"
@@ -96,14 +127,12 @@ class JobService:
             job.status = "INTERRUPTED"
             job.current_stage = "INTERRUPTED"
             job.error = "process_interrupted: the owning process exited while the job was RUNNING"
-            directory.joinpath("job.json").write_text(
-                job.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+            self._write(job, expected_revision=self.store.snapshot(job.job_id)["revision"]
+                        if self.store.snapshot(job.job_id) else None)
             try:
                 runner.unlink()
             except FileNotFoundError:
                 pass
-            with self._lock:
-                self._jobs[job.job_id] = job
             ovo_telemetry.emit(
                 "job.interrupted", task_id=job.job_id, run_id=job.job_id,
                 status="blocked", error_code="process_interrupted",
@@ -111,9 +140,23 @@ class JobService:
                 details={"mode": job.mode, "stage_id": job.current_stage.lower(),
                          "reason_code": "process_interrupted"})
 
-    def _write(self, job: JobManifest) -> None:
+    def _write(self, job: JobManifest, *, expected_revision: Optional[int] = None) -> None:
         directory = self._job_directory(job.job_id)
         directory.mkdir(parents=True, exist_ok=True)
+        with job_lock(directory):
+            self._write_locked(job, expected_revision=expected_revision)
+
+    def _write_locked(self, job: JobManifest, *,
+                      expected_revision: Optional[int] = None) -> None:
+        directory = self._job_directory(job.job_id)
+        directory.mkdir(parents=True, exist_ok=True)
+        # Validate CAS and advance the SQLite revision before replacing job.json
+        # so a revision conflict never clobbers the on-disk manifest.
+        revision = self.store.upsert(
+            job.job_id, status=job.status,
+            cancel_requested=job.cancel_requested,
+            current_stage=job.current_stage, progress=job.progress,
+            expected_revision=expected_revision)
         target = directory / "job.json"
         temporary = directory / (".job.json.%s.tmp" % uuid.uuid4().hex)
         try:
@@ -138,6 +181,13 @@ class JobService:
                 pass
         with self._lock:
             self._jobs[job.job_id] = job
+            self._revisions[job.job_id] = revision
+
+    def _read_manifest(self, job_id: str) -> JobManifest:
+        path = self._job_path(job_id)
+        if not path.exists():
+            raise KeyError(f"unknown job: {job_id}")
+        return JobManifest.model_validate_json(path.read_text(encoding="utf-8"))
 
     def submit(
         self,
@@ -159,13 +209,75 @@ class JobService:
         self.pool.submit(self._run, job.job_id)
         return job
 
-    def _update(self, job_id: str, **changes) -> None:
-        job = self.get_job(job_id)
-        previous_status = job.status
-        previous_stage = job.current_stage
-        for key, value in changes.items():
-            setattr(job, key, value)
+    def submit_interop(
+        self,
+        source: str,
+        target: str,
+        output_directory: str,
+        options: Optional[Dict[str, object]] = None,
+        *,
+        wait: bool = False,
+    ) -> JobManifest:
+        """Submit a project-interop conversion job into the unified JobService runtime."""
+
+        payload = dict(options or {})
+        payload.setdefault("target_application", target)
+        preferences = {
+            "interop_source": str(source),
+            "interop_target": str(target),
+            "interop_output_directory": str(output_directory),
+            "interop_options_json": json.dumps(payload, ensure_ascii=False),
+        }
+        job = submit_edit_job(
+            str(source),
+            f"convert {Path(source).name} -> {target}",
+            preferences=preferences,
+        )
+        job.mode = "interop"
+        job.stage_refs["workspace"] = str(self._job_directory(job.job_id))
+        job.stage_refs["output_directory"] = str(output_directory)
         self._write(job)
+        ovo_telemetry.emit(
+            "job.submitted", task_id=job.job_id, run_id=job.job_id, status="pending",
+            product_status="queued", product_event="video.job.submitted",
+            details={"mode": job.mode, "stage_id": "queued"})
+        if wait:
+            self._run(job.job_id)
+            return self.get_job(job.job_id)
+        self.pool.submit(self._run, job.job_id)
+        return job
+
+    def list_jobs(self, *, mode: Optional[str] = None, limit: int = 100) -> list[JobManifest]:
+        items: list[JobManifest] = []
+        for directory in sorted(self.storage_root.iterdir()):
+            if not directory.is_dir() or not (directory / "job.json").is_file():
+                continue
+            try:
+                manifest = self.get_job(directory.name)
+            except Exception:
+                continue
+            if mode is not None and manifest.mode != mode:
+                continue
+            items.append(manifest)
+        items.sort(key=lambda item: item.created_at, reverse=True)
+        return items[: max(0, limit)]
+
+    def _update(self, job_id: str, **changes) -> None:
+        directory = self._job_directory(job_id)
+        with job_lock(directory):
+            job = self._read_manifest(job_id)
+            row = self.store.snapshot(job_id)
+            if row is not None:
+                if row["cancel_requested"]:
+                    job.cancel_requested = True
+                if row["status"] == "CANCELLED" and "status" not in changes:
+                    changes["status"] = "CANCELLED"
+                    changes["current_stage"] = "CANCELLED"
+            previous_status = job.status
+            previous_stage = job.current_stage
+            for key, value in changes.items():
+                setattr(job, key, value)
+            self._write_locked(job)
         self._emit_transition(job, previous_status, previous_stage)
 
     def _emit_transition(self, job: JobManifest, previous_status: str,
@@ -247,80 +359,147 @@ class JobService:
                          "phase": "stage", "reason_code": job.status.lower()})
 
     def _run(self, job_id: str) -> None:
-        job = self.get_job(job_id)
-        if job.cancel_requested:
-            self._update(job_id, status="CANCELLED", current_stage="CANCELLED", progress=0)
+        owner = "vidovo:%s:%s" % (os.getpid(), uuid.uuid4().hex)
+        start_marker = self._process_start_marker(os.getpid())
+        if not self.store.acquire_lease(
+                job_id, owner=owner, pid=os.getpid(), start_marker=start_marker):
             return
-        runner = self._runner_path(job_id)
-        runner.parent.mkdir(parents=True, exist_ok=True)
-        pid = os.getpid()
-        runner.write_text(json.dumps({
-            "pid": pid,
-            "process_start": self._process_start_marker(pid),
-            "instance_token": uuid.uuid4().hex,
-            "started_at": datetime.now(timezone.utc).isoformat(),
-        }), encoding="utf-8")
-        attempt_id = ovo_telemetry.new_attempt_id()
-        with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
-            with ovo_telemetry.attempt(attempt_id):
-                self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
-                try:
-                    from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
+        stop = threading.Event()
 
-                    with bind_model_call_budget(model_call_budget_for_job(job)):
-                        result = self.executor(
-                            job,
-                            self._job_directory(job_id),
-                            lambda: self.get_job(job_id).cancel_requested,
-                            lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
-                        )
-                    if self.get_job(job_id).cancel_requested:
-                        self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
+        def heartbeat() -> None:
+            while not stop.wait(60.0):
+                try:
+                    if not self.store.renew_lease(job_id, owner=owner):
                         return
-                    self._update(
-                        job_id,
-                        status="DELIVERED" if result.get("status") != "PARTIAL" else "PARTIAL",
-                        current_stage="DELIVERED",
-                        progress=1,
-                        artifacts=result.get("artifacts", []),
-                        receipt_refs=result.get("receipt_refs", []),
-                        error=result.get("error"),
-                    )
-                except Exception as error:
-                    if self.get_job(job_id).cancel_requested:
-                        self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
-                    else:
-                        self._update(job_id, status="FAILED", current_stage="FAILED", error=str(error))
-                finally:
+                except Exception:  # noqa: BLE001 - a lost lease is handled by the runner
+                    return
+
+        pulse = threading.Thread(target=heartbeat, daemon=True)
+        pulse.start()
+        runner = self._runner_path(job_id)
+        try:
+            job = self.get_job(job_id)
+            if job.cancel_requested or job.status == "CANCELLED":
+                self._update(job_id, status="CANCELLED", current_stage="CANCELLED", progress=0)
+                return
+            runner.parent.mkdir(parents=True, exist_ok=True)
+            temporary = runner.with_suffix(".json.tmp-%s" % uuid.uuid4().hex)
+            try:
+                temporary.write_text(json.dumps({
+                    "pid": os.getpid(),
+                    "process_start": start_marker,
+                    "instance_token": uuid.uuid4().hex,
+                    "lease_owner": owner,
+                    "started_at": datetime.now(timezone.utc).isoformat(),
+                }), encoding="utf-8")
+                os.replace(temporary, runner)
+            finally:
+                try:
+                    temporary.unlink()
+                except FileNotFoundError:
+                    pass
+            attempt_id = ovo_telemetry.new_attempt_id()
+            with ovo_telemetry.bind(task_id=job_id, run_id=job_id):
+                with ovo_telemetry.attempt(attempt_id):
+                    self._update(job_id, status="RUNNING", current_stage="INSPECT", progress=0.05)
                     try:
-                        runner.unlink()
-                    except FileNotFoundError:
-                        pass
+                        from agent360.model_budget import bind_model_call_budget, model_call_budget_for_job
+
+                        with bind_model_call_budget(model_call_budget_for_job(job)):
+                            result = self.executor(
+                                job,
+                                self._job_directory(job_id),
+                                lambda: self.get_job(job_id).cancel_requested,
+                                lambda stage, progress: self._update(job_id, current_stage=stage, progress=progress),
+                            )
+                        if self.get_job(job_id).cancel_requested:
+                            self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
+                            return
+                        result_status = str(result.get("status") or "").upper()
+                        allowed_statuses = (
+                            RESULT_STATUSES | {"BLOCKED", "CANCELLED"}
+                            if job.mode == "interop"
+                            else RESULT_STATUSES
+                        )
+                        if result_status not in allowed_statuses:
+                            raise ValueError(
+                                "executor returned an invalid result status %r; only %s may complete a job"
+                                % (result.get("status"), ", ".join(sorted(RESULT_STATUSES))))
+                        terminal_stage = (
+                            result_status
+                            if result_status in ("BLOCKED", "CANCELLED")
+                            else "DELIVERED"
+                        )
+                        self._update(
+                            job_id,
+                            status=result_status,
+                            current_stage=terminal_stage,
+                            progress=1 if result_status in RESULT_STATUSES else job.progress,
+                            artifacts=result.get("artifacts", []),
+                            receipt_refs=result.get("receipt_refs", []),
+                            stage_refs=dict(job.stage_refs),
+                            error=result.get("error"),
+                        )
+                    except Exception as error:
+                        if self.get_job(job_id).cancel_requested:
+                            self._update(job_id, status="CANCELLED", current_stage="CANCELLED")
+                        else:
+                            self._update(job_id, status="FAILED", current_stage="FAILED",
+                                         stage_refs=dict(job.stage_refs), error=str(error))
+        finally:
+            stop.set()
+            pulse.join(timeout=2.0)
+            try:
+                runner.unlink()
+            except FileNotFoundError:
+                pass
+            self.store.release_lease(job_id, owner=owner)
 
     def get_job(self, job_id: str) -> JobManifest:
-        with self._lock:
-            if job_id in self._jobs:
-                return self._jobs[job_id]
         path = self._job_path(job_id)
+        snapshot = self.store.snapshot(job_id)
+        with self._lock:
+            cached = self._jobs.get(job_id)
+            cached_revision = self._revisions.get(job_id, -1)
+            if cached is not None and snapshot is not None:
+                if int(snapshot["revision"]) <= cached_revision:
+                    if not snapshot["cancel_requested"] or cached.cancel_requested:
+                        return cached
         if not path.exists():
             raise KeyError(f"unknown job: {job_id}")
-        job = JobManifest.model_validate_json(path.read_text(encoding="utf-8"))
+        with job_lock(self._job_directory(job_id)):
+            job = JobManifest.model_validate_json(path.read_text(encoding="utf-8"))
+            snapshot = self.store.snapshot(job_id)
+            if snapshot is None:
+                self.store.seed_from_manifest(
+                    job_id, status=job.status, cancel_requested=job.cancel_requested,
+                    current_stage=job.current_stage, progress=job.progress)
+                snapshot = self.store.snapshot(job_id)
+            self.store.merge_manifest_state(job)
+        new_revision = int(snapshot["revision"]) if snapshot else 0
         with self._lock:
-            self._jobs[job_id] = job
+            if new_revision >= self._revisions.get(job_id, -1):
+                self._jobs[job_id] = job
+                self._revisions[job_id] = new_revision
+            else:
+                return self._jobs[job_id]
         return job
 
     def cancel_job(self, job_id: str) -> JobManifest:
-        job = self.get_job(job_id)
-        job.cancel_requested = True
-        if job.status in ("QUEUED", "RUNNING"):
-            job.status = "CANCELLED"
-            job.current_stage = "CANCELLED"
+        directory = self._job_directory(job_id)
+        with job_lock(directory):
+            job = self._read_manifest(job_id)
+            job.cancel_requested = True
+            if job.status in ("QUEUED", "RUNNING"):
+                job.status = "CANCELLED"
+                job.current_stage = "CANCELLED"
+            self._write_locked(job)
+        if job.status == "CANCELLED":
             ovo_telemetry.emit(
                 "job.failed", task_id=job.job_id, run_id=job.job_id, status="cancelled",
                 product_status="cancelled", product_event="video.job.cancelled",
                 details={"mode": job.mode, "stage_id": "cancelled",
                          "reason_code": "cancelled"})
-        self._write(job)
         return job
 
     def recovery_check(self, job_id: str) -> dict:
@@ -335,8 +514,10 @@ class JobService:
         runner = self._runner_path(job_id)
         if runner.is_file():
             try:
+                runner_doc = json.loads(runner.read_text(encoding="utf-8"))
                 owner_alive = self._pid_alive(
-                    int(json.loads(runner.read_text(encoding="utf-8")).get("pid") or 0))
+                    int(runner_doc.get("pid") or 0),
+                    str(runner_doc.get("process_start") or ""))
             except (ValueError, TypeError, json.JSONDecodeError, OSError):
                 owner_alive = False
         source_exists = Path(job.source_directory).exists()

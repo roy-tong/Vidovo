@@ -548,7 +548,7 @@ def test_repair_shots_command_exits_nonzero_when_repair_is_incomplete(monkeypatc
     monkeypatch.setattr("agent360.cli._job_service", lambda: Service())
     result = runner.invoke(app, ["repair-shots", "job_1", "shot_a"])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
 
 
 def test_job_command_exposes_task_result_and_recovery(tmp_path, monkeypatch):
@@ -581,3 +581,25 @@ def test_job_command_exposes_task_result_and_recovery(tmp_path, monkeypatch):
     recover = runner.invoke(app, ["job", "job_test", "--recover", "--action", "resume"])
     assert recover.exit_code == 0
     assert json.loads(recover.stdout)["action"] == "resume"
+
+
+def test_exit_codes_distinguish_partial_from_delivered():
+    from agent360.cli import exit_code_for_status
+
+    assert exit_code_for_status("DELIVERED") == 0
+    assert exit_code_for_status("PARTIAL") == 2
+    assert exit_code_for_status("PARTIAL", allow_partial=True) == 0
+    assert exit_code_for_status("FAILED") == 1
+    assert exit_code_for_status("BLOCKED") == 1
+    assert exit_code_for_status("CANCELLED") == 3
+    assert exit_code_for_status("UNKNOWN") == 1
+
+
+def test_default_runtime_root_is_stable_across_working_directories(tmp_path, monkeypatch):
+    from agent360.runtime import default_runtime_root
+
+    monkeypatch.delenv("AGENT360_RUNTIME_DIR", raising=False)
+    first = default_runtime_root(tmp_path)
+    second = default_runtime_root(tmp_path / ".")
+    assert first == second
+    assert str(tmp_path) not in str(first)

@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "Keyframe": {
+      "additionalProperties": false,
+      "properties": {
+        "in_handle": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In Handle"
+        },
+        "interpolation": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "bezier",
+            "hold",
+            "constant"
+          ],
+          "title": "Interpolation",
+          "type": "string"
+        },
+        "out_handle": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Out Handle"
+        },
+        "time": {
+          "$ref": "#/$defs/TimeValue"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "title": "Keyframe",
+      "type": "object"
+    },
+    "KeyframeCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "curve_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Curve Id"
+        },
+        "extrapolation": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "linear",
+            "loop"
+          ],
+          "title": "Extrapolation",
+          "type": "string"
+        },
+        "keyframes": {
+          "items": {
+            "$ref": "#/$defs/Keyframe"
+          },
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "property": {
+          "title": "Property",
+          "type": "string"
+        }
+      },
+      "required": [
+        "property"
+      ],
+      "title": "KeyframeCurve",
+      "type": "object"
+    },
+    "TimeValue": {
+      "additionalProperties": false,
+      "description": "An integer tick count at a rational timebase.",
+      "properties": {
+        "timebase": {
+          "$ref": "#/$defs/Timebase"
+        },
+        "value": {
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "TimeValue",
+      "type": "object"
+    },
+    "Timebase": {
+      "additionalProperties": false,
+      "description": "Ticks per second expressed as an exact rational number.",
+      "properties": {
+        "den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Den",
+          "type": "integer"
+        },
+        "num": {
+          "exclusiveMinimum": 0,
+          "title": "Num",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "num"
+      ],
+      "title": "Timebase",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "curves": {
+      "items": {
+        "$ref": "#/$defs/KeyframeCurve"
+      },
+      "title": "Curves",
+      "type": "array"
+    },
+    "effect_name": {
+      "title": "Effect Name",
+      "type": "string"
+    },
+    "host_verified": {
+      "default": false,
+      "title": "Host Verified",
+      "type": "boolean"
+    },
+    "parameter_convention": {
+      "title": "Parameter Convention",
+      "type": "string"
+    },
+    "schema": {
+      "default": "uep.e2-reframe/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "target_application": {
+      "title": "Target Application",
+      "type": "string"
+    },
+    "trajectory_id": {
+      "title": "Trajectory Id",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "trajectory_id",
+    "target_application",
+    "effect_name",
+    "parameter_convention"
+  ],
+  "title": "E2ReframeCompilation",
+  "type": "object"
+}
