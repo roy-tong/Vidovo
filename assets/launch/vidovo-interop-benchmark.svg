@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="Vidovo v1.12.0 Real-Footage and NLE Interop Benchmark">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B0F17"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0D1321"/>
+    </linearGradient>
+    <linearGradient id="accentCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="accentMint" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#162033"/>
+      <stop offset="100%" stop-color="#101827"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="640" rx="20" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="638" rx="19" fill="none" stroke="#1F2A44" stroke-width="2"/>
+
+  <!-- Subtle Grid -->
+  <g stroke="#1E293B" stroke-width="1" opacity="0.35">
+    <line x1="0" y1="120" x2="1200" y2="120"/>
+    <line x1="0" y1="560" x2="1200" y2="560"/>
+  </g>
+
+  <!-- Header -->
+  <rect x="44" y="34" width="212" height="28" rx="14" fill="#0EA5E9" fill-opacity="0.16" stroke="#38BDF8" stroke-opacity="0.5"/>
+  <text x="150" y="53" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#7DD3FC">OVO LAB · VIDOVO v1.12.1</text>
+
+  <rect x="268" y="34" width="224" height="28" rx="14" fill="#10B981" fill-opacity="0.14" stroke="#34D399" stroke-opacity="0.45"/>
+  <text x="380" y="53" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">REAL FOOTAGE &amp; HOST RUNS</text>
+
+  <text x="1156" y="53" text-anchor="end" class="mono" font-size="12" fill="#94A3B8">UEP 1.12.1 · Apache-2.0 / MIT · 2026-12-13</text>
+
+  <text x="44" y="96" class="sans" font-size="28" font-weight="800" fill="#F8FAFC">Deterministic 360° Spatial Video &amp; Cross-NLE Timeline Compiler</text>
+
+  <!-- Top 4 KPI Cards -->
+  <!-- KPI 1 -->
+  <g transform="translate(44, 140)">
+    <rect width="262" height="122" rx="14" fill="url(#cardGrad)" stroke="#23324D" stroke-width="1.5"/>
+    <rect width="262" height="4" rx="2" fill="url(#accentMint)"/>
+    <text x="20" y="34" class="mono" font-size="12" font-weight="600" fill="#94A3B8">CAPCUT 9.9.0 LIVE HOST</text>
+    <text x="20" y="76" class="sans" font-size="34" font-weight="800" fill="#34D399">7 / 7 PASS</text>
+    <text x="20" y="102" class="mono" font-size="12" fill="#CBD5E1">SSIM 0.99912 · PSNR 42.72 dB</text>
+  </g>
+
+  <!-- KPI 2 -->
+  <g transform="translate(326, 140)">
+    <rect width="262" height="122" rx="14" fill="url(#cardGrad)" stroke="#23324D" stroke-width="1.5"/>
+    <rect width="262" height="4" rx="2" fill="url(#accentCyan)"/>
+    <text x="20" y="34" class="mono" font-size="12" font-weight="600" fill="#94A3B8">11.1-MIN 5.7K DEEP SEEK</text>
+    <text x="20" y="76" class="sans" font-size="34" font-weight="800" fill="#38BDF8">11.0s Bake</text>
+    <text x="20" y="102" class="mono" font-size="12" fill="#CBD5E1">2.57 GB · t=600s · SSIM 1.0000</text>
+  </g>
+
+  <!-- KPI 3 -->
+  <g transform="translate(608, 140)">
+    <rect width="262" height="122" rx="14" fill="url(#cardGrad)" stroke="#23324D" stroke-width="1.5"/>
+    <rect width="262" height="4" rx="2" fill="#A78BFA"/>
+    <text x="20" y="34" class="mono" font-size="12" font-weight="600" fill="#94A3B8">REAL PROJECT INTEROP</text>
+    <text x="20" y="76" class="sans" font-size="34" font-weight="800" fill="#C4B5FD">128 / 128</text>
+    <text x="20" y="102" class="mono" font-size="12" fill="#CBD5E1">Zero crashes · 17 real projects</text>
+  </g>
+
+  <!-- KPI 4 -->
+  <g transform="translate(890, 140)">
+    <rect width="266" height="122" rx="14" fill="url(#cardGrad)" stroke="#23324D" stroke-width="1.5"/>
+    <rect width="266" height="4" rx="2" fill="#F59E0B"/>
+    <text x="20" y="34" class="mono" font-size="12" font-weight="600" fill="#94A3B8">RAW 360 CAMERA CORPUS</text>
+    <text x="20" y="76" class="sans" font-size="34" font-weight="800" fill="#FBBF24">4.29 GB</text>
+    <text x="20" y="102" class="mono" font-size="12" fill="#CBD5E1">X5 .insv · Osmo 360 / II .osv</text>
+  </g>
+
+  <!-- Left Panel: Real-World Evidence Matrix -->
+  <g transform="translate(44, 286)">
+    <rect width="676" height="252" rx="14" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+    <text x="22" y="32" class="sans" font-size="16" font-weight="700" fill="#F1F5F9">Verified Real-Sample &amp; Format Matrix (Local Lab Runs)</text>
+
+    <!-- Table Header -->
+    <rect x="20" y="46" width="636" height="26" rx="6" fill="#1E293B"/>
+    <text x="32" y="64" class="mono" font-size="11" font-weight="700" fill="#94A3B8">SOURCE / FORMAT</text>
+    <text x="236" y="64" class="mono" font-size="11" font-weight="700" fill="#94A3B8">REAL SAMPLE</text>
+    <text x="454" y="64" class="mono" font-size="11" font-weight="700" fill="#94A3B8">VERDICT &amp; PARITY</text>
+
+    <!-- Row 1 -->
+    <text x="32" y="96" class="sans" font-size="13" font-weight="600" fill="#E2E8F0">CapCut 9.9.0 (macOS)</text>
+    <text x="236" y="96" class="mono" font-size="11.5" fill="#94A3B8">Live draft → 1080p .mov</text>
+    <text x="454" y="96" class="mono" font-size="11.5" font-weight="700" fill="#34D399">HOST PASS · corr 0.9963</text>
+    <line x1="20" y1="108" x2="656" y2="108" stroke="#1E293B"/>
+
+    <!-- Row 2 -->
+    <text x="32" y="130" class="sans" font-size="13" font-weight="600" fill="#E2E8F0">Insta360 X5 + Osmo 360</text>
+    <text x="236" y="130" class="mono" font-size="11.5" fill="#94A3B8">580MB .insv / 375MB .osv</text>
+    <text x="454" y="130" class="mono" font-size="11.5" font-weight="700" fill="#34D399">E1 DELIVERED · media PASS</text>
+    <line x1="20" y1="142" x2="656" y2="142" stroke="#1E293B"/>
+
+    <!-- Row 3 -->
+    <text x="32" y="164" class="sans" font-size="13" font-weight="600" fill="#E2E8F0">DaVinci Resolve 20.3 .drp</text>
+    <text x="236" y="164" class="mono" font-size="11.5" fill="#94A3B8">11 tracks · 73 clips (60fps)</text>
+    <text x="454" y="164" class="mono" font-size="11.5" font-weight="700" fill="#38BDF8">struct/sem PASS → XML/OTIO</text>
+    <line x1="20" y1="176" x2="656" y2="176" stroke="#1E293B"/>
+
+    <!-- Row 4 -->
+    <text x="32" y="198" class="sans" font-size="13" font-weight="600" fill="#E2E8F0">Avid / OTIO .aaf (6 files)</text>
+    <text x="236" y="198" class="mono" font-size="11.5" fill="#94A3B8">OTIO AAF real timelines</text>
+    <text x="454" y="198" class="mono" font-size="11.5" font-weight="700" fill="#38BDF8">5 NLEs · struct/sem PASS</text>
+    <line x1="20" y1="210" x2="656" y2="210" stroke="#1E293B"/>
+
+    <!-- Row 5 -->
+    <text x="32" y="232" class="sans" font-size="13" font-weight="600" fill="#E2E8F0">Jianying 9.0 / 11.9.3 Draft</text>
+    <text x="236" y="232" class="mono" font-size="11.5" fill="#94A3B8">Encrypted draft_info.json</text>
+    <text x="454" y="232" class="mono" font-size="11.5" font-weight="700" fill="#FBBF24">BLOCKED · zero bypass</text>
+  </g>
+
+  <!-- Right Panel: Pipeline & Honest Boundaries -->
+  <g transform="translate(740, 286)">
+    <rect width="416" height="252" rx="14" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+    <text x="22" y="32" class="sans" font-size="16" font-weight="700" fill="#F1F5F9">Understand → Plan → Render (UEP)</text>
+
+    <!-- 3 Step Pills -->
+    <rect x="22" y="50" width="114" height="58" rx="10" fill="#172554" stroke="#38BDF8" stroke-opacity="0.45"/>
+    <text x="79" y="75" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#7DD3FC">1. INSPECT</text>
+    <text x="79" y="94" text-anchor="middle" class="sans" font-size="11" fill="#CBD5E1">360° / NLE</text>
+
+    <text x="145" y="84" text-anchor="middle" class="mono" font-size="14" fill="#64748B">→</text>
+
+    <rect x="154" y="50" width="114" height="58" rx="10" fill="#1E1B4B" stroke="#A78BFA" stroke-opacity="0.45"/>
+    <text x="211" y="75" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#C4B5FD">2. PLAN</text>
+    <text x="211" y="94" text-anchor="middle" class="sans" font-size="11" fill="#CBD5E1">Shot + FOV</text>
+
+    <text x="277" y="84" text-anchor="middle" class="mono" font-size="14" fill="#64748B">→</text>
+
+    <rect x="286" y="50" width="108" height="58" rx="10" fill="#064E3B" stroke="#34D399" stroke-opacity="0.45"/>
+    <text x="340" y="75" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#6EE7B7">3. DELIVER</text>
+    <text x="340" y="94" text-anchor="middle" class="sans" font-size="11" fill="#CBD5E1">MP4 + NLE</text>
+
+    <!-- Open Gates Box -->
+    <rect x="22" y="124" width="372" height="108" rx="10" fill="#162033" stroke="#334155"/>
+    <text x="36" y="147" class="mono" font-size="11" font-weight="700" fill="#FBBF24">EXPLICIT OPEN GATES (HONEST STATUS)</text>
+    <text x="36" y="169" class="sans" font-size="12" fill="#CBD5E1">• Premiere / Resolve / FCP live desktop hosts: UNCHECKED</text>
+    <text x="36" y="191" class="sans" font-size="12" fill="#CBD5E1">• Dual-reviewer human Gold Set &amp; 1h footage: OPEN</text>
+    <text x="36" y="213" class="sans" font-size="12" fill="#CBD5E1">• Lossy ops stay explicit (--allow-approximate / bake)</text>
+  </g>
+
+  <!-- Footer CTA Bar -->
+  <text x="44" y="604" class="mono" font-size="14" font-weight="700" fill="#38BDF8">$ pip install vidovo &amp;&amp; vidovo doctor</text>
+  <text x="1156" y="604" text-anchor="end" class="mono" font-size="13" fill="#94A3B8">github.com/roy-tong/Vidovo · x.com/elliwoodtong</text>
+</svg>

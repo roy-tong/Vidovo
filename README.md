@@ -8,8 +8,21 @@
 > vidovo version
 > vidovo doctor          # checks FFmpeg/VideoToolbox, codecs, paths & environment (zero upload)
 > ```
-> **Status:** Open-source engineering candidate (`vidovo` + `uep`). Real Premiere/Resolve host validation (`NLE-001`), 10-min/1-hour footage benchmarks (`PERF-001/002`), and human Gold Set (`EVAL-001`) are open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
-> **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
+> **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.12.1). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
+> **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML / Resolve `.drp` / Avid `.aaf` round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
+
+<p align="center">
+  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.12.1 Real-Footage and NLE Interop Benchmark" width="840">
+</p>
+
+### Verified Real-Footage & NLE Interop Highlights (v1.12.1)
+
+| Verification Run | Real Input | Observed Result | Report |
+| --- | --- | --- | --- |
+| **Live CapCut 9.9.0 Host (macOS)** | Generated UEP → CapCut draft → 1080p `.mov` | **7/7 PASS** (`import/open/save/reopen/export/visual/audio`), `SSIM 0.99912`, `PSNR 42.716 dB`, audio `corr 0.99632` | [Showcase](docs/showcase-real-footage.md) |
+| **5.7K 360° Deep-Seek Bake** | Real 11.1-min (`2.57 GB`) 5.7K recording, seek `t=600s` | Premiere XML (`11.02s`) & CapCut (`11.84s`) `DELIVERED`, cross-run `SSIM 1.0000`, `PSNR 100.0` | [Interop Report](docs/interop-real-sample-report.md) |
+| **Raw 360° Camera Corpus** | Insta360 X5 (`580 MB .insv`), DJI Osmo 360 (`375 MB .OSV`), Osmo 360 II 10-bit | Full decode + stitch + planar E1 bake `DELIVERED` (`struct/sem/media = PASS`) | [Showcase](docs/showcase-real-footage.md) |
+| **Multi-NLE Real Projects** | 17 real projects incl. Resolve 20.3.1 `.drp` (11 tracks / 73 clips) & 6 Avid `.aaf` | **128/128** conversions with zero crashes; encrypted Jianying 9.0/11.9.3 honestly `BLOCKED` | [Interop Report](docs/interop-real-sample-report.md) |
 
 ---
 
