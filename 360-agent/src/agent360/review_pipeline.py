@@ -7,13 +7,20 @@ from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.director import apply_sequence_selection, rebuild_sequence_plan
 from agent360.editorial import preferred_motion
 from agent360.job_executor import finalize_delivery, parse_editing_intent
 from agent360.jobs import ArtifactRef, JobManifest
 from agent360.selection import apply_human_candidate_review, editorial_range_for_budget
 from agent360.edit_pipeline import _target_for_candidate
+from agent360.spatial.critic import evaluate_post_render_shot_critic
 from agent360.spatial.graph import SpatialGraph
-from agent360.spatial.planning import ShotIntent, ShotPlanV2, generate_viewpoint_candidates
+from agent360.spatial.planning import (
+    ShotCandidatePlan,
+    ShotIntent,
+    ShotPlanV2,
+    generate_viewpoint_candidates,
+)
 from agent360.spatial.render import source_range_for_plan
 from agent360.spatial.workflows import NAMESPACE, render_selected_project_shots
 from uep.media import EquirectangularSphericalStream
@@ -362,7 +369,20 @@ def _apply_plan_decisions(
         "excluded_review_ids": exclusions,
     }
     payload["review_budget_receipt"] = budget_receipt
+    ordered, sequence_plan = rebuild_sequence_plan(
+        [ShotCandidatePlan.model_validate(value) for value in payload["candidates"]],
+        edit_goal=intent.edit_goal,
+        scene=intent.scene,
+        pace=intent.pace,
+        camera_action_pinned=intent.camera_action_pinned,
+    )
+    apply_sequence_selection(payload["candidates"], ordered)
     project.save_extension(NAMESPACE, "shot_plans", payload)
+    project.save_extension(
+        NAMESPACE,
+        "sequence_plan",
+        sequence_plan.model_dump(mode="json", by_alias=True),
+    )
     updated_by_shot_id = {
         value["plan"]["shot_id"]: value for value in payload["candidates"]
     }
@@ -474,6 +494,31 @@ def apply_candidate_review(job: JobManifest, workspace: Path, decisions: dict, *
         include_nle=job.output.include_uep,
         reuse_from_project=previous_project,
         repair_shot_ids=repair_shot_ids,
+    )
+    critic_reports = [
+        evaluate_post_render_shot_critic(
+            ShotPlanV2.model_validate(shot["plan"]),
+            shot.get("quality") or {},
+        )
+        for shot in render_result["shots"]
+        if shot.get("plan")
+    ]
+    unresolved_shot_ids = [
+        report["shot_id"] for report in critic_reports if report["status"] == "FAIL"
+    ]
+    render_result["critic"] = {
+        "status": "PARTIAL" if unresolved_shot_ids else "PASS",
+        "reports": critic_reports,
+        "rework_receipts": [],
+        "unresolved_shot_ids": unresolved_shot_ids,
+    }
+    project.save_extension(
+        NAMESPACE,
+        "shot_critic",
+        {
+            "schema": "org.ovolab.vidovo.shot-critic-set/1",
+            **render_result["critic"],
+        },
     )
     receipts = _receipt_lineage(job, previous_project)
     receipts.append(render_result["receipt"])

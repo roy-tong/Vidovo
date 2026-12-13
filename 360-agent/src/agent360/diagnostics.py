@@ -28,6 +28,8 @@ def _backend_diagnostic(resolver) -> dict:
 
 
 def doctor_report(runtime_root: Path) -> dict:
+    from agent360.vlm_editorial import OpenAICompatibleVLMProvider
+
     runtime_root = runtime_root.resolve()
     runtime_root.mkdir(parents=True, exist_ok=True)
     writable = False
@@ -36,6 +38,7 @@ def doctor_report(runtime_root: Path) -> dict:
             writable = True
     except OSError:
         pass
+    vlm = OpenAICompatibleVLMProvider()
     dependencies = {
         "agent360": agent360.__version__,
         "uep": uep.__version__,
@@ -56,7 +59,14 @@ def doctor_report(runtime_root: Path) -> dict:
             "dji": _backend_diagnostic(osvtool_executable),
             "insta360": _backend_diagnostic(insv_studio_executable),
         },
-        "privacy": {"source_upload": "NOT_USED_BY_LOCAL_RUNTIME", "cloud_vlm": "UNCONFIGURED"},
+        "privacy": {
+            "source_upload": "NOT_USED_BY_LOCAL_RUNTIME",
+            "cloud_vlm": "CONFIGURED_UNVERIFIED" if vlm.configured else "UNCONFIGURED",
+            "cloud_vlm_provider": vlm.name,
+            "cloud_vlm_model": vlm.model,
+            "cloud_vlm_authorization": "PER_TASK_CONSENT_REQUIRED",
+            "cloud_vlm_last_send": "NOT_RECORDED_BY_DOCTOR",
+        },
         "host_verification": "UNCHECKED",
         "distribution": {
             "status": "REVIEW_REQUIRED",

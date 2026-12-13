@@ -366,9 +366,20 @@ def evaluate_perceptual_qa(
         "method": worst_horizon["method"],
         "sampled_frame_count": len(horizon_checks),
     }
+    horizon_gap = (
+        visual_horizon["status"] == "PASS_WITH_GAP"
+        and visual_horizon["max_abs_tilt_deg"] >= 15.0
+        and visual_horizon["confidence"] >= 0.45
+    )
     deterministic_failure = motion["status"] == "FAIL" or completeness["status"] == "FAIL"
     status = "FAIL" if deterministic_failure else (
-        "WARNING" if (sharpness_status == "WARNING" or visual_horizon["status"] == "FAIL") else "PASS"
+        "WARNING"
+        if (
+            sharpness_status == "WARNING"
+            or visual_horizon["status"] == "FAIL"
+            or horizon_gap
+        )
+        else "PASS"
     )
     warnings = []
     if sharpness_status == "WARNING":
@@ -379,6 +390,11 @@ def evaluate_perceptual_qa(
         warnings.append(
             f"visual horizon tilt {visual_horizon['worst_tilt_deg']:.1f} deg "
             f"(confidence {visual_horizon['confidence']:.2f}) exceeds 15 deg"
+        )
+    elif horizon_gap:
+        warnings.append(
+            f"visual horizon tilt {visual_horizon['worst_tilt_deg']:.1f} deg "
+            f"(confidence {visual_horizon['confidence']:.2f}) requires review"
         )
     return {
         "schema": "org.ovolab.vidovo.perceptual-qa/1",
@@ -443,6 +459,11 @@ def evaluate_post_render_shot_critic(
     )
 
     visual_horizon = perceptual.get("visual_horizon") or {}
+    horizon_gap = (
+        visual_horizon.get("status") == "PASS_WITH_GAP"
+        and float(visual_horizon.get("max_abs_tilt_deg") or 0.0) >= 15.0
+        and float(visual_horizon.get("confidence") or 0.0) >= 0.45
+    )
     checks = {
         "subject_visible": min_visible >= plan.quality_constraints.min_subject_completeness,
         "action_complete": not peak_out,
@@ -455,7 +476,7 @@ def evaluate_post_render_shot_critic(
         ),
         "fov_stable": motion.get("fov_oscillation_count", 0) == 0,
         "no_spherical_hazard": not bool(composition.get("spherical_hazards")),
-        "visual_horizon_level": visual_horizon.get("status", "PASS") != "FAIL",
+        "visual_horizon_level": visual_horizon.get("status", "PASS") != "FAIL" and not horizon_gap,
         "sampling_adequate": sampling.get("status", "PASS") != "FAIL" and not sampling.get("upsampling_required", False),
         "av_sync_within_one_frame": True if av_frames is None else av_frames <= 1.0,
     }
@@ -482,9 +503,8 @@ def evaluate_post_render_shot_critic(
         reasons.append("technical QA or A/V sync failed")
 
     status = "PASS" if all(checks.values()) else (
-        "FAIL" if rework_route in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION", "TECHNICAL_FAIL") and (
-            not checks["no_subject_out_of_frame"] or technical.get("status") == "FAIL"
-        ) else "PASS_WITH_GAP"
+        "FAIL" if rework_route in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION", "TECHNICAL_FAIL")
+        else "PASS_WITH_GAP"
     )
     return {
         "schema": "org.ovolab.vidovo.shot-critic/1",

@@ -1,6 +1,6 @@
 # 按事件价值、场景权重和用户任务筛选高光，并把可呈现性分开记账
 
-这份规范定义 Vidovo 对精彩片段（Highlight）的判定标准、五阶段时间结构、八维评分权重、七大场景细则和七类用户需求排序策略。
+这份规范定义 Vidovo 对精彩片段（Highlight）的判定标准、五阶段时间结构、八维评分权重、七大场景细则和七类用户需求排序策略。全景六层引擎的实现、CLI 与评测拆分见 [Panoramic Highlight Engine](panoramic-highlight-engine.md)。
 
 ## 1. 精彩片段定义与两层分离
 

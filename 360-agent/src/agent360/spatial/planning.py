@@ -96,6 +96,7 @@ class ShotPlanV2(PlanningModel):
     scene_direction_xyz: Optional[Tuple[float, float, float]] = None
     narrative_intent: str
     camera_action: CameraAction
+    camera_roll_deg: float = Field(default=0.0, ge=-90.0, le=90.0)
     aspect_ratio: Literal["16:9", "9:16"]
     framing_constraints: FramingConstraints
     quality_constraints: QualityConstraints

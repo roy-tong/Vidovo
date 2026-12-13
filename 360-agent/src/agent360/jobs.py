@@ -19,7 +19,7 @@ class ResourceBudget(JobModel):
 
 
 class OutputTarget(JobModel):
-    aspect_ratio: Literal["16:9", "9:16"] = "16:9"
+    aspect_ratio: Literal["16:9", "9:16", "auto"] = "auto"
     individual_clips: bool = True
     highlight_reel: bool = True
     target_duration_seconds: Optional[int] = Field(default=None, gt=0)

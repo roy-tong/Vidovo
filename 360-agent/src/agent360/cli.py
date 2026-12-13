@@ -24,12 +24,15 @@ from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
 from agent360 import camera_profiles
+from agent360.highlight.cli import app as highlight_app
+from agent360.intent import parse_task_duration_ns
 from agent360.ipd.cli import build_ipd_app
 from agent360.runtime import create_job_service, default_runtime_root
 from agent360.jobs import OutputTarget
 
 app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
 app.add_typer(build_ipd_app(), name="ipd")
+app.add_typer(highlight_app, name="highlight")
 
 try:  # interchange is optional until the paired uep release is installed
     from uep.interchange.cli import build_project_app  # noqa: E402
@@ -82,8 +85,8 @@ def _job_service():
 def edit_command(
     source: Path = typer.Argument(..., exists=True),
     task: str = typer.Option("找出所有精彩片段"),
-    target_duration_seconds: int = typer.Option(180, min=1),
-    aspect_ratio: str = typer.Option("16:9", "--aspect-ratio"),
+    target_duration_seconds: Optional[int] = typer.Option(None, min=1),
+    aspect_ratio: str = typer.Option("auto", "--aspect-ratio"),
     individual_clips: bool = typer.Option(True, "--clips/--no-clips"),
     highlight_reel: bool = typer.Option(True, "--reel/--no-reel"),
     include_uep: bool = typer.Option(False, "--uep"),
@@ -99,6 +102,11 @@ def edit_command(
         "auto", "--mode",
         help="Interaction level: auto (one-line edit), discovery (full candidate pool), or pro (exports UEP/NLE).",
     ),
+    pipeline: str = typer.Option(
+        "auto", "--pipeline",
+        help="Edit pipeline: auto, spatial, planar, or mixed (flat + panoramic).",
+    ),
+    max_shots: Optional[int] = typer.Option(None, "--max-shots", min=1),
     multi_shot: bool = typer.Option(
         False, "--multi-shot",
         help="Allow S-grade multi-phase events to expand into Establishing/Action/Reaction sub-shots.",
@@ -122,14 +130,24 @@ def edit_command(
     normalized_mode = mode.strip().lower()
     if normalized_mode not in ("auto", "discovery", "pro"):
         raise typer.BadParameter("expected auto, discovery, or pro", param_hint="--mode")
+    normalized_pipeline = pipeline.strip().lower()
+    if normalized_pipeline not in ("auto", "spatial", "planar", "mixed"):
+        raise typer.BadParameter("expected auto, spatial, planar, or mixed", param_hint="--pipeline")
+    resolved_target_duration = target_duration_seconds
+    if resolved_target_duration is None and parse_task_duration_ns(task) is None:
+        resolved_target_duration = 180
     output = OutputTarget(
         aspect_ratio=aspect_ratio,
         individual_clips=individual_clips,
         highlight_reel=highlight_reel,
-        target_duration_seconds=target_duration_seconds,
+        target_duration_seconds=resolved_target_duration,
         include_uep=include_uep or normalized_mode == "pro",
     )
     preferences: dict = {}
+    if normalized_pipeline != "auto":
+        preferences["pipeline"] = normalized_pipeline
+    if max_shots is not None:
+        preferences["max_shots"] = str(max_shots)
     if normalized_mode != "auto":
         preferences["interaction_mode"] = normalized_mode
     if normalized_mode == "discovery":
@@ -366,6 +384,7 @@ def capabilities_command() -> None:
                 "insta360_insv": "AVAILABLE_VIA_INSV_STUDIO_ON_MACOS_ARM64",
                 "discover": "BASIC_VISUAL_CHANGE_AVAILABLE",
                 "viewpoints": "STATIC_FOLLOW_AVAILABLE",
+                "panoramic_highlight": "PLANNING_ENGINE_AVAILABLE",
                 "motion": "FOLLOW_AVAILABLE",
                 "rough_cut": "AVAILABLE",
                 "job_service": "AVAILABLE",
