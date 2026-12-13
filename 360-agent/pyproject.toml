@@ -10,14 +10,14 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "uep>=1.6.0,<2",
-  "ovo-lab>=1.1.0",
+  "ovo-lab>=1.1.1",
   "mcp>=1.12.1,<2",
   "pydantic>=2.10,<3",
   "typer>=0.12,<1",
 ]
 
 [project.optional-dependencies]
-telemetry = ["ovo-lab>=1.1.0"]
+telemetry = ["ovo-lab>=1.1.1"]
 test = ["pytest>=8,<9"]
 
 [project.scripts]
