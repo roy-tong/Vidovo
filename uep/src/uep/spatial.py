@@ -74,6 +74,25 @@ def rotate_vector(quaternion: QuaternionLike, vector: VectorLike) -> np.ndarray:
     return quaternion_to_matrix(quaternion) @ vector_array
 
 
+def roll_virtual_camera(camera: "VirtualCamera", roll_deg: float) -> "VirtualCamera":
+    """Apply a bounded local roll around the camera view axis to all keyframes."""
+    roll = quaternion_from_axis_angle((0.0, 0.0, 1.0), math.radians(roll_deg))
+    return camera.model_copy(
+        update={
+            "keyframes": [
+                keyframe.model_copy(
+                    update={
+                        "quaternion_wxyz": quaternion_multiply(
+                            keyframe.quaternion_wxyz, roll
+                        ).tolist()
+                    }
+                )
+                for keyframe in camera.keyframes
+            ]
+        }
+    )
+
+
 def slerp(start: QuaternionLike, end: QuaternionLike, fraction: float) -> np.ndarray:
     q0 = normalize_quaternion(start)
     q1 = normalize_quaternion(end)

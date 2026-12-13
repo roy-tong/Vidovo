@@ -8,14 +8,28 @@ from fractions import Fraction
 from pathlib import Path
 
 import agent360.job_executor as legacy_executor
-from agent360.director import direct_shot_sequence, expand_event_sub_ranges
-from agent360.editorial import EditorialInput, attach_highlight_events, preferred_motion
+from agent360.director import (
+    apply_sequence_selection,
+    direct_shot_sequence,
+    expand_event_sub_ranges,
+)
+from agent360.editorial import (
+    CAMERA_ACTIONS,
+    EditorialInput,
+    attach_highlight_events,
+    preferred_motion,
+)
 from agent360.editorial_understand import analyze_audio_editorial_cues, discover_editorial_understanding
 from agent360.jobs import ArtifactRef, JobManifest
 from agent360.selection import editorial_range_for_budget
 from agent360.spatial.critic import evaluate_post_render_shot_critic
 from agent360.spatial.graph import EventNode, Provenance
-from agent360.spatial.planning import ShotCandidatePlan, ShotIntent, generate_viewpoint_candidates
+from agent360.spatial.planning import (
+    ShotCandidatePlan,
+    ShotIntent,
+    ShotPlanV2,
+    generate_viewpoint_candidates,
+)
 from agent360.spatial.render import source_range_for_plan
 from agent360.spatial.workflows import NAMESPACE, render_selected_project_shots
 from agent360.vlm_editorial import (
@@ -29,12 +43,42 @@ from uep.ingest import SourceAsset
 from uep.media import EquirectangularSphericalStream
 from uep.project import UEPProject, sha256_file
 from uep.raw_workflow import _render_gopro_sphere
+from uep.validation import _path_from_uri
 from uep.vlm import CloudConsent, VLMTaskRouter
 
 
 def _asset_key(asset_id: str, index: int) -> str:
     normalized = re.sub(r"[^a-z0-9_-]+", "_", asset_id.casefold()).strip("_")
     return f"{normalized or 'asset'}_{index + 1:03d}"
+
+
+def _critic_reports(render_result: dict) -> list[dict]:
+    reports = []
+    for shot in render_result["shots"]:
+        plan_dict = shot.get("plan")
+        if plan_dict:
+            reports.append(
+                evaluate_post_render_shot_critic(
+                    ShotPlanV2.model_validate(plan_dict),
+                    shot.get("quality") or {},
+                )
+            )
+    return reports
+
+
+def _allowed_camera_action(intent, candidate: dict, editorial, target_subject: str) -> str:
+    if intent.camera_action_pinned:
+        return intent.camera_action
+    override = candidate.get("director_action_override")
+    action = override or (
+        preferred_motion(editorial["scene"], target_subject) if editorial else intent.camera_action
+    )
+    if action in intent.camera_action_exclusions:
+        action = next(
+            (value for value in CAMERA_ACTIONS if value not in intent.camera_action_exclusions),
+            "Static",
+        )
+    return action
 
 
 def _target_for_candidate(graph, candidate: dict) -> str:
@@ -85,12 +129,22 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             size_bytes=source.stat().st_size,
         )]
     else:
+        from agent360.pipeline_router import is_equirectangular_video
+
+        discovered = legacy_executor.discover_media(source)
         assets = [
-            asset for asset in legacy_executor.discover_media(source)
+            asset for asset in discovered
             if asset.brand in ("dji", "insta360", "gopro")
         ]
+        assets.extend(
+            asset
+            for asset in discovered
+            if asset.brand == "generic"
+            and asset.source_uris
+            and is_equirectangular_video(_path_from_uri(asset.source_uris[0]))
+        )
     if not assets:
-        raise ValueError("no supported DJI, Insta360, or GoPro RAW assets found")
+        raise ValueError("no supported panoramic assets found")
 
     intent = legacy_executor.parse_editing_intent(job.task, job.preferences, job.output)
     raw_evidence = job.preferences.get("editorial_input")
@@ -102,6 +156,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
 
     all_plan_candidates = []
     all_grouped_candidates: list[list[ShotCandidatePlan]] = []
+    asset_plan_document_ids: dict[str, str] = {}
     budget_receipts = []
     graph_document_ids = {}
     candidates_for_review = []
@@ -122,8 +177,8 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         if asset.brand == "gopro":
             spherical = workspace_asset / f"{asset.asset_id}_erp.mp4"
             _render_gopro_sphere(Path(asset.source_uris[0].removeprefix("file://")), spherical)
-        elif source.is_file():
-            spherical = source
+        elif source.is_file() or asset.brand == "generic":
+            spherical = source if source.is_file() else _path_from_uri(asset.source_uris[0])
         else:
             raw_receipt = legacy_executor.process_raw_asset(
                 asset,
@@ -362,13 +417,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             editorial = candidate.get("editorial")
             if editorial and editorial["subject_ids"] and target_subject == "scene_anchor":
                 exclusion_reason = "NO_TRACK_FOR_ANNOTATED_SUBJECT"
-            camera_action = (
-                candidate.get("director_action_override")
-                or (
-                    preferred_motion(editorial["scene"], target_subject)
-                    if editorial and not intent.camera_action_pinned else intent.camera_action
-                )
-            )
+            camera_action = _allowed_camera_action(intent, candidate, editorial, target_subject)
             plan_intent = ShotIntent(
                 target_subject=target_subject,
                 narrative_intent=intent.style or "highlight",
@@ -391,6 +440,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             chosen = next((
                 item for item in generated
                 if item.constraint_status == "SATISFIED"
+                and item.plan.camera_action not in intent.camera_action_exclusions
                 and (item.plan.camera_action == camera_action or (editorial and not intent.camera_action_pinned))
             ), None)
             if chosen is None and exclusion_reason is None:
@@ -452,6 +502,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         pool_path.write_text(json.dumps(pool, indent=2) + "\n", encoding="utf-8")
         project.save_extension(NAMESPACE, pool_document_id, pool)
         plan_document_id = f"shot_plans_{key}"
+        asset_plan_document_ids[asset.asset_id] = plan_document_id
         plan_payload = {
             "schema": "org.ovolab.vidovo.shot-plan-set/1",
             "asset_id": asset.asset_id,
@@ -502,7 +553,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             ]
         )
 
-    _, sequence_plan = direct_shot_sequence(
+    ordered, sequence_plan = direct_shot_sequence(
         all_grouped_candidates,
         edit_goal=intent.edit_goal,
         scene=intent.scene,
@@ -511,22 +562,38 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         audio_cues=all_audio_cues,
         camera_action_pinned=intent.camera_action_pinned,
     )
-    project.save_extension(
-        NAMESPACE,
-        "sequence_plan",
-        sequence_plan.model_dump(mode="json", by_alias=True),
-    )
+    apply_sequence_selection(all_plan_candidates, ordered)
     first_graph_document_id = next(iter(graph_document_ids.values()), None)
-    project.save_extension(
-        NAMESPACE,
-        "shot_plans",
-        {
-            "schema": "org.ovolab.vidovo.shot-plan-set/1",
-            "graph_document_id": first_graph_document_id,
-            "graph_document_ids": graph_document_ids,
-            "budget_receipts": budget_receipts,
-            "candidates": all_plan_candidates,
-        },
+
+    def save_plan_documents() -> None:
+        project.save_extension(
+            NAMESPACE,
+            "sequence_plan",
+            sequence_plan.model_dump(mode="json", by_alias=True),
+        )
+        project.save_extension(
+            NAMESPACE,
+            "shot_plans",
+            {
+                "schema": "org.ovolab.vidovo.shot-plan-set/1",
+                "graph_document_id": first_graph_document_id,
+                "graph_document_ids": graph_document_ids,
+                "budget_receipts": budget_receipts,
+                "candidates": all_plan_candidates,
+            },
+        )
+        for asset_id, document_id in asset_plan_document_ids.items():
+            document = project.read_extension(NAMESPACE, document_id)
+            document["candidates"] = [
+                candidate
+                for candidate in all_plan_candidates
+                if candidate["plan"]["asset_id"] == asset_id
+            ]
+            project.save_extension(NAMESPACE, document_id, document)
+
+    save_plan_documents()
+    job.stage_refs["sequence_plan"] = str(
+        project.path / "extensions" / NAMESPACE / "sequence_plan.json"
     )
     job.stage_refs["shot_plans"] = str(
         project.path / "extensions" / NAMESPACE / "shot_plans.json"
@@ -541,85 +608,123 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         **render_kwargs,
     )
     # Section 6.5: nine-point post-render shot critic and bounded single-round local rework.
-    critic_reports = []
+    critic_reports = _critic_reports(render_result)
     rework_receipts = []
-    swapped_any = False
+    roll_receipts = []
+    quality_by_shot = {
+        shot["shot_id"]: shot.get("quality") or {} for shot in render_result["shots"]
+    }
     planned_by_id = {item["plan"]["shot_id"]: item for item in all_plan_candidates}
-    for shot in render_result["shots"]:
-        plan_dict = shot.get("plan")
-        if not plan_dict:
-            continue
-        from agent360.spatial.planning import ShotPlanV2
-
-        plan_model = ShotPlanV2.model_validate(plan_dict)
-        critic_report = evaluate_post_render_shot_critic(plan_model, shot.get("quality") or {})
-        critic_reports.append(critic_report)
+    for critic_report in critic_reports:
         if (
-            critic_report["status"] == "FAIL"
-            and critic_report["rework_route"] in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION")
-            and not intent.camera_action_pinned
+            critic_report["status"] != "FAIL"
+            or critic_report["rework_route"] not in ("ADJUST_VIEWPOINT", "SMOOTH_MOTION")
         ):
-            failed_id = plan_model.shot_id
-            failed_cand_id = plan_model.local_candidate_id
-            alternative = next(
-                (
-                    item for item in all_plan_candidates
-                    if item["plan"]["local_candidate_id"] == failed_cand_id
-                    and item["plan"]["shot_id"] != failed_id
-                    and item["constraint_status"] == "SATISFIED"
-                    and item["budget_status"] == "INCLUDED"
-                ),
-                None,
-            )
-            if alternative is not None and failed_id in planned_by_id:
-                planned_by_id[failed_id]["selected"] = False
-                alternative["selected"] = True
-                swapped_any = True
-                rework_receipts.append(
+            continue
+        failed_id = critic_report["shot_id"]
+        failed = planned_by_id.get(failed_id)
+        if failed is None:
+            continue
+        if not critic_report["checks"].get("visual_horizon_level", True):
+            horizon = (
+                (quality_by_shot.get(failed_id) or {}).get("perceptual") or {}
+            ).get("visual_horizon") or {}
+            confidence = float(horizon.get("confidence") or 0.0)
+            tilt = float(horizon.get("worst_tilt_deg") or 0.0)
+            if confidence >= 0.45 and abs(tilt) >= 7.0:
+                current = float(failed["plan"].get("camera_roll_deg") or 0.0)
+                corrected = max(-90.0, min(90.0, current - tilt))
+                failed["plan"]["camera_roll_deg"] = corrected
+                roll_receipts.append(
                     {
-                        "replaced_shot_id": failed_id,
-                        "replacement_shot_id": alternative["plan"]["shot_id"],
-                        "rework_route": critic_report["rework_route"],
+                        "shot_id": failed_id,
+                        "rework_route": "ROLL_CORRECTION",
+                        "tilt_deg": tilt,
+                        "confidence": confidence,
+                        "camera_roll_deg": corrected,
                         "reasons": critic_report["reasons"],
                     }
                 )
-    if swapped_any:
-        project.save_extension(
-            NAMESPACE,
-            "shot_plans",
-            {
-                "schema": "org.ovolab.vidovo.shot-plan-set/1",
-                "graph_document_id": first_graph_document_id,
-                "graph_document_ids": graph_document_ids,
-                "budget_receipts": budget_receipts,
-                "candidates": all_plan_candidates,
-            },
+                continue
+        alternative = next(
+            (
+                item for item in all_plan_candidates
+                if item["plan"]["asset_id"] == failed["plan"]["asset_id"]
+                and item["plan"]["local_candidate_id"] == failed["plan"]["local_candidate_id"]
+                and item["plan"]["shot_id"] != failed_id
+                and item["plan"]["camera_action"] not in intent.camera_action_exclusions
+                and (
+                    not intent.camera_action_pinned
+                    or item["plan"]["camera_action"] == intent.camera_action
+                )
+                and item["constraint_status"] == "SATISFIED"
+                and item["budget_status"] == "INCLUDED"
+            ),
+            None,
         )
+        if alternative is None:
+            continue
+        failed["selected"] = False
+        alternative["selected"] = True
+        rework_receipts.append(
+            {
+                "replaced_shot_id": failed_id,
+                "replacement_shot_id": alternative["plan"]["shot_id"],
+                "rework_route": critic_report["rework_route"],
+                "reasons": critic_report["reasons"],
+            }
+        )
+    if rework_receipts or roll_receipts:
+        if rework_receipts:
+            plan_by_shot_id = {item["plan"]["shot_id"]: item for item in all_plan_candidates}
+            updated_groups = [
+                [
+                    ShotCandidatePlan.model_validate(plan_by_shot_id[item.plan.shot_id])
+                    for item in group
+                ]
+                for group in all_grouped_candidates
+            ]
+            ordered, sequence_plan = direct_shot_sequence(
+                updated_groups,
+                edit_goal=intent.edit_goal,
+                scene=intent.scene,
+                pace=intent.pace,
+                beat_times_ns=all_beat_times_ns,
+                audio_cues=all_audio_cues,
+                camera_action_pinned=intent.camera_action_pinned,
+                excluded_shot_ids=frozenset(
+                    receipt["replaced_shot_id"] for receipt in rework_receipts
+                ),
+            )
+            apply_sequence_selection(all_plan_candidates, ordered)
+        save_plan_documents()
         render_result = render_selected_project_shots(
             project,
             workspace / "renders",
-            include_nle=job.output.include_uep,
+            **render_kwargs,
         )
-        critic_reports = []
-        for shot in render_result["shots"]:
-            plan_dict = shot.get("plan")
-            if plan_dict:
-                from agent360.spatial.planning import ShotPlanV2
-
-                critic_reports.append(
-                    evaluate_post_render_shot_critic(
-                        ShotPlanV2.model_validate(plan_dict), shot.get("quality") or {}
-                    )
-                )
+        critic_reports = _critic_reports(render_result)
+    all_rework_receipts = [*roll_receipts, *rework_receipts]
+    unresolved_shot_ids = [
+        report["shot_id"] for report in critic_reports if report["status"] == "FAIL"
+    ]
     project.save_extension(
         NAMESPACE,
         "shot_critic",
         {
             "schema": "org.ovolab.vidovo.shot-critic-set/1",
+            "status": "PARTIAL" if unresolved_shot_ids else "PASS",
             "reports": critic_reports,
-            "rework_receipts": rework_receipts,
+            "rework_receipts": all_rework_receipts,
+            "unresolved_shot_ids": unresolved_shot_ids,
         },
     )
+    render_result["critic"] = {
+        "status": "PARTIAL" if unresolved_shot_ids else "PASS",
+        "reports": critic_reports,
+        "rework_receipts": all_rework_receipts,
+        "unresolved_shot_ids": unresolved_shot_ids,
+    }
     receipts.append(render_result["receipt"])
     result = legacy_executor.finalize_delivery(
         job,

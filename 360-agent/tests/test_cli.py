@@ -5,6 +5,7 @@ from typer.testing import CliRunner
 
 from agent360 import __version__ as vidovo_version, camera_profiles
 from agent360.cli import app
+from agent360.diagnostics import doctor_report
 from agent360.jobs import ArtifactRef, JobManifest, OutputTarget
 from uep import __version__ as uep_version
 from uep.backends import BackendUnavailable
@@ -56,6 +57,16 @@ def test_doctor_reports_local_release_readiness_without_claiming_host_validation
     assert report["media_backends"]["ffmpeg"]
     assert report["host_verification"] == "UNCHECKED"
     assert "distribution" in report
+
+
+def test_doctor_distinguishes_configured_vlm_from_authorized_send(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARIES_API_KEY", "placeholder")
+
+    report = doctor_report(tmp_path)
+
+    assert report["privacy"]["cloud_vlm"] == "CONFIGURED_UNVERIFIED"
+    assert report["privacy"]["cloud_vlm_authorization"] == "PER_TASK_CONSENT_REQUIRED"
+    assert report["privacy"]["cloud_vlm_last_send"] == "NOT_RECORDED_BY_DOCTOR"
 
 
 @pytest.mark.parametrize(

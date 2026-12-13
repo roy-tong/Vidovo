@@ -17,7 +17,7 @@ The historical names `360-agent`, `360agent`, `agent360` and `360-editing` remai
 
 - `uep/src/uep/` — timeline, temporal, spatial, render, delivery, roundtrip, benchmarks, CLI.
 - `uep/specs/`, `uep/benchmark/`, `uep/fixtures/` — schemas, synthetic fixtures and benchmark manifests. No original footage.
-- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport).
+- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport) and `highlight/` (six-layer panoramic highlight engine: events, value, viewpoints, directing, editing, critic).
 - `360-agent/specs/`, `360-agent/src/agent360/resources/360-editing/` — product contracts and the packaged skill.
 - `docs/` — architecture decisions, progress audit, roadmap, external blockers and release notes.
 - `docs/ipd/` — IPD research repository, market/user/product/technology/business plans, stage gates, evaluation system and research templates.
@@ -33,6 +33,8 @@ python3 -m venv .venv
 .venv/bin/360agent doctor
 .venv/bin/vidovo ipd status --repo docs/ipd/repository.json
 .venv/bin/vidovo ipd validate --repo docs/ipd/repository.json
+.venv/bin/vidovo highlight demo --output /tmp/highlight-demo.json
+.venv/bin/vidovo highlight discover GRAPH.json SIGNALS.json --scene ski --goal action --edit-goal sports_reel
 ```
 
 Run the two pytest roots separately: they contain same-named modules. Python 3.10+ is required for `vidovo`; `uep` supports 3.9+.

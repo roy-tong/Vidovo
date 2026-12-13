@@ -140,6 +140,7 @@ def test_perceptual_qa_flags_visibly_tilted_frame_and_triggers_critic_rework():
     critic = evaluate_post_render_shot_critic(plan, {"technical": {"status": "PASS"}, "perceptual": pqa})
     assert critic["checks"]["visual_horizon_level"] is False
     assert critic["rework_route"] == "ADJUST_VIEWPOINT"
+    assert critic["status"] == "FAIL"
 
 
 def test_gold_review_package_bridge(tmp_path):
@@ -160,3 +161,33 @@ def test_gold_review_package_bridge(tmp_path):
     assert bridged["schema"] == "org.ovolab.vidovo.gold-review-bridge/1"
     assert bridged["ready_for_benchmark"] is True
     assert len(bridged["reviews"]) == 2
+
+
+def test_confident_high_horizon_gap_triggers_rework():
+    from agent360.spatial.planning import ShotIntent, build_shot_plan
+
+    graph = _empty_graph()
+    plan = build_shot_plan(
+        graph,
+        ShotIntent(target_subject="scene_anchor", camera_action="Static"),
+        source_range_ns=(0, 2_000_000_000),
+    )
+    perceptual = {
+        "status": "WARNING",
+        "motion": {"status": "PASS"},
+        "completeness": {"status": "PASS", "min_subject_completeness": 1.0},
+        "visual_horizon": {
+            "status": "PASS_WITH_GAP",
+            "max_abs_tilt_deg": 73.22,
+            "worst_tilt_deg": -73.22,
+            "confidence": 0.5271,
+        },
+    }
+
+    critic = evaluate_post_render_shot_critic(
+        plan, {"technical": {"status": "PASS"}, "perceptual": perceptual}
+    )
+
+    assert critic["checks"]["visual_horizon_level"] is False
+    assert critic["rework_route"] == "ADJUST_VIEWPOINT"
+    assert critic["status"] == "FAIL"

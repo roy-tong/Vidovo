@@ -1078,3 +1078,63 @@ def test_default_edit_preserves_ranking_constraint_exclusion(tmp_path, monkeypat
     assert all(candidate["constraint_status"] == "UNSATISFIED" for candidate in plans)
     assert all(candidate["budget_status"] == "EXCLUDED" for candidate in plans)
     assert all(candidate["exclusion_reason"].startswith("CONSTRAINT_UNSATISFIED:") for candidate in plans)
+
+
+def test_director_selection_is_authoritative_for_render_order():
+    from agent360.director import apply_sequence_selection, direct_shot_sequence
+    from agent360.review import plans_to_render
+    from agent360.spatial.planning import ShotCandidatePlan, generate_viewpoint_candidates
+
+    graph = _graph()
+    ranges = [
+        (0, 200_000_000),
+        (400_000_000, 600_000_000),
+        (800_000_000, 1_000_000_000),
+    ]
+    groups = []
+    for index, source_range in enumerate(ranges):
+        candidates = generate_viewpoint_candidates(
+            graph,
+            "person_001",
+            source_range_ns=source_range,
+            candidate_id=f"event_{index + 1}",
+        )
+        for candidate in candidates:
+            candidate.constraint_status = "SATISFIED"
+        chosen = next(candidate for candidate in candidates if candidate.plan.camera_action == "Follow")
+        chosen.selected = True
+        groups.append(candidates)
+
+    original_third = next(candidate for candidate in groups[2] if candidate.selected)
+    ordered, sequence_plan = direct_shot_sequence(
+        groups,
+        edit_goal="sports_reel",
+        scene="sports",
+    )
+
+    assert [cut.source_range_ns for cut in sequence_plan.cuts] == sorted(
+        cut.source_range_ns for cut in sequence_plan.cuts
+    )
+    candidate_dicts = [
+        candidate.model_dump(mode="json", by_alias=True)
+        for group in groups
+        for candidate in group
+    ]
+    apply_sequence_selection(candidate_dicts, ordered)
+    selected_ids = {
+        candidate["plan"]["shot_id"] for candidate in candidate_dicts if candidate["selected"]
+    }
+    assert selected_ids == {candidate.plan.shot_id for candidate in ordered}
+    assert not next(
+        candidate
+        for candidate in candidate_dicts
+        if candidate["plan"]["shot_id"] == original_third.plan.shot_id
+    )["selected"]
+
+    rendered = plans_to_render(
+        [ShotCandidatePlan.model_validate(candidate) for candidate in candidate_dicts],
+        sequence_plan,
+    )
+    assert [candidate.plan.shot_id for candidate in rendered] == [
+        cut.shot_id for cut in sequence_plan.cuts
+    ]

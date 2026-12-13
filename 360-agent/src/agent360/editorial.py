@@ -12,6 +12,44 @@ from uep.evaluation import temporal_iou
 Scene = Literal["sports", "family", "travel", "pets", "social", "performance", "pov"]
 CameraAction = Literal["Static", "Pan", "Zoom", "Follow", "Reveal"]
 CAMERA_ACTIONS = ("Static", "Pan", "Zoom", "Follow", "Reveal")
+CAMERA_ACTION_TERMS: dict[str, tuple[str, ...]] = {
+    "Static": (
+        r"固定(?:机位|镜头|视角)?",
+        r"静止(?:机位|镜头)?",
+        r"不动(?:的)?(?:机位|镜头)?",
+        r"(?<![a-z])static(?![a-z])",
+        r"(?<![a-z])locked[- ]?off(?![a-z])",
+    ),
+    "Pan": (
+        r"摇镜(?:头)?",
+        r"摇摄",
+        r"横摇",
+        r"(?<![a-z])pan(?:ning)?(?![a-z])",
+    ),
+    "Zoom": (
+        r"推近",
+        r"拉近",
+        r"变焦",
+        r"推镜(?:头)?",
+        r"(?<![a-z])zoom(?:ing)?(?![a-z])",
+    ),
+    "Follow": (
+        r"跟拍",
+        r"跟随",
+        r"跟镜(?:头)?",
+        r"跟住",
+        r"(?<![a-z])follow(?:ing)?(?![a-z])",
+    ),
+    "Reveal": (
+        r"揭示",
+        r"展现",
+        r"摇出",
+        r"拉远",
+        r"后拉",
+        r"(?<![a-z])reveal(?:ing)?(?![a-z])",
+        r"(?<![a-z])pull[- ]?back(?![a-z])",
+    ),
+}
 SCENE_ALIASES = {"ski": "sports", "life": "family"}
 SCENE_TERMS = {
     "sports": r"\b(?:ski(?:ing)?|snowboard(?:ing)?|sport(?:s)?|cycling|surf(?:ing)?)\b|滑雪|运动集锦|极限运动|运动记录|骑行|冲浪|滑板|跑步",

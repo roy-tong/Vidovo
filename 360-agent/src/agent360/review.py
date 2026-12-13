@@ -23,9 +23,29 @@ def apply_shot_decisions(candidates: list[ShotCandidatePlan], decisions: dict) -
     ]
 
 
-def plans_to_render(candidates: list[ShotCandidatePlan]) -> list[ShotCandidatePlan]:
+def plans_to_render(
+    candidates: list[ShotCandidatePlan],
+    sequence_plan=None,
+) -> list[ShotCandidatePlan]:
     selected = [candidate for candidate in candidates if candidate.selected]
-    if selected and all(candidate.plan.editorial for candidate in selected):
+    if sequence_plan is not None:
+        cuts = (
+            sequence_plan.cuts
+            if hasattr(sequence_plan, "cuts")
+            else sequence_plan.get("cuts", [])
+        )
+        order = {cut.shot_id if hasattr(cut, "shot_id") else cut["shot_id"]: index
+                 for index, cut in enumerate(cuts)}
+        selected_ids = {candidate.plan.shot_id for candidate in selected}
+        missing = sorted(set(order) - selected_ids)
+        extra = sorted(selected_ids - set(order))
+        if missing or extra:
+            raise ValueError(
+                "sequence plan and shot selection disagree; "
+                f"missing={missing}, extra={extra}"
+            )
+        selected.sort(key=lambda candidate: order[candidate.plan.shot_id])
+    elif selected and all(candidate.plan.editorial for candidate in selected):
         asset_order = {asset_id: index for index, asset_id in enumerate(
             dict.fromkeys(candidate.plan.asset_id for candidate in selected)
         )}

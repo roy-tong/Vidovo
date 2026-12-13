@@ -10,6 +10,8 @@
 
 ## 1. Live Desktop Host Verification: macOS CapCut 9.9.0 (7/7 PASS)
 
+Scope: the live host run used a 24-frame, ~1-second minimal project. It does not generalise to complex native projects; those remain `UNCHECKED`.
+
 Generated a native CapCut draft from UEP, registered it in CapCut 9.9.0 (`darwin`), opened it with zero media-relink modal after fixing native `file://` path serialization (`_native_media_path()` in `jianying.py`), saved, relaunched, read back, and exported a real 1080p `.mov`.
 
 | Stage | Result | Observed Evidence (2026-12-12) |
@@ -37,7 +39,7 @@ Tested planar E1 reprojection seeking deep into a real 11.1-minute (`667.3s`, `2
   - **Insta360 X5** (`580 MB .insv`) → Premiere FCP7 XML: stitched via `insv-studio`, baked to planar MP4, `DELIVERED` (`struct=PASS, sem=PASS, media=PASS, E1=PASS`).
   - **DJI Osmo 360** (`375 MB .OSV`) → CapCut native draft: stitched via `OpenOSV`, baked to planar MP4, `DELIVERED` (`struct=PASS, sem=PASS, media=PASS, E1=PASS`).
   - **DJI Osmo 360 II** (10-bit `.osv`): full decode + stitch + planar reframe `PASS`.
-- **Real NLE projects (17 projects, 128 conversion attempts, 0 crashes)**:
+- **Real NLE projects (17 projects, 128 conversion attempts, 0 crashes)**. Every conversion used `--allow-approximate --allow-bake`; zero crashes is execution stability, not lossless conversion:
   - **DaVinci Resolve 20.3.1 `.drp`** (`113 KB`, 11 tracks / 73 clips / 13 assets, 60fps): converts to Premiere FCP7 XML and Resolve OTIO with `struct=PASS, sem=PASS`.
   - **Avid / OTIO `.aaf`** (6 real files): all 6 analyze cleanly; `30fps.aaf` and `avid_data_track_example.aaf` pass `struct=PASS, sem=PASS` across all 5 targets (Premiere, Final Cut, Resolve, Jianying, CapCut).
   - **Encrypted Jianying 9.0.0 & 11.9.3 drafts**: detected as `protection=ENCODED` and honestly reported as `BLOCKED` with zero decryption or bypass attempts.

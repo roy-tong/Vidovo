@@ -25,7 +25,7 @@ from agent360.editorial_benchmark import (
     evaluate_editorial_benchmark,
     render_benchmark_markdown_report,
 )
-from agent360.editorial_understand import discover_editorial_understanding
+from agent360.editorial_understand import _infer_event_type, discover_editorial_understanding
 from agent360.intent import parse_editing_intent
 from agent360.jobs import OutputTarget
 from agent360.spatial.cinematography import (
@@ -218,6 +218,11 @@ def test_motion_critic_measures_acceleration_jerk_overshoot_and_post_render_crit
     assert critic["schema"] == "org.ovolab.vidovo.shot-critic/1"
     assert critic["checks"]["fov_stable"] is False
     assert critic["rework_route"] == "SMOOTH_MOTION"
+    assert critic["status"] == "FAIL"
+
+
+def test_motion_only_sports_event_is_not_claimed_as_jump():
+    assert _infer_event_type("sports", 2.0, has_interaction=False, has_cheer=False) == "other"
 
 
 def test_multimodal_understand_and_director_multi_shot_pipeline():
@@ -331,3 +336,42 @@ def test_auto_editorial_cli_and_pilot_scaffold_and_markdown_report(tmp_path, mon
     md = render_benchmark_markdown_report(report)
     assert "# VIDOVO 全景剪辑质量评测报告" in md
     assert "D001" in md and "Composition" in md
+
+
+def test_opposite_chinese_camera_instructions_produce_different_plans(tmp_path, monkeypatch):
+    source = tmp_path / "sphere.mp4"
+    create_synthetic_video(
+        source,
+        width=160,
+        height=80,
+        frame_rate=5,
+        duration_ns=2_000_000_000,
+        cut_frame_index=2,
+    )
+    monkeypatch.setenv("AGENT360_RUNTIME_DIR", str(tmp_path / "runtime"))
+    runner = CliRunner()
+
+    def sequence_for(task: str) -> dict:
+        result = runner.invoke(
+            app,
+            [
+                "edit", str(source), "--task", task, "--auto-editorial",
+                "--aspect-ratio", "9:16",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        job = json.loads(result.stdout.split("\n", 1)[1])
+        extension = (
+            Path(job["stage_refs"]["project_path"])
+            / "extensions"
+            / "org.ovolab.vidovo"
+        )
+        return json.loads((extension / "sequence_plan.json").read_text())
+
+    follow = sequence_for("跟拍摩托车，做成竖屏运动集锦")
+    static = sequence_for("固定机位，全程看路，不要跟拍摩托车")
+
+    assert follow["cuts"] and static["cuts"]
+    assert {cut["camera_action"] for cut in follow["cuts"]} == {"Follow"}
+    assert {cut["camera_action"] for cut in static["cuts"]} == {"Static"}
+    assert follow["cuts"][0]["source_range_ns"] == static["cuts"][0]["source_range_ns"]

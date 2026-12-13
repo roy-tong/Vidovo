@@ -1,9 +1,10 @@
 # Vidovo Project Interoperability Engine
 
 **Status:** engineering implementation of the V1.11 Interop Foundation and the
-V1.12 standard-exchange path. Host verification, visual parity and real
-Jianying/CapCut/Insta360 round-trips remain `UNCHECKED` until evidence is
-recorded. See the [readiness review](interop-readiness-review.md) for the
+V1.12 standard-exchange path. CapCut 9.9.0 has a minimal 24-frame (~1s)
+live-host round-trip receipt; complex native projects, Jianying/Insta360
+interactive round-trips and the remaining hosts stay `UNCHECKED` until evidence
+is recorded. See the [readiness review](interop-readiness-review.md) for the
 completed/partial/blocked traceability against the full architecture plan.
 
 The engine is a six-layer subsystem inside `uep`. It reads, understands,

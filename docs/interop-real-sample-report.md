@@ -60,8 +60,9 @@ Representative successful paths:
   all 5 targets (`premiere`, `final-cut`, `resolve`, `jianying`, `capcut`)
   return `DELIVERED` with structural/semantic `PASS` while preserving the full
   compound hierarchy in `vendor_extensions["uep.nested.preserved"]` + `opaque/`.
-- CapCut native draft writing: implemented and round-trips structurally, but the
-  target host is not verified. Native CapCut import remains `UNCHECKED`.
+- CapCut native draft writing: implemented and round-trips structurally. Native
+  CapCut import is verified only for the 24-frame (~1s) minimal live-host
+  project; complex native projects remain `UNCHECKED`.
 - Insta360 native `.insprj` writing: supported for one spherical media clip;
   empty or multi-clip timelines are `BLOCKED`.
 - DJI: no public native project format; see the panoramic handoff section
@@ -129,8 +130,10 @@ project; native DJI import remains `UNCHECKED`.
   installed on this machine (Premiere/FCP require paid licenses/App Store; Resolve/DJI
   require vendor portal downloads); their interactive host open/save/reopen/export gates
   remain `UNCHECKED`.
-- Interactive GUI editor save/reopen/render-export receipts for CapCut 9.9.0,
-  JianyingPro 11.9.3, and Insta360 Studio 6.0.8 remain `UNCHECKED`.
+- CapCut 9.9.0 has a minimal 24-frame (~1s) GUI open/save/reopen/export
+  receipt; complex native projects and Premiere/Resolve GUI receipts remain
+  `UNCHECKED`. JianyingPro 11.9.3 and Insta360 Studio 6.0.8 interactive
+  save/export remain `UNCHECKED`.
 - Real 10-minute/1-hour footage benchmarks and two-person Gold Set review remain open.
 
 ## Interpretation

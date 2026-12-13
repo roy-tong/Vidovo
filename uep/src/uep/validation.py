@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
+import av
 import imageio_ffmpeg
 import numpy as np
 import opentimelineio as otio
@@ -27,6 +28,17 @@ def _path_from_uri(uri: str) -> Path:
     if parsed.scheme != "file":
         raise ValueError(f"only local file URIs are supported by this validator: {uri}")
     return Path(unquote(parsed.path))
+
+
+def _is_equirectangular_video(path: Path) -> bool:
+    try:
+        with av.open(str(path)) as container:
+            if not container.streams.video:
+                return False
+            video = container.streams.video[0]
+            return video.height > 0 and 1.9 <= video.width / video.height <= 2.1
+    except Exception:
+        return False
 
 
 def _check_file(uri: str, expected_sha256: str) -> Optional[str]:
@@ -174,6 +186,7 @@ def validate_project(project: UEPProject) -> Dict:
     technical_checked = False
     visual_metrics = []
     visual_errors: List[str] = []
+    visual_skipped: List[str] = []
     visual_checked = False
     perceptual_metrics = []
     perceptual_errors: List[str] = []
@@ -230,6 +243,9 @@ def validate_project(project: UEPProject) -> Dict:
 
         source_suffix = source_path.suffix.lower()
         if source_suffix not in (".mp4", ".png", ".jpg", ".jpeg"):
+            continue
+        if source_suffix == ".mp4" and not _is_equirectangular_video(source_path):
+            visual_skipped.append(str(source_path))
             continue
         visual_checked = True
         try:
@@ -289,6 +305,7 @@ def validate_project(project: UEPProject) -> Dict:
         "technical_metrics": technical_metrics,
         "visual_errors": visual_errors,
         "visual_metrics": visual_metrics,
+        "visual_skipped_sources": visual_skipped,
         "perceptual_errors": perceptual_errors,
         "perceptual_warnings": perceptual_warnings,
         "perceptual_metrics": perceptual_metrics,

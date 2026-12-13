@@ -169,8 +169,30 @@ def finalize_delivery(
         "PASS",
         "WARNING",
     ):
-        validation["status"] = "FAIL"
-    target_ns = job.output.target_duration_seconds * 1_000_000_000 if job.output.target_duration_seconds else None
+        validation = {
+            "status": "PARTIAL",
+            "reasons": ["perceptual QA coverage is incomplete for some shots"],
+        }
+    critic = (render_result or {}).get("critic") or {}
+    unresolved_shot_ids = critic.get("unresolved_shot_ids") or []
+    consistency = (render_result or {}).get("sequence_consistency") or {}
+    if validation["status"] == "PASS" and (
+        unresolved_shot_ids or consistency.get("status") == "FAIL"
+    ):
+        validation = {
+            "status": "PARTIAL",
+            "reasons": [
+                *(
+                    [f"shot critic unresolved: {', '.join(unresolved_shot_ids)}"]
+                    if unresolved_shot_ids else []
+                ),
+                *(
+                    ["sequence plan, render and NLE exports disagree"]
+                    if consistency.get("status") == "FAIL" else []
+                ),
+            ],
+        }
+    target_ns = parse_editing_intent(job.task, job.preferences, job.output).target_duration_ns
     reel = None
     if job.output.highlight_reel:
         reel = assemble_reel(shots, workspace / "highlight_reel.mp4", target_ns)
@@ -274,13 +296,29 @@ def finalize_delivery(
     if event_coverage:
         receipt["requested_event_coverage"] = event_coverage
     missing_events = event_coverage["missing"] if event_coverage else []
+    if critic:
+        receipt["shot_critic"] = {
+            "status": critic.get("status"),
+            "unresolved_shot_ids": unresolved_shot_ids,
+            "rework_receipts": critic.get("rework_receipts", []),
+        }
+    if consistency:
+        receipt["sequence_consistency"] = consistency
+        consistency_receipt = consistency.get("receipt_path")
+        if consistency_receipt and consistency_receipt not in receipts:
+            receipts.append(consistency_receipt)
     receipt_path = workspace / "delivery.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     receipts.append(str(receipt_path))
+    errors = []
+    if missing_events:
+        errors.append(
+            f"Requested annotated event types are absent from the render: {', '.join(missing_events)}"
+        )
+    errors.extend(validation.get("reasons", []))
     return {
         "status": "DELIVERED" if validation["status"] == "PASS" and not missing_events else "PARTIAL",
-        "error": f"Requested annotated event types are absent from the render: {', '.join(missing_events)}"
-        if missing_events else None,
+        "error": "; ".join(errors) if errors else None,
         "artifacts": artifacts,
         "receipt_refs": receipts,
         "project_path": str(project.path),
@@ -293,6 +331,17 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
 
         return execute_interop_job(job, workspace, cancelled, report)
     if job.mode == "edit":
+        from agent360.pipeline_router import select_edit_pipeline
+
+        pipeline = select_edit_pipeline(job)
+        if pipeline == "planar":
+            from agent360.planar_pipeline import execute_planar_edit
+
+            return execute_planar_edit(job, workspace, cancelled, report)
+        if pipeline == "mixed":
+            from agent360.mixed_pipeline import execute_mixed_edit
+
+            return execute_mixed_edit(job, workspace, cancelled, report)
         from agent360.edit_pipeline import execute_spatial_edit
 
         return execute_spatial_edit(job, workspace, cancelled, report)
