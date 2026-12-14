@@ -82,6 +82,24 @@ class FakeService:
             ),
             encoding="utf-8",
         )
+        (workspace / "highlight_plan.json").write_text(
+            json.dumps(
+                {
+                    "schema": "org.ovolab.vidovo.panoramic-highlight/1",
+                    "document_id": "highlight_doc",
+                    "asset_id": "asset",
+                    "events": [],
+                    "highlights": [
+                        {"highlight_id": "highlight_a", "event_id": "event_a", "selection": "selected"},
+                        {"highlight_id": "highlight_b", "event_id": "event_b", "selection": "selected"},
+                    ],
+                    "shots": [],
+                    "edit_plan": {},
+                    "critic": {},
+                }
+            ),
+            encoding="utf-8",
+        )
         (workspace / "project.uep").mkdir(exist_ok=True)
         (workspace / "project.uep" / "README.txt").write_text("project", encoding="utf-8")
         outside = self.storage_root.parent / f"{job_id}-outside.mp4"
@@ -125,6 +143,12 @@ class FakeService:
                 artifact_id="shot_plans",
                 kind="shot_plans",
                 uri=str(workspace / "shot_plans.json"),
+                status="AVAILABLE",
+            ),
+            ArtifactRef(
+                artifact_id="highlight",
+                kind="highlight_plan",
+                uri=str(workspace / "highlight_plan.json"),
                 status="AVAILABLE",
             ),
             ArtifactRef(
@@ -406,6 +430,196 @@ def test_submit_rejects_invalid_tasks_and_unknown_jobs(web):
         base_url, "/api/jobs/job_missing/artifacts/reel"
     )
     assert status == 404
+
+
+def test_highlight_review_page_is_served(web):
+    base_url, _service, _storage, _server = web
+    status, headers, body = _request(base_url, "/highlight")
+    assert status == 200
+    assert headers["Content-Type"].startswith("text/html")
+    assert "Vidovo Highlight Review" in body.decode("utf-8")
+    assert "/highlight/review" in body.decode("utf-8")
+    assert "current_stage" in body.decode("utf-8")
+    assert "Refresh job" in body.decode("utf-8")
+
+
+def test_highlight_plan_get_and_review(web):
+    base_url, _service, storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+
+    status, _headers, body = _request(base_url, f"/api/jobs/{job_id}/highlight")
+    payload = json.loads(body)
+    assert status == 200, body
+    assert payload["artifact_id"] == "highlight"
+    assert [item["highlight_id"] for item in payload["document"]["highlights"]] == [
+        "highlight_a",
+        "highlight_b",
+    ]
+    assert payload["preview_artifacts"][0]["artifact_id"] == "reel"
+
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/highlight/review",
+        method="POST",
+        payload={
+            "decisions": {"highlight_a": "rejected"},
+            "reasons": {"highlight_a": "wrong focus"},
+            "reviewer": "qa-1",
+        },
+    )
+    reviewed = json.loads(body)
+    assert status == 200, body
+    assert reviewed["status"] == "REVIEWED"
+    changed = next(
+        item for item in reviewed["document"]["highlights"]
+        if item["highlight_id"] == "highlight_a"
+    )
+    assert changed["selection"] == "rejected"
+    workspace = storage / job_id
+    assert (workspace / "highlight_plan.json.reviewed.json").is_file()
+    assert (workspace / "highlight_plan.json.review.json").is_file()
+
+
+def test_highlight_plan_review_rejects_unknown_ids(web):
+    base_url, _service, _storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/highlight/review",
+        method="POST",
+        payload={"decisions": {"missing": "rejected"}},
+    )
+    assert status == 400, body
+    assert "unknown highlights" in body.decode("utf-8")
+
+
+def test_highlight_page_exposes_filters_and_viewpoint_comparison(web):
+    base_url, _service, _storage, _server = web
+    status, _headers, body = _request(base_url, "/highlight")
+    assert status == 200
+    text = body.decode("utf-8")
+    for marker in ("filter-category", "filter-decision", "多视角候选", "safe-frame", "3x3 grid", "Open preview", "Load output review", "preferred_shots"):
+        assert marker in text
+
+
+def test_output_review_get_and_record(web):
+    base_url, _service, storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+
+    status, _headers, body = _request(base_url, f"/api/jobs/{job_id}/review-output")
+    payload = json.loads(body)
+    assert status == 200, body
+    assert payload["operation"] == "review_output"
+    assert payload["receipt"]["gates"]["editorial"] == "UNVERIFIED"
+    assert payload["user_review"] is None
+
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/review-output",
+        method="POST",
+        payload={
+            "decision": "accepted",
+            "reviewer": "qa-1",
+            "note": "local review",
+            "issues": ["audio check pending"],
+        },
+    )
+    recorded = json.loads(body)
+    assert status == 200, body
+    assert recorded["status"] == "REVIEWED"
+    assert recorded["user_review"]["decision"] == "accepted"
+    assert recorded["user_review"]["user_reported"] is True
+    assert recorded["user_review"]["gates"]["editorial"] == "UNVERIFIED"
+    assert (storage / job_id / "output-review.json").is_file()
+
+    status, _headers, body = _request(base_url, f"/api/jobs/{job_id}/review-output")
+    assert status == 200
+    assert json.loads(body)["user_review"]["reviewer"] == "qa-1"
+
+
+def test_output_review_rejects_unknown_decision(web):
+    base_url, _service, _storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/review-output",
+        method="POST",
+        payload={"decision": "maybe"},
+    )
+    assert status == 400, body
+    assert "accepted or rejected" in body.decode("utf-8")
+
+
+def test_highlight_correction_updates_viewpoint_and_records_receipt(web):
+    from agent360.highlight.engine import synthetic_demo_document
+
+    base_url, _service, storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+    document = synthetic_demo_document()
+    (storage / job_id / "highlight_plan.json").write_text(
+        json.dumps(document.model_dump(mode="json", by_alias=True)),
+        encoding="utf-8",
+    )
+    shot = document.shots[0]
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/highlight/correct",
+        method="POST",
+        payload={
+            "corrections": [
+                {"kind": "viewpoint", "shot_id": shot.shot_id, "hfov_deg": 65.0}
+            ]
+        },
+    )
+    payload = json.loads(body)
+    assert status == 200, body
+    assert payload["status"] == "APPLIED"
+    changed = next(
+        item for item in payload["document"]["shots"] if item["shot_id"] == shot.shot_id
+    )
+    assert changed["status"] == "REWORK_REQUIRED"
+    assert changed["viewpoint"]["hfov_deg"] == 65.0
+    assert (storage / job_id / "highlight_plan.json.corrections.json").is_file()
+
+
+def test_highlight_correction_rejects_range_that_cuts_the_peak(web):
+    from agent360.highlight.engine import synthetic_demo_document
+
+    base_url, _service, storage, _server = web
+    job_id = _submit(base_url)
+    _deliver(base_url, job_id)
+    document = synthetic_demo_document()
+    (storage / job_id / "highlight_plan.json").write_text(
+        json.dumps(document.model_dump(mode="json", by_alias=True)),
+        encoding="utf-8",
+    )
+    event = document.events[0]
+    peak = next(phase for phase in event.phases if phase.phase == "peak")
+    status, _headers, body = _request(
+        base_url,
+        f"/api/jobs/{job_id}/highlight/correct",
+        method="POST",
+        payload={
+            "corrections": [
+                {
+                    "kind": "event_range",
+                    "event_id": event.event_id,
+                    "start_ns": peak.start_ns + 1,
+                    "end_ns": peak.end_ns + 10,
+                }
+            ]
+        },
+    )
+    payload = json.loads(body)
+    assert status == 200, body
+    assert payload["status"] == "REJECTED"
+    assert payload["correction"]["rejected"]
+
 
 
 def test_artifact_metadata_content_ranges_and_head(web):

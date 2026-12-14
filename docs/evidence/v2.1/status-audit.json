@@ -1,0 +1,27 @@
+{
+  "schema": "org.ovolab.vidovo.status-audit/1",
+  "captured_at": "2026-12-14T00:00:12+08:00",
+  "source": "docs/evidence/v2.1/ticket-status.json",
+  "counts": {
+    "CODE_DONE": 80,
+    "PARTIAL": 4,
+    "DONE": 26,
+    "BLOCKED": 37
+  },
+  "new_tickets_marked_done": [],
+  "code_done_meaning": "Code and synthetic/contract tests pass; real Gold Set, host, 1-hour footage, GPU or user acceptance remain unchecked.",
+  "external_gate_harness": "360-agent/scripts/v2_1_external_gates.py",
+  "external_gate_status": "BLOCKED_INPUT",
+  "unverified_real_gates": [
+    "REAL_WORLD_GOLD",
+    "10_MINUTE_FOOTAGE",
+    "1_HOUR_FOOTAGE",
+    "PREMIERE_HOST",
+    "RESOLVE_HOST",
+    "GPU_COMPARISON",
+    "REAL_USER_TASK_ACCEPTANCE",
+    "DISTRIBUTION_LICENSE",
+    "MOBILE_AND_AMD"
+  ],
+  "verdict": "NO_NEW_TICKET_MARKED_DONE"
+}

@@ -1,0 +1,206 @@
+{
+  "schema": "org.ovolab.vidovo.requirements-traceability/1",
+  "generated_at": "2026-12-14T02:00:00+08:00",
+  "requirements": [
+    {
+      "id": "REQ-DISCOVERY",
+      "theme": "selection_long_footage",
+      "evidence_context": "vd-discovery-long-footage",
+      "chains": [
+        "PR01"
+      ],
+      "tickets": [
+        "HL-001",
+        "HL-002",
+        "HL-003",
+        "HL-004",
+        "HL-005",
+        "HL-101",
+        "HL-102",
+        "HL-103",
+        "HL-104",
+        "HL-105",
+        "HL-106",
+        "HL-107",
+        "HL-108",
+        "INT-001",
+        "INT-002",
+        "UX-601",
+        "UX-602",
+        "UX-603",
+        "UX-604",
+        "UX-605",
+        "UX-606",
+        "UX-607",
+        "UX-608",
+        "UX-610"
+      ],
+      "tests": [
+        "test_highlight_cli.py",
+        "test_web_app.py",
+        "test_highlight_edit_integration.py"
+      ]
+    },
+    {
+      "id": "REQ-REFRAME",
+      "theme": "reframe_keyframes",
+      "evidence_context": "vd-reframe-keyframes",
+      "chains": [
+        "PR02"
+      ],
+      "tickets": [
+        "CAM-301",
+        "CAM-302",
+        "CAM-303",
+        "CAM-304",
+        "CAM-305",
+        "CAM-306",
+        "CAM-307",
+        "CAM-308",
+        "CAM-309",
+        "EDIT-401",
+        "EDIT-402",
+        "EDIT-403",
+        "EDIT-404",
+        "EDIT-405",
+        "EDIT-406",
+        "INT-003",
+        "UX-603",
+        "UX-604",
+        "VP-201",
+        "VP-202",
+        "VP-203",
+        "VP-204",
+        "VP-205",
+        "VP-206",
+        "VP-207"
+      ],
+      "tests": [
+        "test_highlight_viewpoints.py",
+        "test_highlight_directing.py",
+        "test_highlight_editing.py"
+      ]
+    },
+    {
+      "id": "REQ-PERFORMANCE",
+      "theme": "performance_export",
+      "evidence_context": "vd-performance-long-footage",
+      "chains": [
+        "PR03"
+      ],
+      "tickets": [
+        "MEDIA-001",
+        "MEDIA-002",
+        "MEDIA-003",
+        "MEDIA-004",
+        "PERF-001",
+        "PERF-002",
+        "PERF-003",
+        "PERF-004",
+        "REN-501",
+        "REN-502",
+        "REN-503",
+        "REN-504"
+      ],
+      "tests": [
+        "test_estimate.py",
+        "test_observability.py",
+        "test_render_cache.py"
+      ]
+    },
+    {
+      "id": "REQ-NLE",
+      "theme": "nle_interop",
+      "evidence_context": "vd-nle-handoff",
+      "chains": [
+        "PR04"
+      ],
+      "tickets": [
+        "INT-004",
+        "NLE-001",
+        "NLE-801",
+        "NLE-802",
+        "NLE-803",
+        "NLE-804",
+        "NLE-805",
+        "NLE-806"
+      ],
+      "tests": [
+        "test_project_receipt.py"
+      ]
+    },
+    {
+      "id": "REQ-INGEST",
+      "theme": "ingest_stitch",
+      "evidence_context": "vd-ingest-multibrand",
+      "chains": [
+        "PR05"
+      ],
+      "tickets": [
+        "MEDIA-005",
+        "MEDIA-006",
+        "MEDIA-007"
+      ],
+      "tests": [
+        "test_formats.py"
+      ]
+    },
+    {
+      "id": "REQ-AI-TRUST",
+      "theme": "ai_autocut_trust",
+      "evidence_context": "vd-ai-autocut-trust",
+      "chains": [
+        "PR06"
+      ],
+      "tickets": [
+        "AGENT-001",
+        "AGENT-701",
+        "AGENT-702",
+        "AGENT-703",
+        "AGENT-704",
+        "UX-607"
+      ],
+      "tests": [
+        "test_highlight_cli.py",
+        "test_web_app.py"
+      ]
+    },
+    {
+      "id": "REQ-FINISHING",
+      "theme": "finishing_delivery",
+      "evidence_context": "vd-finishing-delivery",
+      "chains": [
+        "PR07"
+      ],
+      "tickets": [
+        "REN-505",
+        "REN-506",
+        "REN-507"
+      ],
+      "tests": [
+        "test_qc.py",
+        "test_failure_receipts.py"
+      ]
+    },
+    {
+      "id": "REQ-WORKFLOW",
+      "theme": "workflow_fragmentation",
+      "evidence_context": "vd-workflow-fragmentation",
+      "chains": [
+        "PR08"
+      ],
+      "tickets": [
+        "INT-001",
+        "INT-002",
+        "INT-003",
+        "INT-004",
+        "UX-608",
+        "UX-609"
+      ],
+      "tests": [
+        "test_highlight_edit_integration.py",
+        "test_web_app.py"
+      ]
+    }
+  ]
+}

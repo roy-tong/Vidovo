@@ -8,14 +8,14 @@
 > vidovo version
 > vidovo doctor          # checks FFmpeg/VideoToolbox, codecs, paths & environment (zero upload)
 > ```
-> **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.12.1). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
+> **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.12.2). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
 > **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML / Resolve `.drp` / Avid `.aaf` round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
 
 <p align="center">
-  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.12.1 Real-Footage and NLE Interop Benchmark" width="840">
+  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.12.2 Real-Footage and NLE Interop Benchmark" width="840">
 </p>
 
-### Verified Real-Footage & NLE Interop Highlights (v1.12.1)
+### Verified Real-Footage & NLE Interop Highlights (v1.12.2)
 
 | Verification Run | Real Input | Observed Result | Report |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
 
 ```bash
-pip install vidovo==1.12.1
+pip install vidovo==1.12.2
 vidovo version
 ```
 
@@ -128,9 +128,15 @@ export VIDOVO_AUTH_TOKEN='replace-with-a-long-random-token'
 .venv/bin/vidovo edit ./sphere.mp4 --auto-editorial --mode discovery --task "制作运动集锦" --multi-shot
 .venv/bin/vidovo benchmark-init-pilot ./pilot-56-scaffold.json
 .venv/bin/vidovo benchmark-review ./frozen-run.json --markdown ./review-report.md
+
+# 全景高光六层引擎：事件 → 价值 → 视角 → 运镜 → 剪辑 → 审核
+.venv/bin/vidovo highlight demo --output ./highlight-demo.json
+.venv/bin/vidovo highlight discover ./graph.json ./signals.json \
+  --scene ski --goal action --goal achievement --edit-goal sports_reel \
+  --target-duration-seconds 30 --source-width 5760 --source-height 2880
 ```
 
-[摄影规范](docs/cinematography-standard.md) · [高光分类](docs/highlight-taxonomy.md) · [镜头规划](docs/shot-planning-spec.md) · [评测标准](docs/evaluation-standard.md) · [数据集与对照](docs/benchmark-dataset-spec.md)
+[摄影规范](docs/cinematography-standard.md) · [高光分类](docs/highlight-taxonomy.md) · [全景高光引擎](docs/panoramic-highlight-engine.md) · [镜头规划](docs/shot-planning-spec.md) · [评测标准](docs/evaluation-standard.md) · [数据集与对照](docs/benchmark-dataset-spec.md)
 
 默认 Edit 处理完整素材，按 Segment 分析并支持 checkpoint 恢复；自动选择保持 `INFERRED`，人工审核后才标记 `HUMAN_VERIFIED`。Edit job 的候选审查会创建新工程版本，只复用未变化的 Shot，并只重渲新选或修改的 Shot；Creative Discovery 按 ADR 只保存候选，不自动触发渲染。
 

@@ -5,7 +5,14 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent360.editorial import CAMERA_ACTIONS, EVENT_TERMS, SCENE_TERMS, CameraAction, EditGoal
+from agent360.editorial import (
+    CAMERA_ACTION_TERMS,
+    CAMERA_ACTIONS,
+    EVENT_TERMS,
+    SCENE_TERMS,
+    CameraAction,
+    EditGoal,
+)
 from agent360.jobs import OutputTarget
 
 
@@ -19,6 +26,7 @@ class EditingIntent(BaseModel):
     pace: Optional[str] = None
     camera_action: CameraAction = "Follow"
     camera_action_pinned: bool = False
+    camera_action_exclusions: list[CameraAction] = Field(default_factory=list)
     max_shots: int = Field(default=3, gt=0)
     max_shots_pinned: bool = False
     selection_goal: Literal["coverage", "curated", "balanced"] = "balanced"
@@ -26,6 +34,104 @@ class EditingIntent(BaseModel):
     interaction_mode: Literal["auto", "discovery", "pro"] = "auto"
     aspect_ratio: Literal["16:9", "9:16"] = "16:9"
     target_duration_ns: Optional[int] = Field(default=None, gt=0)
+
+
+_CHINESE_DIGITS = {
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+_NEGATION_TAIL = re.compile(
+    r"(?:不要|不想|不用|别|勿|禁止|避免|并不是|不是|并非|不|"
+    r"do\s+not|don't|doesn't|didn't|not|no|without|avoid)\s*$"
+)
+_PORTRAIT_TERMS = re.compile(
+    r"竖屏|竖版|纵向|垂直|9\s*[:：]\s*16|(?<![a-z])vertical(?![a-z])|(?<![a-z])portrait(?![a-z])"
+)
+_LANDSCAPE_TERMS = re.compile(
+    r"横屏|横版|横向|16\s*[:：]\s*9|(?<![a-z])horizontal(?![a-z])|(?<![a-z])landscape(?![a-z])"
+)
+
+
+def _chinese_number(value: str) -> Optional[int]:
+    if not value:
+        return None
+    if value in _CHINESE_DIGITS:
+        return _CHINESE_DIGITS[value]
+    if "十" in value:
+        tens, _, ones = value.partition("十")
+        tens_value = _CHINESE_DIGITS.get(tens, 1) if tens else 1
+        ones_value = _CHINESE_DIGITS.get(ones, 0) if ones else 0
+        return tens_value * 10 + ones_value
+    return None
+
+
+def _parse_duration_ns(task: str) -> Optional[int]:
+    matches: list[tuple[int, float]] = []
+    for pattern, multiplier in (
+        (re.compile(r"(\d+(?:\.\d+)?)\s*(?:秒钟|秒|(?<![a-z])s(?![a-z])|sec(?:ond)?s?)"), 1.0),
+        (re.compile(r"(\d+(?:\.\d+)?)\s*(?:分钟|(?<![a-z])min(?:ute)?s?)"), 60.0),
+        (re.compile(r"([零一二两三四五六七八九十]+)\s*(?:秒钟|秒)"), 1.0),
+        (re.compile(r"([零一二两三四五六七八九十]+)\s*(?:分钟|分)"), 60.0),
+    ):
+        for match in pattern.finditer(task):
+            raw = match.group(1)
+            if re.fullmatch(r"\d+(?:\.\d+)?", raw):
+                number = float(raw)
+            else:
+                number = _chinese_number(raw)
+            if number is None:
+                continue
+            if number > 0:
+                matches.append((match.start(), number * multiplier))
+    if re.search(r"半分钟", task):
+        matches.append((task.index("半分钟"), 30.0))
+    if re.search(r"半秒", task):
+        matches.append((task.index("半秒"), 0.5))
+    half_minute = re.search(r"([零一二两三四五六七八九十]+)\s*分半", task)
+    if half_minute:
+        whole = _chinese_number(half_minute.group(1))
+        if whole is not None:
+            matches.append((half_minute.start(), whole * 60.0 + 30.0))
+    if not matches:
+        return None
+    _, seconds = min(matches, key=lambda item: (item[0], -item[1]))
+    return max(1, round(seconds * 1_000_000_000))
+
+
+def parse_task_duration_ns(task: str) -> Optional[int]:
+    return _parse_duration_ns(task.casefold())
+
+
+def _parse_aspect_ratio(task: str) -> Optional[Literal["16:9", "9:16"]]:
+    if _PORTRAIT_TERMS.search(task):
+        return "9:16"
+    if _LANDSCAPE_TERMS.search(task):
+        return "16:9"
+    return None
+
+
+def _camera_action_mentions(task: str) -> tuple[list[tuple[int, CameraAction]], list[CameraAction]]:
+    positives: list[tuple[int, CameraAction]] = []
+    negatives: set[CameraAction] = set()
+    for action in CAMERA_ACTIONS:
+        for pattern in CAMERA_ACTION_TERMS[action]:
+            for match in re.finditer(pattern, task):
+                prefix = task[max(0, match.start() - 12):match.start()]
+                if _NEGATION_TAIL.search(prefix.rstrip(" \t,，.。;；:：!！?？")):
+                    negatives.add(action)  # type: ignore[arg-type]
+                else:
+                    positives.append((match.start(), action))  # type: ignore[arg-type]
+    positives.sort(key=lambda item: item[0])
+    return positives, [action for action in CAMERA_ACTIONS if action in negatives]
 
 
 def _max_shots(value) -> int:
@@ -58,26 +164,52 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
     ]
     style = "cinematic" if "cinematic" in normalized_task or "电影感" in normalized_task else None
     preference_style = preferences.get("style") or preferences.get("camera_style")
-    requested_action = preferences.get("camera_action")
-    if requested_action is None:
-        requested_action = next(
-            (
-                action for action in CAMERA_ACTIONS
-                if re.search(rf"(?<![a-z]){action.casefold()}(?![a-z])", normalized_task)
-            ),
-            preferences.get("learned_camera_action"),
+    requested_action = preferences.get("camera_action") or preferences.get("learned_camera_action")
+    camera_action_exclusions: list[CameraAction] = []
+    if requested_action is not None:
+        camera_action = next(
+            (action for action in CAMERA_ACTIONS if action.casefold() == str(requested_action).casefold()),
+            None,
         )
-    camera_action = next(
-        (action for action in CAMERA_ACTIONS if action.casefold() == str(requested_action).casefold()),
-        None,
-    )
-    if requested_action is not None and camera_action is None:
-        raise ValueError("camera_action must be " + ", ".join(CAMERA_ACTIONS))
+        if camera_action is None:
+            raise ValueError("camera_action must be " + ", ".join(CAMERA_ACTIONS))
+        camera_action_pinned = True
+    else:
+        positives, negatives = _camera_action_mentions(normalized_task)
+        if positives:
+            camera_action = positives[0][1]
+            camera_action_pinned = True
+        else:
+            camera_action = next(
+                (action for action in CAMERA_ACTIONS if action not in negatives),
+                "Static",
+            )
+            camera_action_pinned = False
+        camera_action_exclusions = negatives
     target_duration_ns = (
         output.target_duration_seconds * 1_000_000_000
         if output.target_duration_seconds is not None
-        else None
+        else _parse_duration_ns(normalized_task)
     )
+    if target_duration_ns is None and preferences.get("default_target_duration_seconds") is not None:
+        try:
+            default_seconds = int(preferences["default_target_duration_seconds"])
+        except (TypeError, ValueError) as error:
+            raise ValueError("default_target_duration_seconds must be a positive integer") from error
+        if default_seconds <= 0:
+            raise ValueError("default_target_duration_seconds must be a positive integer")
+        target_duration_ns = default_seconds * 1_000_000_000
+    if output.aspect_ratio in ("16:9", "9:16"):
+        aspect_ratio = output.aspect_ratio
+    else:
+        preferred_aspect = preferences.get("aspect_ratio")
+        if preferred_aspect is not None and preferred_aspect not in ("16:9", "9:16"):
+            raise ValueError("aspect_ratio must be 16:9 or 9:16")
+        aspect_ratio = (
+            preferred_aspect
+            or _parse_aspect_ratio(normalized_task)
+            or "16:9"
+        )
     selection_goal: Literal["coverage", "curated", "balanced"] = "balanced"
     edit_goal: EditGoal = "balanced"
     if re.search(r"所有精彩|全部高光|\ball (?:highlights|events)\b", normalized_task):
@@ -114,13 +246,14 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         unverified_event_requests=list(requested_events),
         style=preference_style or style,
         pace=preferences.get("pace"),
-        camera_action=camera_action or "Follow",
-        camera_action_pinned=requested_action is not None,
+        camera_action=camera_action,
+        camera_action_pinned=camera_action_pinned,
+        camera_action_exclusions=camera_action_exclusions,
         max_shots=_max_shots(preferences["max_shots"]) if "max_shots" in preferences else 3,
         max_shots_pinned="max_shots" in preferences,
         selection_goal=selection_goal,
         edit_goal=edit_goal,
         interaction_mode=interaction_mode,
-        aspect_ratio=output.aspect_ratio,
+        aspect_ratio=aspect_ratio,
         target_duration_ns=target_duration_ns,
     )

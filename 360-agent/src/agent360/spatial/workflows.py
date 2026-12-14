@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from fractions import Fraction
 from pathlib import Path
 
+from agent360.director import apply_sequence_selection, rebuild_sequence_plan
 from agent360.review import apply_shot_decisions, modify_shot_candidate, plans_to_render
 from agent360.review_report import write_shot_plan_review
 from agent360.spatial.critic import evaluate_render_perceptual_qa
@@ -14,6 +16,7 @@ from agent360.spatial.graph import SpatialGraph
 from agent360.spatial.planning import ShotCandidatePlan, compile_camera_trajectory, generate_viewpoint_candidates
 from agent360.spatial.render import build_render_recipe_for_plan
 from uep.horizon import apply_horizon_leveling
+from uep.spatial import roll_virtual_camera
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, UEPProject, sha256_file
 from uep.project_delivery import export_project_delivery, register_project_shots
@@ -56,9 +59,19 @@ def review_project_shot_plans(
     review_path = write_shot_plan_review(project.path / "shot-plan-review.html", candidates)
     payload["candidates"] = [candidate.model_dump(mode="json", by_alias=True) for candidate in candidates]
     payload["review_path"] = str(review_path)
+    ordered, sequence_plan = rebuild_sequence_plan(candidates)
+    apply_sequence_selection(payload["candidates"], ordered)
     project.save_extension(NAMESPACE, "shot_plans", payload)
+    project.save_extension(
+        NAMESPACE,
+        "sequence_plan",
+        sequence_plan.model_dump(mode="json", by_alias=True),
+    )
     return {
-        "selected_shot_ids": [candidate.plan.shot_id for candidate in plans_to_render(candidates)],
+        "selected_shot_ids": [candidate.plan.shot_id for candidate in plans_to_render(
+            [ShotCandidatePlan.model_validate(value) for value in payload["candidates"]],
+            sequence_plan,
+        )],
         "candidates": payload["candidates"],
         "review_path": payload["review_path"],
     }
@@ -248,6 +261,145 @@ def _perceptual_gate(metrics: list[dict], expected_count: int) -> str:
     return "PASS" if all(metric.get("status") == "PASS" for metric in actual) else "UNCHECKED"
 
 
+def _otio_clip_names(node) -> list[str]:
+    if isinstance(node, dict):
+        names = []
+        if str(node.get("OTIO_SCHEMA", "")).startswith("Clip") and node.get("name"):
+            names.append(node["name"])
+        for value in node.values():
+            names.extend(_otio_clip_names(value))
+        return names
+    if isinstance(node, list):
+        names = []
+        for value in node:
+            names.extend(_otio_clip_names(value))
+        return names
+    return []
+
+
+def _otio_clip_durations(node) -> dict[str, int]:
+    if isinstance(node, dict):
+        durations = {}
+        source_range = node.get("source_range") or {}
+        duration = source_range.get("duration") or {}
+        if (
+            str(node.get("OTIO_SCHEMA", "")).startswith("Clip")
+            and node.get("name")
+            and isinstance(duration.get("value"), (int, float))
+        ):
+            durations[node["name"]] = int(duration["value"])
+        for value in node.values():
+            durations.update(_otio_clip_durations(value))
+        return durations
+    if isinstance(node, list):
+        durations = {}
+        for value in node:
+            durations.update(_otio_clip_durations(value))
+        return durations
+    return {}
+
+
+def _durations_within_one_frame(expected: dict[str, int], actual: dict[str, int]) -> bool:
+    return set(expected) == set(actual) and all(
+        abs(expected[shot_id] - actual[shot_id]) <= 1 for shot_id in expected
+    )
+
+
+def evaluate_sequence_consistency(
+    project: UEPProject,
+    shots: list[dict],
+    exports: dict[str, str],
+    *,
+    include_nle: bool,
+) -> dict:
+    try:
+        sequence_plan = project.read_extension(NAMESPACE, "sequence_plan")
+    except FileNotFoundError:
+        sequence_plan = None
+    expected = (
+        [cut["shot_id"] for cut in sequence_plan.get("cuts", [])]
+        if sequence_plan is not None
+        else [shot["shot_id"] for shot in shots]
+    )
+    rendered = [shot["shot_id"] for shot in shots]
+    timeline_path = project.path / project.manifest.timeline
+    timeline_ids = (
+        _otio_clip_names(json.loads(timeline_path.read_text(encoding="utf-8")))
+        if timeline_path.is_file()
+        else []
+    )
+    checks = {
+        "timeline_exists": timeline_path.is_file(),
+        "plan_equals_render": expected == rendered,
+        "render_equals_timeline": rendered == timeline_ids,
+    }
+    details = {
+        "expected_shot_ids": expected,
+        "rendered_shot_ids": rendered,
+        "timeline_shot_ids": timeline_ids,
+    }
+    durations = {}
+    for shot in shots:
+        recipe = shot.get("recipe") or {}
+        source_range = recipe.get("source_range_ns")
+        frame_rate_num = recipe.get("frame_rate_num")
+        frame_rate_den = recipe.get("frame_rate_den")
+        if source_range and frame_rate_num and frame_rate_den:
+            durations[shot["shot_id"]] = round(
+                (source_range[1] - source_range[0]) * frame_rate_num
+                / (1_000_000_000 * frame_rate_den)
+            )
+        else:
+            durations[shot["shot_id"]] = int(shot.get("frame_count", 0))
+    exports_detail = {}
+    for target, path in exports.items():
+        export_path = Path(path)
+        if not export_path.is_file():
+            checks[f"{target}_export_exists"] = False
+            continue
+        if target == "resolve":
+            payload = json.loads(export_path.read_text(encoding="utf-8"))
+            export_ids = _otio_clip_names(payload)
+            export_durations = _otio_clip_durations(payload)
+        elif target == "premiere":
+            root = ET.parse(export_path).getroot()
+            clipitems = root.findall(".//media/video/track/clipitem")
+            export_ids = [item.findtext("name") for item in clipitems]
+            export_durations = {
+                item.findtext("name"): int(item.findtext("out")) - int(item.findtext("in"))
+                for item in clipitems
+                if item.findtext("name")
+                and item.findtext("in") is not None
+                and item.findtext("out") is not None
+            }
+        else:
+            continue
+        checks[f"plan_equals_{target}_export"] = expected == export_ids
+        checks[f"{target}_durations_within_one_frame"] = _durations_within_one_frame(
+            durations, export_durations
+        )
+        exports_detail[target] = {
+            "path": str(export_path),
+            "shot_ids": export_ids,
+            "durations_frames": export_durations,
+        }
+    if include_nle:
+        checks["nle_exports_present"] = set(exports) == {"premiere", "resolve"}
+    report = {
+        "schema": "org.ovolab.vidovo.sequence-consistency/1",
+        "status": "PASS" if checks and all(checks.values()) else "FAIL",
+        "checks": checks,
+        **details,
+        "plan_durations_frames": durations,
+        "exports": exports_detail,
+        "source": "sequence_plan" if sequence_plan is not None else "shot_selection",
+    }
+    receipt_path = project.path / "receipts" / "sequence_consistency.json"
+    receipt_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report["receipt_path"] = str(receipt_path)
+    return report
+
+
 def _shot_checkpoint_proof(project: UEPProject, shots: list[dict]) -> dict:
     technical_metrics = [
         {**shot["quality"]["technical"], "shot_id": shot["shot_id"]}
@@ -402,6 +554,10 @@ def _persist_render_checkpoint(
             json.dumps(proof, indent=2) + "\n",
             encoding="utf-8",
         )
+    (project.path / "receipts" / "render_results.json").write_text(
+        json.dumps({"schema": "org.ovolab.vidovo.render-results/1", "shots": shots}, indent=2) + "\n",
+        encoding="utf-8",
+    )
     receipt = {
         "schema": "org.ovolab.vidovo.spatial-render-delivery/1",
         "status": status,
@@ -437,7 +593,11 @@ def render_selected_project_shots(
         for graph_id, document_id in graph_document_ids.items()
     }
     candidates = [ShotCandidatePlan.model_validate(value) for value in payload["candidates"]]
-    selected = plans_to_render(candidates)
+    try:
+        sequence_plan = project.read_extension(NAMESPACE, "sequence_plan")
+    except FileNotFoundError:
+        sequence_plan = None
+    selected = plans_to_render(candidates, sequence_plan)
     unknown = repair_shot_ids - {candidate.plan.shot_id for candidate in selected}
     if unknown:
         raise ValueError("repair requires selected shot IDs: " + ", ".join(sorted(unknown)))
@@ -481,6 +641,9 @@ def render_selected_project_shots(
                 if asset_imu and plan.framing_constraints.horizon == "stable":
                     camera, horizon_receipt = apply_horizon_leveling(camera, asset_imu)
                     shot["horizon_leveling"] = horizon_receipt
+                if plan.camera_roll_deg:
+                    camera = roll_virtual_camera(camera, plan.camera_roll_deg)
+                    shot["camera_roll_deg"] = plan.camera_roll_deg
                 shot["plan"] = plan.model_dump(mode="json", by_alias=True)
                 recipe = build_render_recipe_for_plan(
                     plan,
@@ -622,6 +785,12 @@ def render_selected_project_shots(
             validated_proof=delivery["proof"],
         )
     successful_shots = [shot for shot in shots if shot["render_status"] == "RENDERED"]
+    consistency = evaluate_sequence_consistency(
+        project,
+        successful_shots,
+        exports,
+        include_nle=include_nle,
+    )
     return {
         "status": status,
         "shots": shots,
@@ -630,5 +799,6 @@ def render_selected_project_shots(
         "proof": proof,
         "exports": exports,
         "receipt": receipt_path,
+        "sequence_consistency": consistency,
         "project_path": str(project.path),
     }

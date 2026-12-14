@@ -186,6 +186,41 @@ def expand_event_sub_ranges(
     return sub_shots if len(sub_shots) > 1 else [candidate]
 
 
+def apply_sequence_selection(
+    candidates: list[dict],
+    ordered: Sequence[ShotCandidatePlan],
+) -> None:
+    """Make the director's ordered selection authoritative for rendering and review."""
+    ordered_by_id = {entry.plan.shot_id: entry for entry in ordered}
+    for candidate in candidates:
+        shot_id = candidate["plan"]["shot_id"]
+        candidate["selected"] = shot_id in ordered_by_id
+        if shot_id in ordered_by_id:
+            candidate["plan"] = ordered_by_id[shot_id].plan.model_dump(mode="json", by_alias=True)
+
+
+def rebuild_sequence_plan(
+    candidates: Sequence[ShotCandidatePlan],
+    *,
+    edit_goal: str = "balanced",
+    scene: Optional[str] = None,
+    pace: Optional[str] = None,
+    camera_action_pinned: bool = False,
+) -> tuple[list[ShotCandidatePlan], SequencePlanDocument]:
+    """Rebuild an ordered plan from an edited selection, keeping one selected shot per event group."""
+    groups: dict[tuple[str, str], list[ShotCandidatePlan]] = {}
+    for candidate in candidates:
+        key = (candidate.plan.asset_id, candidate.plan.local_candidate_id)
+        groups.setdefault(key, []).append(candidate)
+    return direct_shot_sequence(
+        list(groups.values()),
+        edit_goal=edit_goal,
+        scene=scene,
+        pace=pace,
+        camera_action_pinned=camera_action_pinned,
+    )
+
+
 def direct_shot_sequence(
     grouped_candidates: list[list[ShotCandidatePlan]],
     *,
@@ -196,6 +231,7 @@ def direct_shot_sequence(
     audio_cues: Sequence[dict[str, Any]] = (),
     source_duration_ns: Optional[int] = None,
     camera_action_pinned: bool = False,
+    excluded_shot_ids: frozenset[str] = frozenset(),
 ) -> tuple[list[ShotCandidatePlan], SequencePlanDocument]:
     """Order shots, diversify consecutive actions/scales, snap cuts to rhythm and emit SequencePlan."""
     profile = _pacing_profile(scene, edit_goal, pace)
@@ -203,9 +239,22 @@ def direct_shot_sequence(
 
     selected_entries: list[tuple[ShotCandidatePlan, list[ShotCandidatePlan]]] = []
     for group in grouped_candidates:
-        chosen = next((item for item in group if item.selected), None)
+        chosen = next(
+            (item for item in group if item.selected and item.plan.shot_id not in excluded_shot_ids),
+            None,
+        )
         if chosen is not None:
             selected_entries.append((chosen, group))
+
+    asset_order = {
+        asset_id: index
+        for index, asset_id in enumerate(
+            dict.fromkeys(entry[0].plan.asset_id for entry in selected_entries)
+        )
+    }
+    selected_entries.sort(
+        key=lambda entry: (asset_order[entry[0].plan.asset_id], entry[0].plan.source_range_ns)
+    )
 
     # Diversity guard: avoid 3 consecutive shots with identical (camera_action, scale) if an alternative exists.
     if not camera_action_pinned and len(selected_entries) >= 3:
@@ -221,6 +270,7 @@ def direct_shot_sequence(
                         cand for cand in group
                         if cand.constraint_status == "SATISFIED"
                         and cand.budget_status == "INCLUDED"
+                        and cand.plan.shot_id not in excluded_shot_ids
                         and sig(cand.plan) != sig(p2)
                     ),
                     None,

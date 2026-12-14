@@ -1,0 +1,89 @@
+{
+  "schema": "org.ovolab.vidovo.dev-baseline/1",
+  "captured_at": "2026-12-13T21:30:00+08:00",
+  "head": "cad0df0",
+  "product_version": "1.12.1",
+  "workspace": {
+    "modified_files": 29,
+    "untracked_highlight_modules": 14,
+    "untracked_highlight_tests": 11,
+    "note": "The highlight package is present in the working tree but not committed. Freeze it before treating it as a stable dependency."
+  },
+  "tests": {
+    "highlight_command": ".venv/bin/python -m pytest 360-agent/tests/test_highlight_*.py -q",
+    "highlight_passed": 82,
+    "highlight_scope": "contracts, synthetic fixtures, CLI and integration",
+    "real_gates": "not covered by these tests"
+  },
+  "highlight_capabilities": {
+    "event_understanding": "MULTIMODAL_HEURISTIC",
+    "highlight_evaluation": "SEPARATE_EVENT_AND_SHOT_SCORES",
+    "viewpoint_planning": "SPHERICAL_TOP_K_WITH_FOV_IFOV",
+    "camera_directing": "STATIC_FOLLOW_REVEAL_LEAD_ZOOM",
+    "highlight_editing": "SCENE_AWARE_DURATION_AND_DIVERSITY",
+    "quality_critic": "OBJECTIVE_REWORK_ROUTING",
+    "real_gold_set": "UNCHECKED",
+    "editorial_acceptance": "UNCHECKED"
+  },
+  "existing_roadmap": {
+    "done_examples": [
+      "BASE-001",
+      "TIME-001",
+      "COORD-001",
+      "GEO-001A",
+      "GEO-001B",
+      "GRAPH-001",
+      "GRAPH-002",
+      "GRAPH-003",
+      "VIEW-001",
+      "DISC-001",
+      "DISC-002",
+      "PLAN-001",
+      "ENGINE-001",
+      "PLAN-002",
+      "RENDER-001",
+      "QA-001",
+      "PROOF-001",
+      "CRITIC-001",
+      "ROUND-002",
+      "AGENT-001"
+    ],
+    "blocked_examples": [
+      "EVAL-001",
+      "EVAL-002",
+      "EVAL-003",
+      "PERF-001",
+      "PERF-002",
+      "GPU-001",
+      "NLE-001",
+      "REL-001",
+      "USER-001",
+      "USER-002"
+    ]
+  },
+  "real_host_receipts": {
+    "capcut": "minimal project 7/7 on CapCut 9.9.0 macOS",
+    "conversion": "17 samples, 128 conversions, 0 crashes; 16 analyzable, 1 encrypted; 4-5 full, 11 partial",
+    "not_verified": [
+      "Premiere/Resolve host edit/save/reopen",
+      "10-minute real footage",
+      "1-hour real footage",
+      "dual-reviewer Gold Set",
+      "GPU comparison",
+      "distribution license",
+      "real user acceptance"
+    ]
+  },
+  "worktree_merge": {
+    "note": "During V2.1 development the worktree merged the latest uncommitted main-tree fixes for mixed flat/panoramic routing, generic equirectangular assets, camera roll and render_results.",
+    "files": [
+      "360-agent/src/agent360/mixed_pipeline.py",
+      "360-agent/src/agent360/job_executor.py",
+      "360-agent/src/agent360/spatial/planning.py",
+      "360-agent/src/agent360/spatial/workflows.py",
+      "uep/src/uep/spatial.py",
+      "360-agent/src/agent360/pipeline_router.py"
+    ],
+    "reason": "The first full-suite run failed test_mixed_pipeline.py because these main-tree changes were missing from the worktree copy."
+  }
+}

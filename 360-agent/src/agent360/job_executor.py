@@ -27,7 +27,7 @@ from uep.review import review_candidates
 from uep.review_report import write_review_report
 from uep.sensors import OpenOSVSensorStream, TelemetrySensorStream
 from uep.tracking import WHITE_TARGET, track_spherical_subjects
-from uep.validation import _path_from_uri, validate_project
+from uep.validation import _is_equirectangular_video, _path_from_uri, validate_project
 
 
 def check_budget(job: JobManifest, workspace: Path, stage: str, elapsed_seconds: float) -> None:
@@ -88,6 +88,8 @@ def build_discovery_pool(
 
 
 def _sensors_for_asset(asset, workspace: Path):
+    if asset.brand == "generic":
+        return None
     source = _path_from_uri(asset.source_uris[0])
     if asset.brand == "insta360":
         return TelemetrySensorStream.from_file(source)
@@ -169,8 +171,30 @@ def finalize_delivery(
         "PASS",
         "WARNING",
     ):
-        validation["status"] = "FAIL"
-    target_ns = job.output.target_duration_seconds * 1_000_000_000 if job.output.target_duration_seconds else None
+        validation = {
+            "status": "PARTIAL",
+            "reasons": ["perceptual QA coverage is incomplete for some shots"],
+        }
+    critic = (render_result or {}).get("critic") or {}
+    unresolved_shot_ids = critic.get("unresolved_shot_ids") or []
+    consistency = (render_result or {}).get("sequence_consistency") or {}
+    if validation["status"] == "PASS" and (
+        unresolved_shot_ids or consistency.get("status") == "FAIL"
+    ):
+        validation = {
+            "status": "PARTIAL",
+            "reasons": [
+                *(
+                    [f"shot critic unresolved: {', '.join(unresolved_shot_ids)}"]
+                    if unresolved_shot_ids else []
+                ),
+                *(
+                    ["sequence plan, render and NLE exports disagree"]
+                    if consistency.get("status") == "FAIL" else []
+                ),
+            ],
+        }
+    target_ns = parse_editing_intent(job.task, job.preferences, job.output).target_duration_ns
     reel = None
     if job.output.highlight_reel:
         reel = assemble_reel(shots, workspace / "highlight_reel.mp4", target_ns)
@@ -274,13 +298,29 @@ def finalize_delivery(
     if event_coverage:
         receipt["requested_event_coverage"] = event_coverage
     missing_events = event_coverage["missing"] if event_coverage else []
+    if critic:
+        receipt["shot_critic"] = {
+            "status": critic.get("status"),
+            "unresolved_shot_ids": unresolved_shot_ids,
+            "rework_receipts": critic.get("rework_receipts", []),
+        }
+    if consistency:
+        receipt["sequence_consistency"] = consistency
+        consistency_receipt = consistency.get("receipt_path")
+        if consistency_receipt and consistency_receipt not in receipts:
+            receipts.append(consistency_receipt)
     receipt_path = workspace / "delivery.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     receipts.append(str(receipt_path))
+    errors = []
+    if missing_events:
+        errors.append(
+            f"Requested annotated event types are absent from the render: {', '.join(missing_events)}"
+        )
+    errors.extend(validation.get("reasons", []))
     return {
         "status": "DELIVERED" if validation["status"] == "PASS" and not missing_events else "PARTIAL",
-        "error": f"Requested annotated event types are absent from the render: {', '.join(missing_events)}"
-        if missing_events else None,
+        "error": "; ".join(errors) if errors else None,
         "artifacts": artifacts,
         "receipt_refs": receipts,
         "project_path": str(project.path),
@@ -293,6 +333,17 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
 
         return execute_interop_job(job, workspace, cancelled, report)
     if job.mode == "edit":
+        from agent360.pipeline_router import select_edit_pipeline
+
+        pipeline = select_edit_pipeline(job)
+        if pipeline == "planar":
+            from agent360.planar_pipeline import execute_planar_edit
+
+            return execute_planar_edit(job, workspace, cancelled, report)
+        if pipeline == "mixed":
+            from agent360.mixed_pipeline import execute_mixed_edit
+
+            return execute_mixed_edit(job, workspace, cancelled, report)
         from agent360.edit_pipeline import execute_spatial_edit
 
         return execute_spatial_edit(job, workspace, cancelled, report)
@@ -305,19 +356,48 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
 
     artifacts = []
     receipts = []
-    assets = [asset for asset in discover_media(Path(job.source_directory)) if asset.brand in ("dji", "insta360")]
+    source_path = Path(job.source_directory)
+    scan_root = source_path if source_path.is_dir() else source_path.parent
+    discovered = discover_media(scan_root)
+    if source_path.is_file():
+        target = source_path.resolve()
+        discovered = [
+            asset
+            for asset in discovered
+            if any(_path_from_uri(uri).resolve() == target for uri in asset.source_uris)
+        ]
+    assets = [
+        asset for asset in discovered if asset.brand in ("dji", "insta360")
+    ]
     if not assets:
-        raise ValueError("no supported DJI or Insta360 RAW assets found")
+        assets = [
+            asset
+            for asset in discovered
+            if asset.brand == "generic"
+            and asset.source_uris
+            and _is_equirectangular_video(_path_from_uri(asset.source_uris[0]))
+        ]
+    if not assets:
+        raise ValueError(
+            "no supported DJI/Insta360 RAW assets or generic equirectangular video found"
+        )
     checked_report("ANALYZE", 0.15)
     for asset in assets:
         if cancelled():
             return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
         workspace_asset = workspace / asset.asset_id
-        raw_receipt = process_raw_asset(
-            asset, workspace_asset, frame_count=None, render_diagnostic=False
-        )
-        receipts.append(str(workspace_asset / "workflow-receipt.json"))
-        spherical = Path(raw_receipt["sphere"])
+        if asset.brand in ("dji", "insta360"):
+            raw_receipt = process_raw_asset(
+                asset, workspace_asset, frame_count=None, render_diagnostic=False
+            )
+            receipts.append(str(workspace_asset / "workflow-receipt.json"))
+            spherical = Path(raw_receipt["sphere"])
+        else:
+            spherical = _path_from_uri(asset.source_uris[0])
+            raw_receipt = {
+                "source_sha256": sha256_file(spherical),
+                "sphere": str(spherical),
+            }
         checked_report("DISCOVER", 0.4)
         analysis = analyze_spherical_asset(
             spherical,
@@ -331,7 +411,7 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
         pool = analysis["pool"]
         tracking = analysis["tracking"]
         sensors = _sensors_for_asset(asset, workspace_asset)
-        motion = motion_candidates(sensors)
+        motion = motion_candidates(sensors) if sensors is not None else []
         joint = merge_candidate_events([*pool["candidates"], *motion])
         (workspace_asset / "joint_candidates.json").write_text(
             json.dumps({"schema": "uep.joint-candidate-pool/1", "candidates": joint}, indent=2) + "\n",

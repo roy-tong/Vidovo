@@ -63,6 +63,58 @@ def test_explicit_preferences_override_natural_language():
     assert intent.aspect_ratio == "9:16"
 
 
+def test_chinese_camera_direction_is_parsed_and_negation_is_not_a_pin():
+    follow = parse_editing_intent("跟拍摩托车，做成竖屏运动集锦", {}, OutputTarget())
+    static = parse_editing_intent(
+        "固定机位，全程看路，不要跟拍摩托车", {}, OutputTarget()
+    )
+    negated = parse_editing_intent("不要 Follow，给我看路", {}, OutputTarget())
+    reversed_request = parse_editing_intent("不要固定机位，跟拍", {}, OutputTarget())
+
+    assert follow.camera_action == "Follow"
+    assert follow.camera_action_pinned is True
+    assert static.camera_action == "Static"
+    assert static.camera_action_pinned is True
+    assert static.camera_action_exclusions == ["Follow"]
+    assert negated.camera_action == "Static"
+    assert negated.camera_action_pinned is False
+    assert negated.camera_action_exclusions == ["Follow"]
+    assert reversed_request.camera_action == "Follow"
+    assert reversed_request.camera_action_pinned is True
+
+
+def test_natural_language_duration_and_aspect_are_parsed():
+    intent = parse_editing_intent("剪出8秒竖屏骑行，保留原声", {}, OutputTarget())
+
+    assert intent.aspect_ratio == "9:16"
+    assert intent.target_duration_ns == 8_000_000_000
+
+    explicit = parse_editing_intent(
+        "8秒竖屏",
+        {},
+        OutputTarget(aspect_ratio="16:9", target_duration_seconds=20),
+    )
+
+    assert explicit.aspect_ratio == "16:9"
+    assert explicit.target_duration_ns == 20_000_000_000
+
+
+def test_default_target_duration_is_only_a_fallback():
+    fallback = parse_editing_intent(
+        "旅行记录",
+        {"default_target_duration_seconds": "180"},
+        OutputTarget(),
+    )
+    task_value = parse_editing_intent(
+        "8秒旅行记录",
+        {"default_target_duration_seconds": "180"},
+        OutputTarget(),
+    )
+
+    assert fallback.target_duration_ns == 180_000_000_000
+    assert task_value.target_duration_ns == 8_000_000_000
+
+
 def test_default_shot_limit_is_three():
     intent = parse_editing_intent("生活记录", {}, OutputTarget())
 

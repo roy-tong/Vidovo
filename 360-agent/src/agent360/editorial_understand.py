@@ -352,7 +352,7 @@ def _infer_scene(intent_scene: Optional[str], subjects: list[SceneSubjectSummary
 
 def _infer_event_type(scene: Scene, peak_speed: float, has_interaction: bool, has_cheer: bool) -> str:
     if scene == "sports":
-        return "jump" if peak_speed >= 1.2 else "turn"
+        return "other"
     if scene == "family":
         return "interaction" if has_interaction else "reaction"
     if scene == "travel":

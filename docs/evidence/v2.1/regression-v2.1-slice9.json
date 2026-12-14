@@ -1,0 +1,22 @@
+{
+  "schema": "org.ovolab.vidovo.regression-receipt/1",
+  "captured_at": "2026-12-14T01:00:00+08:00",
+  "worktree": "临时工作区/vidovo-full-dev-20261213",
+  "command": "PYTHONPATH=$PWD/360-agent/src:$PWD/uep/src .venv/bin/python -m pytest 360-agent/tests/test_highlight_*.py 360-agent/tests/test_formats.py 360-agent/tests/test_qc.py 360-agent/tests/test_project_receipt.py 360-agent/tests/test_external_gates.py 360-agent/tests/test_failure_receipts.py 360-agent/tests/test_estimate.py 360-agent/tests/test_observability.py 360-agent/tests/test_edit_journal.py 360-agent/tests/test_web_app.py -q",
+  "passed": 147,
+  "failed": 0,
+  "scope": [
+    "highlight engine/CLI",
+    "event scene profile",
+    "edit goals",
+    "format check",
+    "delivery QC",
+    "translation receipt summary",
+    "external gate harness",
+    "failure receipts",
+    "resource estimate",
+    "stage-trace view",
+    "shot-plan journal/undo",
+    "highlight review web API"
+  ]
+}

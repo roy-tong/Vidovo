@@ -17,7 +17,7 @@ The historical names `360-agent`, `360agent`, `agent360` and `360-editing` remai
 
 - `uep/src/uep/` — timeline, temporal, spatial, render, delivery, roundtrip, benchmarks, CLI.
 - `uep/specs/`, `uep/benchmark/`, `uep/fixtures/` — schemas, synthetic fixtures and benchmark manifests. No original footage.
-- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport).
+- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport) and `highlight/` (six-layer panoramic highlight engine: events, value, viewpoints, directing, editing, critic).
 - `360-agent/specs/`, `360-agent/src/agent360/resources/360-editing/` — product contracts and the packaged skill.
 - `docs/` — architecture decisions, progress audit, roadmap, external blockers and release notes.
 - `docs/ipd/` — IPD research repository, market/user/product/technology/business plans, stage gates, evaluation system and research templates.
@@ -33,6 +33,24 @@ python3 -m venv .venv
 .venv/bin/360agent doctor
 .venv/bin/vidovo ipd status --repo docs/ipd/repository.json
 .venv/bin/vidovo ipd validate --repo docs/ipd/repository.json
+.venv/bin/vidovo highlight demo --output /tmp/highlight-demo.json
+.venv/bin/vidovo highlight discover GRAPH.json SIGNALS.json --scene ski --goal action --edit-goal sports_reel
+.venv/bin/vidovo highlight metrics DOCUMENT.json REFERENCES.json --require-real-gold --output /tmp/calibration.json
+.venv/bin/vidovo highlight review /tmp/highlight-demo.json --reject HIGHLIGHT_ID --reject-reason "HIGHLIGHT_ID=wrong focus" --reviewer NAME --output /tmp/reviewed.json
+.venv/bin/vidovo highlight review /tmp/highlight-demo.json --undo --output /tmp/reviewed.json
+.venv/bin/vidovo formats --json
+.venv/bin/vidovo media-plan --duration-seconds 3600 --json
+.venv/bin/vidovo media-scan SOURCE --segment-seconds 300 --json
+.venv/bin/vidovo media-proxy SOURCE --output-dir PROXIES --segment-seconds 300
+.venv/bin/vidovo keyframes validate PLAN.json
+.venv/bin/vidovo business discover GRAPH.json SIGNALS.json --json
+.venv/bin/vidovo preferences show --json
+.venv/bin/vidovo qc RENDER.mp4 --json
+.venv/bin/vidovo estimate SOURCE --json
+.venv/bin/vidovo edit SOURCE --discovery-only
+.venv/bin/vidovo edit SOURCE --reframe-only
+.venv/bin/vidovo edit SOURCE --highlight-document /tmp/reviewed.json
+.venv/bin/python 360-agent/scripts/v2_1_external_gates.py --output docs/evidence/v2.1/external-gates.json
 ```
 
 Run the two pytest roots separately: they contain same-named modules. Python 3.10+ is required for `vidovo`; `uep` supports 3.9+.
@@ -41,6 +59,8 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 
 - Build each distribution from its own directory: `python3 -m build uep`, `python3 -m build 360-agent`.
 - PyPI names: `uep` and `vidovo`. Do not publish under `agent360`; that name belongs to an unrelated project.
+- `vidovo edit --discovery-only` stops after candidate discovery and does not render; `--reframe-only` exports individual clips and skips the highlight reel; `--highlight-document` uses a reviewed highlight document to drive candidate selection. A highlight document is a planning/review artifact until the render adapter is verified.
+- `vidovo formats --json` reports the input format matrix with `SUPPORTED`, `PARTIAL`, `BLOCKED_BACKEND` and `UNSUPPORTED`; a missing local backend is not a support claim. `vidovo qc` checks stream facts only; editorial, platform and host gates remain separate.
 - `uep` and `vidovo` share the product version. A release tag must point to `main`, and both package versions must match the tag.
 - Trusted publishing uses GitHub OIDC; no API token is stored. Pending publishers must name `roy-tong/Vidovo`, workflow `release.yml`, and environments `pypi-uep` / `pypi-vidovo`.
 - Release notes live in `docs/release-vX.Y.Z.md`; update the root README version line when the product version changes.
