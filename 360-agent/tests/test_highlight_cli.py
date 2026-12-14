@@ -10,8 +10,12 @@ from agent360.highlight.review import apply_review_state
 from highlight_test_support import make_graph
 
 
+def _invoke(args):
+    return CliRunner().invoke(app, args, env={"COLUMNS": "200", "TERM": "dumb"})
+
+
 def test_edit_cli_exposes_reviewed_highlight_document_option():
-    result = CliRunner().invoke(app, ["edit", "--help"])
+    result = _invoke(["edit", "--help"])
     assert result.exit_code == 0, result.output
     assert "--highlight-docu" in result.output
     assert "--discovery-onl" in result.output
@@ -42,7 +46,7 @@ def test_apply_review_state_reapplies_selection_to_new_document():
 
 
 def test_from_job_cli_exposes_review_state_option():
-    result = CliRunner().invoke(app, ["highlight", "from-job", "--help"])
+    result = _invoke(["highlight", "from-job", "--help"])
     assert result.exit_code == 0, result.output
     assert "--review-state" in result.output
 
@@ -253,9 +257,8 @@ def test_highlight_review_reject_reason_requires_matching_reject(tmp_path):
     assert CliRunner().invoke(app, ["highlight", "demo", "--output", str(demo)]).exit_code == 0
     document = json.loads(demo.read_text(encoding="utf-8"))
     highlight_id = document["highlights"][0]["highlight_id"]
-    result = CliRunner().invoke(
-        app,
-        ["highlight", "review", str(demo), "--reject-reason", f"{highlight_id}=wrong focus"],
+    result = _invoke(
+        ["highlight", "review", str(demo), "--reject-reason", f"{highlight_id}=wrong focus"]
     )
     assert result.exit_code != 0
     assert "requires --reject" in result.output
