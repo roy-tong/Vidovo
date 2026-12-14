@@ -44,7 +44,19 @@ def signals_from_pool(pool: dict) -> list[dict]:
 
 
 def document_from_job(job) -> HighlightDocument:
-    """Build a highlight document from a completed Vidovo edit job's artifacts."""
+    """Build a highlight document from a completed Vidovo edit job's artifacts.
+
+    A job produced by the integrated edit pipeline carries a ``highlight_plan``
+    artifact; prefer it so review decisions and the exact planning document are
+    preserved. Older jobs without that artifact fall back to candidate_pool +
+    spatial_graph.
+    """
+    plan_path = _artifact_uri(job, "highlight_plan")
+    if plan_path is not None:
+        try:
+            return HighlightDocument.model_validate_json(plan_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
     pool_path = _artifact_uri(job, "candidate_pool")
     graph_path = _artifact_uri(job, "spatial_graph")
     if pool_path is None or graph_path is None:

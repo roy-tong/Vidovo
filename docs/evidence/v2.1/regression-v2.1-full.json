@@ -1,0 +1,36 @@
+{
+  "schema": "org.ovolab.vidovo.regression-receipt/1",
+  "captured_at": "2026-12-14T08:44:12+08:00",
+  "worktree": "临时工作区/vidovo-full-dev-20261213",
+  "suites": [
+    {
+      "root": "360-agent/tests",
+      "command": "PYTHONPATH=\"$PWD/360-agent/src:$PWD/uep/src\" .venv/bin/python -m pytest 360-agent/tests -q",
+      "collected": 617,
+      "skipped": 6,
+      "exit_code": 0,
+      "log": "/tmp/vidovo-full-pytest-final2.log",
+      "result": "PASS"
+    },
+    {
+      "root": "uep/tests",
+      "command": "PYTHONPATH=\"$PWD/uep/src\" .venv/bin/python -m pytest uep/tests -q",
+      "collected": 393,
+      "exit_code": 0,
+      "log": "/tmp/vidovo-uep-pytest-final.log",
+      "result": "PASS"
+    }
+  ],
+  "status_counts": {
+    "CODE_DONE": 80,
+    "PARTIAL": 4,
+    "DONE": 26,
+    "BLOCKED": 37
+  },
+  "external_gate_harness": {
+    "command": "python 360-agent/scripts/v2_1_external_gates.py --output docs/evidence/v2.1/external-gates.json",
+    "status": "BLOCKED_INPUT",
+    "note": "Input absence is not a pass; real footage and hosts remain required."
+  },
+  "note": "Passing synthetic/contract tests is not editorial acceptance, NLE host verification or user acceptance."
+}

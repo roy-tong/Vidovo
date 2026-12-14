@@ -1,0 +1,749 @@
+{
+  "schema": "org.ovolab.vidovo.ticket-status/1",
+  "generated_at": "2026-12-14T00:00:12+08:00",
+  "count": 147,
+  "by_status": {
+    "CODE_DONE": 80,
+    "PARTIAL": 4,
+    "DONE": 26,
+    "BLOCKED": 37
+  },
+  "normalization": "BLOCKED > PARTIAL > CODE_DONE > PLANNED > DONE",
+  "tickets": [
+    {
+      "id": "taxonomy.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "contracts.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "understanding.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "evaluation.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "viewpoints.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "directing.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "editing.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "critic.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "metrics.py",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "review.py",
+      "status": "PARTIAL",
+      "raw_status": "PARTIAL"
+    },
+    {
+      "id": "integration.py",
+      "status": "PARTIAL",
+      "raw_status": "PARTIAL"
+    },
+    {
+      "id": "cli.py",
+      "status": "PARTIAL",
+      "raw_status": "PARTIAL"
+    },
+    {
+      "id": "BASE-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "TIME-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "COORD-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "GEO-001A",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "GEO-001B",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "GRAPH-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "GRAPH-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "GRAPH-003",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "VIEW-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "DISC-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "SIG-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "SIG-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "SIG-003",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "PERCEPT-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "PLAN-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "ENGINE-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "PLAN-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "DISC-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "RENDER-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "QA-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "PROOF-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "CRITIC-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "ROUND-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "AGENT-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "BRAND-001",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "EVAL-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "EVAL-002",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "EVAL-003",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "DISC-003",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "ACTIVE-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "COST-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "ACTIVE-002",
+      "status": "DONE",
+      "raw_status": "DONE"
+    },
+    {
+      "id": "PERF-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "PERF-002",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "GPU-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "NLE-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "REL-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "REL-002",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "USER-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "USER-002",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "DATA-001",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "DATA-002",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/TODO"
+    },
+    {
+      "id": "GOV-001",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "GOV-002",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "GOV-004",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "GOV-003",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "GOV-005",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EVAL-102",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-103",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-104",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-105",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-106",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-107",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-108",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "EVAL-109",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED/PARTIAL/PLANNED"
+    },
+    {
+      "id": "MEDIA-001",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "MEDIA-002",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "MEDIA-003",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "MEDIA-004",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "MEDIA-005",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "MEDIA-006",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "MEDIA-007",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "HL-001",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-002",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-003",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-004",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-005",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-101",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-102",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-103",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-104",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-105",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-106",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "HL-107",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "HL-108",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-201",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-202",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-203",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-204",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-205",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-206",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "VP-207",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "CAM-301",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-302",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-303",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-304",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-305",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-306",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-307",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-308",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CAM-309",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "EDIT-401",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EDIT-402",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EDIT-403",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EDIT-404",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EDIT-405",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "EDIT-406",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CRITIC-405",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CRITIC-406",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CRITIC-407",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CRITIC-408",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "CRITIC-409",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "REN-501",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-502",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-503",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-505",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-504",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-506",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "REN-507",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "PERF-003",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "PERF-004",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-601",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-602",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-603",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-604",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-605",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-606",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-607",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-608",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-609",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "UX-610",
+      "status": "BLOCKED",
+      "raw_status": "BLOCKED"
+    },
+    {
+      "id": "AGENT-701",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "AGENT-702",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "AGENT-703",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "AGENT-704",
+      "status": "PARTIAL",
+      "raw_status": "PARTIAL"
+    },
+    {
+      "id": "INT-001",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "INT-002",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "INT-003",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "INT-004",
+      "status": "CODE_DONE",
+      "raw_status": "CODE_DONE"
+    },
+    {
+      "id": "NLE-801",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    },
+    {
+      "id": "NLE-802",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    },
+    {
+      "id": "NLE-803",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    },
+    {
+      "id": "NLE-804",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    },
+    {
+      "id": "NLE-805",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    },
+    {
+      "id": "NLE-806",
+      "status": "BLOCKED",
+      "raw_status": "PARTIAL/PLANNED/BLOCKED"
+    }
+  ]
+}

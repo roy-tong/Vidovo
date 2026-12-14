@@ -37,6 +37,9 @@ EditGoal = Literal[
     "family_memory",
     "social_short",
     "pov_immersion",
+    "highlight_reel",
+    "event_record",
+    "cinematic",
 ]
 
 HIGHLIGHT_CATEGORIES: tuple[HighlightCategory, ...] = (
@@ -57,6 +60,7 @@ SCENE_PROFILES: tuple[SceneProfile, ...] = (
     "family",
     "group",
     "animal",
+    "event",
 )
 CAMERA_MOVES: tuple[CameraMove, ...] = (
     "static_lock",
@@ -81,6 +85,9 @@ EDIT_GOALS: tuple[EditGoal, ...] = (
     "family_memory",
     "social_short",
     "pov_immersion",
+    "highlight_reel",
+    "event_record",
+    "cinematic",
 )
 
 
@@ -261,6 +268,15 @@ SCENE_PROFILE_SPECS: dict[SceneProfile, SceneProfileSpec] = {
         duration_range_s=(6.0, 12.0),
         notes="建立主体关系组；双人夹角过大时拆主镜头与 Reaction Shot。",
     ),
+    "event": SceneProfileSpec(
+        scene="event",
+        label_zh="事件记录",
+        categories=("interaction", "emotion", "achievement", "action"),
+        preferred_angles=("front", "front_side", "side"),
+        preferred_moves=("static_lock", "follow_tracking"),
+        duration_range_s=(5.0, 12.0),
+        notes="保留事件前因、关键反应和结果；比赛/演出/家庭活动优先稳定观察，不为统一时长切断事件。",
+    ),
     "animal": SceneProfileSpec(
         scene="animal",
         label_zh="动物",
@@ -383,6 +399,15 @@ EDIT_GOAL_MULTIPLIERS: dict[EditGoal, dict[str, float]] = {
     "family_memory": {"action_emotion_intensity": 1.25, "narrative_completeness": 1.20},
     "social_short": {"rarity_novelty": 1.35, "action_emotion_intensity": 1.20},
     "pov_immersion": {"subject_environment": 1.25, "narrative_completeness": 1.15},
+    "highlight_reel": {"action_emotion_intensity": 1.30, "rarity_novelty": 1.20},
+    "event_record": {"narrative_completeness": 1.30, "goal_relevance": 1.10},
+    "cinematic": {"subject_environment": 1.30, "narrative_completeness": 1.20},
+}
+
+EDIT_GOAL_DURATION_MULTIPLIERS: dict[EditGoal, float] = {
+    "highlight_reel": 0.90,
+    "event_record": 1.20,
+    "cinematic": 1.35,
 }
 
 
@@ -399,6 +424,14 @@ def canonical_scene(value: Optional[str]) -> SceneProfile:
         "landscape": "travel",
         "pets": "animal",
         "social": "group",
+        "match": "event",
+        "competition": "event",
+        "dance": "event",
+        "performance": "event",
+        "concert": "event",
+        "ceremony": "event",
+        "wedding": "event",
+        "family_gathering": "event",
     }
     return aliases.get(str(value).casefold(), "travel") if value else "travel"
 
@@ -442,6 +475,13 @@ def category_for_event_type(event_type: str) -> HighlightCategory:
         "arrival": "achievement",
         "celebration": "achievement",
         "first_time": "achievement",
+        "match": "achievement",
+        "competition": "achievement",
+        "performance": "interaction",
+        "dance": "interaction",
+        "ceremony": "interaction",
+        "wedding": "interaction",
+        "family_gathering": "interaction",
     }
     if normalized in primary:
         return primary[normalized]  # type: ignore[return-value]
@@ -515,6 +555,10 @@ def category_value_multipliers(category: HighlightCategory) -> dict[str, float]:
 
 def edit_goal_multipliers(edit_goal: EditGoal) -> dict[str, float]:
     return dict(EDIT_GOAL_MULTIPLIERS.get(edit_goal, {}))
+
+
+def edit_goal_duration_multiplier(edit_goal: str) -> float:
+    return float(EDIT_GOAL_DURATION_MULTIPLIERS.get(edit_goal, 1.0))
 
 
 def preferred_moves_for(

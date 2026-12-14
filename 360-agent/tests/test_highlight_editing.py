@@ -127,3 +127,19 @@ def test_cut_overlap_helper_is_strict():
         }
     )
     assert not cut_overlaps(cut, adjacent)
+
+
+def test_edit_goal_modes_change_pacing_without_dropping_events():
+    from agent360.highlight.taxonomy import edit_goal_duration_multiplier
+
+    assert edit_goal_duration_multiplier("highlight_reel") == 0.90
+    assert edit_goal_duration_multiplier("event_record") == 1.20
+    assert edit_goal_duration_multiplier("cinematic") == 1.35
+    event = make_event(start_ns=0, end_ns=10_000_000_000)
+    highlights = [make_highlight(event)]
+    shots = [_shot(event)]
+    reel = plan_edit(highlights, shots, [event], edit_goal="highlight_reel")
+    record = plan_edit(highlights, shots, [event], edit_goal="event_record")
+    cinematic = plan_edit(highlights, shots, [event], edit_goal="cinematic")
+    assert reel.cuts and record.cuts and cinematic.cuts
+    assert cinematic.total_duration_ns >= record.total_duration_ns >= reel.total_duration_ns

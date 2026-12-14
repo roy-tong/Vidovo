@@ -1,0 +1,17 @@
+{
+  "schema": "org.ovolab.vidovo.regression-receipt/1",
+  "captured_at": "2026-12-13T22:45:00+08:00",
+  "worktree": "临时工作区/vidovo-full-dev-20261213",
+  "command": "PYTHONPATH=$PWD/360-agent/src:$PWD/uep/src .venv/bin/python -m pytest 360-agent/tests/test_highlight_*.py 360-agent/tests/test_formats.py 360-agent/tests/test_qc.py 360-agent/tests/test_project_receipt.py 360-agent/tests/test_external_gates.py 360-agent/tests/test_failure_receipts.py 360-agent/tests/test_estimate.py 360-agent/tests/test_observability.py -q",
+  "passed": 110,
+  "failed": 0,
+  "scope": [
+    "highlight engine, review state, retime, constraints, calibration receipt",
+    "highlight artifact and candidate selection integration",
+    "format matrix, delivery QC, translation receipt reader",
+    "external gate harness, failure receipts, resource estimate, stage-trace view",
+    "format check for a single local input",
+    "translation receipt summary"
+  ],
+  "full_suite": "clean full 360-agent regression restarted after fixing highlight metrics CLI compatibility"
+}

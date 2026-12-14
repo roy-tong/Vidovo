@@ -1,0 +1,15 @@
+{
+  "schema": "org.ovolab.vidovo.regression-receipt/1",
+  "captured_at": "2026-12-13T23:05:00+08:00",
+  "worktree": "临时工作区/vidovo-full-dev-20261213",
+  "command": "PYTHONPATH=$PWD/360-agent/src:$PWD/uep/src .venv/bin/python -m pytest 360-agent/tests/test_analysis.py 360-agent/tests/test_mixed_pipeline.py 360-agent/tests/test_highlight_metrics.py 360-agent/tests/test_formats.py -q",
+  "passed": 13,
+  "failed": 0,
+  "scope": [
+    "segmented analysis delegation",
+    "mixed flat/panoramic pipeline",
+    "highlight metrics CLI compatibility",
+    "format matrix and single-file check"
+  ],
+  "note": "These were the failing/prone suites found by the first full-suite runs; each now passes after merging the latest main-tree routing fixes."
+}

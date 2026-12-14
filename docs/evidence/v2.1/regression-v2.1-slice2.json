@@ -1,0 +1,27 @@
+{
+  "schema": "org.ovolab.vidovo.regression-receipt/1",
+  "captured_at": "2026-12-13T22:05:00+08:00",
+  "worktree": "临时工作区/vidovo-full-dev-20261213",
+  "command": "PYTHONPATH=$PWD/360-agent/src:$PWD/uep/src .venv/bin/python -m pytest 360-agent/tests/test_highlight_*.py 360-agent/tests/test_formats.py 360-agent/tests/test_qc.py 360-agent/tests/test_project_receipt.py 360-agent/tests/test_external_gates.py 360-agent/tests/test_failure_receipts.py 360-agent/tests/test_estimate.py -q",
+  "passed": 105,
+  "failed": 0,
+  "scope": [
+    "highlight six-layer engine and CLI",
+    "highlight review sidecar, reasons, undo, review-state replay",
+    "highlight artifact and candidate selection integration",
+    "format matrix",
+    "delivery QC including optional audio/color requirements",
+    "project translation receipt reader",
+    "external gate harness",
+    "failure receipts",
+    "resource estimate from local stage traces"
+  ],
+  "not_covered": [
+    "full 360-agent suite is still running",
+    "10-minute/1-hour real footage",
+    "Premiere/Resolve host",
+    "dual-reviewer Gold Set",
+    "GPU comparison",
+    "real user task acceptance"
+  ]
+}

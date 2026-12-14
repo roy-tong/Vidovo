@@ -329,6 +329,10 @@ def test_default_edit_runs_real_spatial_pipeline_without_legacy(tmp_path, monkey
     assert result["status"] == "DELIVERED"
     project_path = workspace / "project.uep"
     assert job.stage_refs["project_path"] == str(project_path)
+    assert job.stage_refs["stage_trace"].endswith("stage_trace.json")
+    stage_trace = json.loads(Path(job.stage_refs["stage_trace"]).read_text())
+    assert stage_trace["entries"]
+    assert stage_trace["entries"][0]["stage"] == "ANALYZE"
     assert (project_path / "bindings" / "shot_media_map.json").is_file()
     assert (project_path / "timelines" / "main.otio").is_file()
     proof = json.loads((project_path / "receipts" / "proof_bundle.json").read_text())

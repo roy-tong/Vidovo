@@ -13,6 +13,7 @@ from agent360.highlight.contracts import (
     ShotDesign,
 )
 from agent360.highlight.taxonomy import (
+    edit_goal_duration_multiplier,
     MIN_PHASE_NS,
     EventPhase,
     HighlightCategory,
@@ -156,7 +157,7 @@ def plan_edit(
             continue
         entries.append((highlight, event, shot))
 
-    if edit_goal == "social_short":
+    if edit_goal in ("social_short", "highlight_reel"):
         entries.sort(key=lambda item: (-item[0].event_value.score, item[1].source_range_ns[0]))
     else:
         entries.sort(key=lambda item: (item[1].source_range_ns[0], -item[0].event_value.score))
@@ -178,6 +179,7 @@ def plan_edit(
             peak_duration_ns=peak_duration_ns,
             scene=canonical_scene(event.scene_profile),
         )
+        duration_ns = int(round(duration_ns * edit_goal_duration_multiplier(edit_goal)))
         duration_ns = min(duration_ns, event.source_range_ns[1] - event.source_range_ns[0])
         if target_duration_ns is not None:
             remaining_ns = target_duration_ns - used_ns
