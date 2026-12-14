@@ -15,9 +15,9 @@ The historical names `360-agent`, `360agent`, `agent360` and `360-editing` remai
 
 ## Layout
 
-- `uep/src/uep/` — timeline, temporal, spatial, render, delivery, roundtrip, benchmarks, CLI.
+- `uep/src/uep/` — timeline, temporal, `media_clock`, `projection` (L0–L4 `ProjectionDescriptorV2`), `planar_transform`, spatial, render, delivery, roundtrip, benchmarks, CLI.
 - `uep/specs/`, `uep/benchmark/`, `uep/fixtures/` — schemas, synthetic fixtures and benchmark manifests. No original footage.
-- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport) and `highlight/` (six-layer panoramic highlight engine: events, value, viewpoints, directing, editing, critic).
+- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `v2/` (dual-engine contracts, typed recipes, shared perception, C0–C6 cache), `spatial/` (graph, perception, planning, critic, viewport), `highlight/` (six-layer panoramic highlight engine + `spatial_v2`), `planar/` (six-layer planar highlight & cinematography engine P1–P6), `director_v2/` (unified narrative director, score calibration, cross-asset event graph), `qa/` (G0–G3 gates, bounded repair, incremental DAG), and `eval_v2/` (projection corpus & 250-task benchmark suites).
 - `360-agent/specs/`, `360-agent/src/agent360/resources/360-editing/` — product contracts and the packaged skill.
 - `docs/` — architecture decisions, progress audit, roadmap, external blockers and release notes.
 - `docs/ipd/` — IPD research repository, market/user/product/technology/business plans, stage gates, evaluation system and research templates.
@@ -35,6 +35,22 @@ python3 -m venv .venv
 .venv/bin/vidovo ipd validate --repo docs/ipd/repository.json
 .venv/bin/vidovo highlight demo --output /tmp/highlight-demo.json
 .venv/bin/vidovo highlight discover GRAPH.json SIGNALS.json --scene ski --goal action --edit-goal sports_reel
+.venv/bin/vidovo highlight metrics DOCUMENT.json REFERENCES.json --require-real-gold --output /tmp/calibration.json
+.venv/bin/vidovo highlight review /tmp/highlight-demo.json --reject HIGHLIGHT_ID --reject-reason "HIGHLIGHT_ID=wrong focus" --reviewer NAME --output /tmp/reviewed.json
+.venv/bin/vidovo highlight review /tmp/highlight-demo.json --undo --output /tmp/reviewed.json
+.venv/bin/vidovo formats --json
+.venv/bin/vidovo media-plan --duration-seconds 3600 --json
+.venv/bin/vidovo media-scan SOURCE --segment-seconds 300 --json
+.venv/bin/vidovo media-proxy SOURCE --output-dir PROXIES --segment-seconds 300
+.venv/bin/vidovo keyframes validate PLAN.json
+.venv/bin/vidovo business discover GRAPH.json SIGNALS.json --json
+.venv/bin/vidovo preferences show --json
+.venv/bin/vidovo qc RENDER.mp4 --json
+.venv/bin/vidovo estimate SOURCE --json
+.venv/bin/vidovo edit SOURCE --discovery-only
+.venv/bin/vidovo edit SOURCE --reframe-only
+.venv/bin/vidovo edit SOURCE --highlight-document /tmp/reviewed.json
+.venv/bin/python 360-agent/scripts/v2_1_external_gates.py --output docs/evidence/v2.1/external-gates.json
 ```
 
 Run the two pytest roots separately: they contain same-named modules. Python 3.10+ is required for `vidovo`; `uep` supports 3.9+.
@@ -43,6 +59,8 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 
 - Build each distribution from its own directory: `python3 -m build uep`, `python3 -m build 360-agent`.
 - PyPI names: `uep` and `vidovo`. Do not publish under `agent360`; that name belongs to an unrelated project.
+- `vidovo edit --discovery-only` stops after candidate discovery and does not render; `--reframe-only` exports individual clips and skips the highlight reel; `--highlight-document` uses a reviewed highlight document to drive candidate selection. A highlight document is a planning/review artifact until the render adapter is verified.
+- `vidovo formats --json` reports the input format matrix with `SUPPORTED`, `PARTIAL`, `BLOCKED_BACKEND` and `UNSUPPORTED`; a missing local backend is not a support claim. `vidovo qc` checks stream facts only; editorial, platform and host gates remain separate.
 - `uep` and `vidovo` share the product version. A release tag must point to `main`, and both package versions must match the tag.
 - Trusted publishing uses GitHub OIDC; no API token is stored. Pending publishers must name `roy-tong/Vidovo`, workflow `release.yml`, and environments `pypi-uep` / `pypi-vidovo`.
 - Release notes live in `docs/release-vX.Y.Z.md`; update the root README version line when the product version changes.
@@ -53,6 +71,7 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 - FFmpeg and INSV Studio distribution licensing is not settled. A local run is not a commercial distribution licence.
 - A real VLM provider, two-person Gold Sets, 10-minute/1-hour footage, Premiere/Resolve host verification, GPU comparison and real user tests are external gates. Missing evidence stays `UNCHECKED`; do not turn a synthetic fixture into a real-quality claim.
 - A rendered MP4 or a generated UEP/NLE project is not editorial acceptance or NLE host verification.
+- `vidovo edit` routes assets from authoritative L0–L4 `ProjectionDescriptorV2` facts (`uep.projection`), never by aspect ratio alone: 2:1 flat cinema MP4s route to `planar`, verified equirectangular/raw 360 assets route to `spatial`, mixed batches route to `mixed` via Unified Director V2 narrative sequencing, and `CONFLICTED`/`UNDETERMINED` assets are never silently routed (`--routing-policy best_effort|strict|interactive`, `--projection auto|panoramic|planar`, `--pipeline spatial|planar|mixed`). UEP `validate_project` reads `Asset.projection_ref` and emits 4-state per-rule verdicts (`PASS|FAIL|UNCHECKED|NOT_APPLICABLE`); `DELIVERED`, `TECHNICALLY_VALIDATED`, and `ACCEPTED` remain strictly separate, and external Gold Set/host/GPU/long-footage gates stay `UNCHECKED`. See `docs/adr-dual-engine-v2.md`.
 - `job.json` is written through a same-directory temporary file, fsync and atomic replace; a failed write keeps the previous manifest. `runner.json` records PID, process start marker, instance token and lease owner, so a reused PID is not mistaken for the live owner.
 - Cross-process job control lives in `jobs.sqlite3` (WAL): revision, status, `cancel_requested` and an expiring runner lease. `get_job` always consults the store, so a CLI `vidovo cancel` reaches an MCP-owned render; `_update` reloads the latest manifest under a per-job file lock instead of overwriting external changes. A runner must acquire the store lease before executing.
 - Executor results must be `DELIVERED` or `PARTIAL`; `FAILED`, `UNKNOWN` or any other value becomes a failed job, never delivered. CLI exit codes: `DELIVERED=0`, `PARTIAL=2` (`--allow-partial` returns 0), `FAILED/BLOCKED=1`, `CANCELLED=3`.

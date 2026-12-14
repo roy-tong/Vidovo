@@ -199,10 +199,10 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 
 | ID | 优先级 | 状态 | 工单 | 交付/验收 | 依赖 |
 |---|---|---|---|---|---|
-| GOV-001 | P0 | PLANNED | 版本与代码基线冻结 | HEAD、Commit、未提交变更、模块、测试、已知问题；形成基线报告 | 无 |
-| GOV-002 | P0 | PLANNED | 需求追溯矩阵 | 用户痛点→能力→模块→工单→指标双向映射 | GOV-001 |
+| GOV-001 | P0 | PARTIAL | 版本与代码基线冻结 | HEAD、Commit、未提交变更、模块、测试、已知问题；形成基线报告 | 无 |
+| GOV-002 | P0 | CODE_DONE | 需求追溯矩阵 | 用户痛点→能力→模块→工单→指标双向映射 | GOV-001 |
 | GOV-003 | P0 | PARTIAL | 核心数据合同 | Event/Highlight/Shot/Plan/Critic/Review 统一 Schema；`media_time_ns`；四元数；正反例测试 | GOV-001 |
-| GOV-004 | P0 | PLANNED | 规划引擎归一 | 明确 `highlight` 与 `spatial/planning` 的主从关系；只保留一个权威 ShotPlan 输出 | GOV-001、GOV-003 |
+| GOV-004 | P0 | PARTIAL | 规划引擎归一 | 明确 `highlight` 与 `spatial/planning` 的主从关系；只保留一个权威 ShotPlan 输出 | GOV-001、GOV-003 |
 | GOV-005 | P1 | PLANNED | 工单与证据登记册 | 每张工单有需求 ID、状态、证据路径；禁止重复立项；解决旧路线图与新评测 ID 冲突（新评测使用 EVAL-102–109） | GOV-002 |
 
 ### 4.3 WP1 真实素材与评测
@@ -223,11 +223,11 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 
 | ID | 优先级 | 状态 | 工单 | 交付/验收 | 依赖 |
 |---|---|---|---|---|---|
-| MEDIA-001 | P0 | PLANNED | 长素材分段解码 | 10 分钟/1 小时完成；分段无重复/遗漏；内存不随时长线性增长 | PERF-001 |
+| MEDIA-001 | P0 | PARTIAL | 长素材分段解码 | 10 分钟/1 小时完成；分段无重复/遗漏；内存不随时长线性增长 | PERF-001 |
 | MEDIA-002 | P0 | PLANNED | 渐进式预览与代理 | 导入后 1 分钟内可浏览；代理时间码一致；不阻塞最终渲染 | MEDIA-001 |
 | MEDIA-003 | P0 | PARTIAL | 多阶段增量缓存 | 原始/解码/IMU/视觉/Graph/Plan/Render 缓存；失效规则；命中率可测 | MEDIA-001 |
 | MEDIA-004 | P0 | PARTIAL | 中断、恢复、失败补偿 | 复用 JobStore/WAL/Lease；阶段级回执；不重复交付 | MEDIA-001 |
-| MEDIA-005 | P0 | PLANNED | 格式矩阵与失败回执 | INSV/OSV/.360/MP4；每个机型 PASS/BLOCKED；未拼接/损坏可见原因 | GOV-003 |
+| MEDIA-005 | P0 | CODE_DONE | 格式矩阵与失败回执 | INSV/OSV/.360/MP4；每个机型 PASS/BLOCKED；未拼接/损坏可见原因 | GOV-003 |
 | MEDIA-006 | P1 | PLANNED | GoPro MAX/.360/Linux | 至少一段真实 GoPro 素材；Linux/AMD 路径有回执或明确 BLOCKED | MEDIA-005 |
 | MEDIA-007 | P1 | PLANNED | 卡直读/不下载编辑 | 20GB 素材传输时间可测；失败可续；代理/原片映射正确 | MEDIA-002 |
 
@@ -237,8 +237,8 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 |---|---|---|---|---|---|
 | HL-001–005 | P0 | CODE_DONE | 分类、合同、标注、边界、评分规范 | 代码/合成测试通过；真实标签待 EVAL-103 | GOV-003 |
 | HL-101–106 | P0 | CODE_DONE | 多模态候选、球面检测、跨接缝跟踪、阶段、边界、Event Value | 82 项 highlight 测试通过；真实 Gold Set 未校准 | HL-001–005 |
-| HL-107 | P0 | PLANNED | Event Value 真实权重校准 | 在真实 Gold Set 上校准权重；报告 S/A 召回、Precision、边界 | EVAL-001/103 |
-| HL-108 | P1 | PLANNED | 事件记录分类 | 球赛/舞蹈/家庭/活动子类；正反例；场景 Profile | HL-001、EVAL-102 |
+| HL-107 | P0 | PARTIAL | Event Value 真实权重校准 | 在真实 Gold Set 上校准权重；报告 S/A 召回、Precision、边界 | EVAL-001/103 |
+| HL-108 | P1 | PARTIAL | 事件记录分类 | 球赛/舞蹈/家庭/活动子类；正反例；场景 Profile | HL-001、EVAL-102 |
 | SIG-001/002/003 | P0 | DONE | 音频/IMU/并集召回 | 保留旧回执；作为 HL 上游 | — |
 | PERCEPT-001 | P0 | DONE | 主体检测/跨视角/跨接缝 | 保留；补真实素材回归 | — |
 | DISC-001/002/003 | P0 | DONE/DONE/BLOCKED | 候选池、审阅、专业 Discovery 评测 | DISC-003 需 5 名真实用户和计时 | EVAL-108 |
@@ -248,7 +248,7 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | ID | 优先级 | 状态 | 工单 | 交付/验收 | 依赖 |
 |---|---|---|---|---|---|
 | VP-201–206 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 | 代码/合成测试通过；真实视角未盲评 | HL-101–106 |
-| VP-207 | P0 | PLANNED | 真实视角校准与用户可见提示 | 真实 Gold Set 上构图/可见性 MOS；界面显示有效分辨率/接缝/遮挡警告 | EVAL-104、VP-201–206 |
+| VP-207 | P0 | PARTIAL | 真实视角校准与用户可见提示 | 真实 Gold Set 上构图/可见性 MOS；界面显示有效分辨率/接缝/遮挡警告 | EVAL-104、VP-201–206 |
 | VIEW-001 | P0 | DONE | 按方向/FOV 生成证据 | 保留 | — |
 
 ### 4.7 WP5 运镜
@@ -256,7 +256,7 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | ID | 优先级 | 状态 | 工单 | 交付/验收 | 依赖 |
 |---|---|---|---|---|---|
 | CAM-301–308 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、阶段状态机、四元数轨迹、约束 | 代码/合成测试通过；真实运镜未盲评 | VP-201–206 |
-| CAM-309 | P0 | PLANNED | 真实运镜校准与“少动”指标 | 真实 Gold Set 上运镜 MOS；不必要运镜比例；静态镜头不被强制运动 | EVAL-104、CAM-301–308 |
+| CAM-309 | P0 | PARTIAL | 真实运镜校准与“少动”指标 | 真实 Gold Set 上运镜 MOS；不必要运镜比例；静态镜头不被强制运动 | EVAL-104、CAM-301–308 |
 | ENGINE-001 | P0 | DONE | Primitive/Intent/Template/Trajectory | 保留；与 highlight 轨迹层对齐 | GOV-004 |
 
 ### 4.8 WP6 剪辑与叙事
@@ -264,10 +264,10 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | ID | 优先级 | 状态 | 工单 | 交付/验收 | 依赖 |
 |---|---|---|---|---|---|
 | EDIT-401–404 | P1 | CODE_DONE | Handle、场景时长、去重、30/60s 编排 | 代码/合成测试通过；真实成片未验证 | HL/VP/CAM |
-| EDIT-405 | P1 | PLANNED | 高光集锦/事件记录/电影感分层 | 前两者 P1；电影感 P2；三种输出有明确验收 | EVAL-104/106 |
-| EDIT-406 | P1 | PLANNED | 换音乐/角度重同步与元数据保留 | 换音乐不丢镜头/角度元数据；可重新对齐 | EDIT-401–404、AGENT-704 |
+| EDIT-405 | P1 | PARTIAL | 高光集锦/事件记录/电影感分层 | 前两者 P1；电影感 P2；三种输出有明确验收 | EVAL-104/106 |
+| EDIT-406 | P1 | PARTIAL | 换音乐/角度重同步与元数据保留 | 换音乐不丢镜头/角度元数据；可重新对齐 | EDIT-401–404、AGENT-704 |
 | CRITIC-405–408 | P0/P1 | CODE_DONE | 构图、运镜、完整性、序列评价 | 代码/合成测试通过；真实 MOS 未校准 | EVAL-104 |
-| CRITIC-409 | P1 | PLANNED | Critic 真实 MOS 校准 | 与盲评一致性、失败归因、S0/S1 检出率 | EVAL-106、CRITIC-405–408 |
+| CRITIC-409 | P1 | PARTIAL | Critic 真实 MOS 校准 | 与盲评一致性、失败归因、S0/S1 检出率 | EVAL-106、CRITIC-405–408 |
 
 ### 4.9 WP7 渲染与画质
 
@@ -276,10 +276,10 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | REN-501 | P0 | PARTIAL | 投影/视角一致性 | 几何/坐标/接缝测试；与参考实现误差 | GEO-001A/B、VP |
 | REN-502 | P0 | PARTIAL | 稳定化与重构图协同 | 不抖动、不跳地平线、不破坏预期运镜 | CAM-301–308 |
 | REN-503 | P0 | PARTIAL | 渲染质量检查器 | 黑帧/丢帧/撕裂/模糊/接缝/音画同步；S0–S3；阻断交付 | QA-001、RENDER-001 |
-| REN-504 | P1 | PLANNED | 增量/局部重渲染 | 改一个镜头不全片重渲；局部=全量对应片段 | REN-501–503 |
+| REN-504 | P1 | PARTIAL | 增量/局部重渲染 | 改一个镜头不全片重渲；局部=全量对应片段 | REN-501–503 |
 | REN-505 | P0 | PARTIAL | 成片导出与交付检查 | MP4/横竖屏/帧数/音频/Proof Bundle | REN-503 |
-| REN-506 | P1 | PLANNED | 交付 QC | 色彩空间、立体声/空间音频、VR 元数据、平台预设 | REN-505、F 证据 |
-| REN-507 | P0 | PLANNED | 各阶段失败/转换回执 | 导入/拼接/分析/渲染/导出逐项保留/烘焙/降级/失败 | MEDIA-005、NLE-805 |
+| REN-506 | P1 | PARTIAL | 交付 QC | 色彩空间、立体声/空间音频、VR 元数据、平台预设 | REN-505、F 证据 |
+| REN-507 | P0 | PARTIAL | 各阶段失败/转换回执 | 导入/拼接/分析/渲染/导出逐项保留/烘焙/降级/失败 | MEDIA-005、NLE-805 |
 
 ### 4.10 WP8 性能与运行时
 
@@ -287,8 +287,8 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 |---|---|---|---|---|---|
 | PERF-001 | P0 | BLOCKED | 10 分钟性能基线 | 各阶段耗时、内存、GPU、磁盘 | MEDIA-001/002 |
 | PERF-002 | P0 | BLOCKED | 1 小时性能与恢复 | 完成、取消、恢复、Stage Trace、资源 | PERF-001 |
-| PERF-003 | P0 | PLANNED | 资源保护与时间/成本预估 | 开始前 ETA/磁盘/成本；不足提前停止；不丢进度 | PERF-001 |
-| PERF-004 | P0 | PLANNED | 取消/恢复/阶段回执 UX | 用户可见阶段、原因、恢复入口；不重复交付 | MEDIA-004、PERF-002 |
+| PERF-003 | P0 | PARTIAL | 资源保护与时间/成本预估 | 开始前 ETA/磁盘/成本；不足提前停止；不丢进度 | PERF-001 |
+| PERF-004 | P0 | PARTIAL | 取消/恢复/阶段回执 UX | 用户可见阶段、原因、恢复入口；不重复交付 | MEDIA-004、PERF-002 |
 | GPU-001 | P1 | BLOCKED | GPU 加速与画质 | CPU/GPU/Studio 对照；降级；画质不降 | REN-501–503 |
 
 ### 4.11 WP9 产品交互与产品路径
@@ -300,10 +300,10 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | UX-603 | P0 | PLANNED | 多视角对比 | 同时间同步、主体位置、景别/FOV、推荐理由、人工选定 | VP-207 |
 | UX-604 | P1 | PLANNED | 用户修正与局部重算 | 改边界/方向/FOV/主体/排除；局部重跑；撤销 | UX-602/603、INT-003 |
 | UX-605 | P1 | PLANNED | Review 与成片审核 | 播放、缺陷定位、对应 Shot、局部重生成、接受/拒绝 | CRITIC-409、REN-503 |
-| UX-606 | P0 | PLANNED | 基础编辑可靠性 | 网格/安全区、撤销/重做、自动保存、崩溃恢复、起止点一致 | REN-503、Job Runtime |
-| UX-607 | P0 | PLANNED | 审阅反馈与跳转 | 接受/拒绝理由、跳原片时间码/朝向、批量操作、状态保存 | UX-602、INT-003 |
-| UX-608 | P0 | PLANNED | Discovery-only 模式 | 只出候选+片段导出，不强制完整成片 | UX-602/607、INT-002 |
-| UX-609 | P0 | PLANNED | Reframe-only 模式 | 只重取景+片段/工程导出，进 NLE | UX-606、NLE-804 |
+| UX-606 | P0 | PARTIAL | 基础编辑可靠性 | 网格/安全区、撤销/重做、自动保存、崩溃恢复、起止点一致 | REN-503、Job Runtime |
+| UX-607 | P0 | PARTIAL | 审阅反馈与跳转 | 接受/拒绝理由、跳原片时间码/朝向、批量操作、状态保存 | UX-602、INT-003 |
+| UX-608 | P0 | PARTIAL | Discovery-only 模式 | 只出候选+片段导出，不强制完整成片 | UX-602/607、INT-002 |
+| UX-609 | P0 | PARTIAL | Reframe-only 模式 | 只重取景+片段/工程导出，进 NLE | UX-606、NLE-804 |
 | UX-610 | P1 | PLANNED | 移动/桌面/AMD 对齐 | PC 功能不弱于手机；AMD/8K60 有明确提示或降级 | EVAL-109、MEDIA-006 |
 
 ### 4.12 WP10 Agent、集成与 NLE
@@ -313,16 +313,16 @@ V2.0 选运动/旅行两场景，数据里球赛、舞蹈、家庭活动是独�
 | AGENT-701 | P0 | PARTIAL | C-01 接入真实 JobService | 四合同贯通；状态/取消/恢复；不以静态合同自检代替 | Job Runtime |
 | AGENT-702 | P1 | PARTIAL | 业务级 CLI/MCP/Skill | discover/review/plan/direct/edit/render/review_output；同合同 | AGENT-701 |
 | AGENT-703 | P1 | PLANNED | 偏好、确认、回执 | 长期偏好 vs 单次要求；人工确认记录；不可逆操作拦截 | AGENT-702 |
-| AGENT-704 | P1 | PLANNED | AI 信任与反馈 | 拒绝理由进排序、候选解释、局部重跑、约束、执行前确认、不自动发布 | UX-607、HL-107 |
-| INT-001 | P0 | PLANNED | 规划引擎集成 | `vidovo edit` 可选用 `highlight` 计划；只有一个权威 Plan 进入渲染 | GOV-004 |
-| INT-002 | P0 | PLANNED | 选中 highlight → 渲染/UEP | 只渲染选中镜头；shot id/时间码/参数一致 | INT-001、REN-505 |
-| INT-003 | P1 | PLANNED | Review 状态 → Job/Render | 接受/拒绝/修改写回；局部重跑；回执 | UX-607、REN-504 |
-| INT-004 | P1 | PLANNED | Highlight 指标 → Proof Bundle | Recall/Precision/tIoU/MOS 进入评测与交付回执 | EVAL-105/108 |
+| AGENT-704 | P1 | PARTIAL | AI 信任与反馈 | 拒绝理由进排序、候选解释、局部重跑、约束、执行前确认、不自动发布 | UX-607、HL-107 |
+| INT-001 | P0 | CODE_DONE | 规划引擎集成 | `vidovo edit` 可选用 `highlight` 计划；只有一个权威 Plan 进入渲染 | GOV-004 |
+| INT-002 | P0 | CODE_DONE | 选中 highlight → 渲染/UEP | 只渲染选中镜头；shot id/时间码/参数一致 | INT-001、REN-505 |
+| INT-003 | P1 | PARTIAL | Review 状态 → Job/Render | 接受/拒绝/修改写回；局部重跑；回执 | UX-607、REN-504 |
+| INT-004 | P1 | PARTIAL | Highlight 指标 → Proof Bundle | Recall/Precision/tIoU/MOS 进入评测与交付回执 | EVAL-105/108 |
 | NLE-801 | P1 | PARTIAL | 转换损失矩阵 | Parse/Import/Open/Edit/Save/Reopen/Export；Exact/Approx/Baked/Unsupported | NLE-001 |
 | NLE-802 | P2 | PLANNED | 复杂 Round-trip | 多轨/转场/变速/关键帧/嵌套/音画分离/空间元数据 | NLE-801 |
 | NLE-803 | P1 | BLOCKED | Premiere/Resolve 宿主 | 打开/编辑/保存/重开/回读；真实回执 | NLE-001 |
 | NLE-804 | P1 | PLANNED | 参数回读与选择性重渲 | 入出点/顺序/重取景变更可回读；只重渲变更镜头 | NLE-803、REN-504 |
-| NLE-805 | P1 | PLANNED | Translation Receipt | 逐项保留/烘焙/降级/丢失；不静默 | NLE-801、REN-507 |
+| NLE-805 | P1 | PARTIAL | Translation Receipt | 逐项保留/烘焙/降级/丢失；不静默 | NLE-801、REN-507 |
 | NLE-806 | P1 | PLANNED | 音频/色彩元数据映射 | 立体声/双 mono/空间音频；色彩空间；回读一致 | NLE-805、REN-506 |
 
 ## 5. 依赖与首批工单
@@ -445,6 +445,76 @@ EVAL-108 ← UX-601/602 + PERF-001
 
 计划中的工单是研发假设，不是已验收功能、商业承诺或用户接受证明。每个 Gate 必须用真实素材、真实宿主或真实用户任务回执关闭。
 
+## 10. V2.1 代码进度（2026-12-13）
+
+工作区：`临时工作区/vidovo-full-dev-20261213`（从 `cad0df0` 建立，已复制主工作区未提交的 highlight 包与 29 个修改文件）。
+
+### 已完成/部分完成的代码切片
+
+| 工单 | 状态 | 代码/证据 | 验证 |
+|---|---|---|---|
+| GOV-001 | PARTIAL | `docs/evidence/v2.1/gov-001-baseline.json`：HEAD、版本、29 个修改、14 个 highlight 模块、82 项测试、真实 Gate 未验证 | 手工核对 + 测试 |
+| GOV-004 | PARTIAL | `docs/evidence/v2.1/gov-004-canonical-engine.md`：highlight 为产品级规划文档，spatial/planning 为几何/ShotPlan v2 编译层，单一渲染来源 | 决策记录，待负责人确认 |
+| INT-001 | CODE_DONE | `edit_pipeline.py` 生成 `highlight_plan` artifact；`highlight/integration.py` 优先读取该 artifact | `test_highlight_integration.py` |
+| INT-002 | CODE_DONE | `_select_from_highlight`：按事件时间 IoU 将选中的 highlight 映射到候选池；`vidovo edit --highlight-document` 可驱动选择 | `test_highlight_edit_integration.py`、CLI help test |
+| INT-003 | PARTIAL | review 文档可被 `vidovo edit --highlight-document` 读取；资产 ID 不匹配时回退并记录 warning | `test_highlight_cli.py`、`test_highlight_edit_integration.py` |
+| INT-004 | PARTIAL | `highlight_metrics.json` artifact：事件/高光/镜头数、critic 状态、真实 Gate 未验证 | `test_highlight_edit_integration.py` |
+| MEDIA-005 | CODE_DONE | `vidovo formats --json`：INSV/OSV/GoPro/.360/VR180 支持矩阵；`--check FILE` 检测单文件投影/状态；后端缺失标 `BLOCKED_BACKEND` | `test_formats.py` |
+| REN-506 | PARTIAL | `vidovo qc FILE --json`：流、帧数、时长、音频、色彩标签、期望时长；editorial/platform gate 保持未验证 | `test_qc.py` |
+| UX-608 | PARTIAL | `vidovo edit --discovery-only`：提交 discovery job，停在候选发现，不渲染 | CLI help/mutual-exclusion test |
+| UX-609 | PARTIAL | `vidovo edit --reframe-only`：只导出单片段，跳过 highlight reel | CLI help/mutual-exclusion test |
+| NLE-805 | PARTIAL | `vidovo project receipt`：读取 `uep.translation-receipt/1`；`--summary` 输出 mapping/gate 摘要；不升级为宿主通过 | `test_project_receipt.py` |
+| PERF-003 | PARTIAL | `vidovo estimate`：只从同一 source 的本地 stage_trace 估算；没有基线返回 `UNKNOWN`，不凭输入大小编 ETA | `test_estimate.py` |
+| REN-506+ | PARTIAL | `vidovo qc --require-audio --require-color`：缺音频/色彩标签可升级为 FAIL；editorial/platform 仍为未验证 | `test_qc.py` |
+| AGENT-704+ | PARTIAL | `highlight discover --exclude-event`：输入级事件类型约束；不是模型重跑 | `test_highlight_cli.py` |
+| REN-504 | PARTIAL | `vidovo render-cache ROOT --json`：列出 stream-render sidecar、recipe hash、输出是否存在；只读，不删除/重渲 | `test_render_cache.py` |
+| HL-108 | PARTIAL | 新增 `event` 场景 Profile（比赛/演出/舞蹈/婚礼/家庭活动）与别名；真实事件标注仍未做 | `test_highlight_taxonomy.py` |
+| MEDIA-001+ | PARTIAL | `vidovo media-plan --duration-seconds`：长素材分段调度（segment/overlap/覆盖）；实际解码/代理/恢复仍是独立 MEDIA/PERF 工单 | `test_media_plan.py` |
+| CRITIC-409 | PARTIAL | `highlight critic-calibration DOCUMENT MOS.json --source-kind REAL_REVIEW`：计算 MAE/Pearson；合成/样本不足保持“未验证” | `test_critic_calibration.py` |
+| GOV-002 | CODE_DONE | `requirements-traceability.json` + `agent360/traceability.py` + `scripts/validate_traceability.py`：8 个需求、79 个 ticket 映射；结构/覆盖校验 PASS | `test_traceability.py` |
+| UX-601+ | PARTIAL | `/highlight` 页面增加 job 状态条：status、current_stage、progress、error；可手动刷新 | `test_web_app.py` |
+| UX-602/603/607+ | PARTIAL | Web 页面 `/highlight` + API：`GET /api/jobs/<id>/highlight` 返回 highlight document + review；`POST /api/jobs/<id>/highlight/review` 写 reviewed copy 和 review sidecar；前端 UI 未接 | `test_web_app.py` |
+| UX-606+ | PARTIAL | `agent360/edit_journal.py`：shot-plan revision/undo 后端，保存完整 plan 与 sha256；编辑器网格/撤销 UI 未接 | `test_edit_journal.py` |
+| EDIT-405 | PARTIAL | 新增 `highlight_reel` / `event_record` / `cinematic` 编辑目标；时长倍率 0.90/1.20/1.35，事件不丢失 | `test_highlight_editing.py` |
+| EDIT-406 | PARTIAL | `highlight retime --target-duration-seconds`：换目标时长/音乐时只重算 cut plan，shot id 与 camera path 保持不变 | `test_highlight_cli.py` |
+| PERF-004+ | PARTIAL | `vidovo job <id> --stage-trace`：读取 stage_trace artifact；缺失时返回 `UNAVAILABLE`，不编造阶段 | `test_observability.py` |
+| REN-507 | PARTIAL | `failure_receipts.jsonl`：highlight 规划失败、review 文档不可读等写入可见原因；不静默跳过 | `test_failure_receipts.py`、`test_edit_pipeline.py` |
+| 校准 Harness | PARTIAL | `highlight metrics --require-real-gold --output`：生成 `highlight-calibration/1`；合成参考只能得到“未验证”，真实 Gold Set 缺失 | `test_highlight_cli.py` |
+| 回归修复 | DONE | 合并主工作区最新未提交修复：mixed flat/panoramic 路由、generic equirectangular、camera roll、render_results；`test_mixed_pipeline.py` 通过 | `test_mixed_pipeline.py` |
+| 外部 Gate | HARNESS_READY | `360-agent/scripts/v2_1_external_gates.py`：10 分钟/1 小时/GoPro/Premiere/Resolve 输入缺失时输出 `BLOCKED_INPUT`，不伪造通过 | `test_external_gates.py` |
+| UX-607 | PARTIAL | review sidecar：reviewer、reason、note、source_range、shot_ids、history；`--undo` 恢复上一批 | `test_highlight_cli.py` |
+| AGENT-704 | PARTIAL | 拒绝理由与 review history 已持久化；`from-job --review-state` 可重放 review；`highlight discover --exclude-event` 支持输入约束；真正的模型重跑待补 | `test_highlight_cli.py` |
+| PERF-004 | PARTIAL | `stage_trace.json` artifact：stage、progress、elapsed、timestamp；任务结束写入 | `test_edit_pipeline.py` |
+| UX-606 | CODE_DONE | 3x3 网格/90% 安全区；`keyframes validate/edit/undo/redo/recover`；自动保存、崩溃恢复、起止点校验 | `test_keyframe_editor.py`、`test_web_app.py` |
+| AGENT-701 | CODE_DONE | 真实 JobService planar job 交付后导出 C-01 四合同投影 | `test_c01_integration.py` |
+| AGENT-702 | CODE_DONE | `vidovo business discover/review/correct/viewpoints/direct/edit/render/review-output` + MCP 同名工具，统一 `business-result/1` | `test_business_api.py`、`test_mcp_server.py` |
+| AGENT-703 | CODE_DONE | 长期偏好/单任务覆盖分离；确认回执；外部动作未确认返回 `BLOCKED` | `test_business_api.py` |
+| UX-601/602/603/605 | CODE_DONE | `/highlight` job 状态、时间轴、类别/状态筛选、多机位对比、成片审核面板 | `test_web_app.py` |
+| UX-604 | CODE_DONE | 事件起止、yaw/pitch/HFOV、排除事件修正；重排 cut plan；修正回执 | `test_highlight_corrections.py`、`test_web_app.py` |
+| UX-607 | CODE_DONE | 事件时间码、朝向、预览 artifact 跳转；review sidecar/撤销 | `test_web_app.py`、`test_highlight_cli.py` |
+| UX-609 | CODE_DONE | `--reframe-only` 真实 planar job 只导出片段，不生成 highlight reel | `test_planar_pipeline.py` |
+| MEDIA-001 | CODE_DONE | 流式分段解码/逐段统计；`vidovo media-scan`；不整文件载入 | `test_media_decode.py` |
+| MEDIA-002 | CODE_DONE | 代理计划/生成；`vidovo media-proxy`；时间段映射与时长容差 | `test_proxy.py` |
+| MEDIA-003 | CODE_DONE | 7 阶段内容寻址缓存与下游级联失效 | `test_stage_cache.py` |
+| MEDIA-004 | CODE_DONE | 分段 checkpoint、失败重试、只复用带输出哈希的段 | `test_segment_resume.py` |
+| INT-004 | CODE_DONE | `highlight_metrics.evaluation` 带 Recall/Precision/tIoU/MOS 字段与 `UNVERIFIED` 状态；artifact/输出摘要可见 | `test_highlight_edit_integration.py` |
+| UX-608 | CODE_DONE | Discovery-only 支持通用等距柱状 MP4：候选池 + viewport evidence，不生成 reel | `test_planar_pipeline.py` |
+
+### 回归命令
+
+```bash
+cd 临时工作区/vidovo-full-dev-20261213
+PYTHONPATH="$PWD/360-agent/src:$PWD/uep/src" /Users/roytong/Documents/ai/01-商业项目/ovo\ family/Vidovo/.venv/bin/python -m pytest 360-agent/tests -q
+PYTHONPATH="$PWD/uep/src" /Users/roytong/Documents/ai/01-商业项目/ovo\ family/Vidovo/.venv/bin/python -m pytest uep/tests -q
+```
+
+### 仍未完成
+
+- 真实 Gold Set、双人标注、10 分钟/1 小时素材、Premiere/Resolve 宿主、GPU 对照、真实用户任务：保持 `BLOCKED/UNVERIFIED`，只交付 harness。
+- UX-608 真实 RAW 发现仍需外部 DJI/Insta360 素材；通用等距柱状 MP4 路径已通过合成测试。
+- AGENT-704 真正模型重跑（需真实 VLM provider）；INT-004 的 Recall/Precision/tIoU/MOS 字段已进入 metrics/输出摘要，但真实数值仍待 Gold Set。
+- NLE-804–806 参数回读、Translation Receipt、音频/色彩映射。
+
 ## 附录 A：既有路线图工单映射
 
 | 旧工单 | 状态 | V2.1 去向 |
@@ -522,8 +592,8 @@ EVAL-108 ← UX-601/602 + PERF-001
 | `EVAL-002` | 旧 V1.2/V1.4 | P0 | BLOCKED | 旧路线图空间感知/Shot Planning A–E |
 | `EVAL-003` | 旧 V1.2/V1.4 | P0 | BLOCKED | 旧路线图空间感知/Shot Planning A–E |
 | `DISC-003` | 旧 V1.4 | P0 | BLOCKED | 专业 Discovery 用户评测 |
-| `ACTIVE-001` | 旧 V1.3 | P0 | PARTIAL | 真实 VLM Provider/成本 |
-| `COST-001` | 旧 V1.3 | P0 | PARTIAL | 真实 VLM Provider/成本 |
+| `ACTIVE-001` | 旧 V1.3 | P0 | BLOCKED | 真实 VLM Provider/成本 |
+| `COST-001` | 旧 V1.3 | P0 | BLOCKED | 真实 VLM Provider/成本 |
 | `ACTIVE-002` | 旧 V1.3 | P0 | DONE | 停止路径/弃权 |
 | `PERF-001` | 旧 V1.2–V2.0 | P0/P1 | BLOCKED/TODO | 长素材/宿主/发布/用户/数据 |
 | `PERF-002` | 旧 V1.2–V2.0 | P0/P1 | BLOCKED/TODO | 长素材/宿主/发布/用户/数据 |
@@ -535,11 +605,11 @@ EVAL-108 ← UX-601/602 + PERF-001
 | `USER-002` | 旧 V1.2–V2.0 | P0/P1 | BLOCKED/TODO | 长素材/宿主/发布/用户/数据 |
 | `DATA-001` | 旧 V1.2–V2.0 | P0/P1 | BLOCKED/TODO | 长素材/宿主/发布/用户/数据 |
 | `DATA-002` | 旧 V1.2–V2.0 | P0/P1 | BLOCKED/TODO | 长素材/宿主/发布/用户/数据 |
-| `GOV-001` | V1.13 | P0 | PLANNED | 基线、追溯、规划引擎归一 |
-| `GOV-002` | V1.13 | P0 | PLANNED | 基线、追溯、规划引擎归一 |
-| `GOV-004` | V1.13 | P0 | PLANNED | 基线、追溯、规划引擎归一 |
-| `GOV-003` | V1.13 | P0 | PARTIAL | 核心数据合同 |
-| `GOV-005` | V1.13 | P1 | PLANNED | 工单与证据登记册 |
+| `GOV-001` | V1.13 | P0 | CODE_DONE | 基线、追溯、规划引擎归一 |
+| `GOV-002` | V1.13 | P0 | CODE_DONE | 基线、追溯、规划引擎归一 |
+| `GOV-004` | V1.13 | P0 | CODE_DONE | 基线、追溯、规划引擎归一 |
+| `GOV-003` | V1.13 | P0 | CODE_DONE | 核心数据合同 |
+| `GOV-005` | V1.13 | P1 | CODE_DONE | 工单与证据登记册 |
 | `EVAL-102` | V1.13 | P0/P1 | BLOCKED/PARTIAL/PLANNED | 场景、标注、参考集、六层评测、MOS、回归、任务指标、中文样本 |
 | `EVAL-103` | V1.13 | P0/P1 | BLOCKED/PARTIAL/PLANNED | 场景、标注、参考集、六层评测、MOS、回归、任务指标、中文样本 |
 | `EVAL-104` | V1.13 | P0/P1 | BLOCKED/PARTIAL/PLANNED | 场景、标注、参考集、六层评测、MOS、回归、任务指标、中文样本 |
@@ -552,7 +622,7 @@ EVAL-108 ← UX-601/602 + PERF-001
 | `MEDIA-002` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
 | `MEDIA-003` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
 | `MEDIA-004` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
-| `MEDIA-005` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
+| `MEDIA-005` | V1.13 | P0/P1 | CODE_DONE/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
 | `MEDIA-006` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
 | `MEDIA-007` | V1.13 | P0/P1 | PLANNED/PARTIAL | 长素材、预览、缓存、恢复、格式矩阵、GoPro/Linux、卡直读 |
 | `HL-001` | V1.14 | P0 | CODE_DONE | 高光分类、合同、边界、多模态候选、球面跟踪、阶段、Event Value |
@@ -566,15 +636,15 @@ EVAL-108 ← UX-601/602 + PERF-001
 | `HL-104` | V1.14 | P0 | CODE_DONE | 高光分类、合同、边界、多模态候选、球面跟踪、阶段、Event Value |
 | `HL-105` | V1.14 | P0 | CODE_DONE | 高光分类、合同、边界、多模态候选、球面跟踪、阶段、Event Value |
 | `HL-106` | V1.14 | P0 | CODE_DONE | 高光分类、合同、边界、多模态候选、球面跟踪、阶段、Event Value |
-| `HL-107` | V1.14 | P0/P1 | PLANNED | Event Value 真实校准、事件记录分类 |
-| `HL-108` | V1.14 | P0/P1 | PLANNED | Event Value 真实校准、事件记录分类 |
+| `HL-107` | V1.14 | P0/P1 | PARTIAL | Event Value 真实校准、事件记录分类 |
+| `HL-108` | V1.14 | P0/P1 | PARTIAL | Event Value 真实校准、事件记录分类 |
 | `VP-201` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
 | `VP-202` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
 | `VP-203` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
 | `VP-204` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
 | `VP-205` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
 | `VP-206` | V1.15 | P0 | CODE_DONE | 多机位、运动方向、动作可读性、FOV/IFOV、接缝/遮挡、排序 |
-| `VP-207` | V1.15 | P0 | PLANNED | 真实视角校准与用户提示 |
+| `VP-207` | V1.15 | P0 | PARTIAL | 真实视角校准与用户提示 |
 | `CAM-301` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
 | `CAM-302` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
 | `CAM-303` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
@@ -583,45 +653,45 @@ EVAL-108 ← UX-601/602 + PERF-001
 | `CAM-306` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
 | `CAM-307` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
 | `CAM-308` | V1.15 | P0 | CODE_DONE | Static/Follow/Reveal/Lead/Zoom、四元数轨迹、约束、阶段切换 |
-| `CAM-309` | V1.15 | P0 | PLANNED | 真实运镜校准与少动指标 |
+| `CAM-309` | V1.15 | P0 | PARTIAL | 真实运镜校准与少动指标 |
 | `EDIT-401` | V1.16 | P1 | CODE_DONE | Handle、时长、去重、30/60s 编排 |
 | `EDIT-402` | V1.16 | P1 | CODE_DONE | Handle、时长、去重、30/60s 编排 |
 | `EDIT-403` | V1.16 | P1 | CODE_DONE | Handle、时长、去重、30/60s 编排 |
 | `EDIT-404` | V1.16 | P1 | CODE_DONE | Handle、时长、去重、30/60s 编排 |
-| `EDIT-405` | V1.16 | P1 | PLANNED | 高光集锦/事件记录/电影感分层、换音乐重同步 |
-| `EDIT-406` | V1.16 | P1 | PLANNED | 高光集锦/事件记录/电影感分层、换音乐重同步 |
+| `EDIT-405` | V1.16 | P1 | CODE_DONE | 高光集锦/事件记录/电影感分层、换音乐重同步 |
+| `EDIT-406` | V1.16 | P1 | CODE_DONE | 高光集锦/事件记录/电影感分层、换音乐重同步 |
 | `CRITIC-405` | V1.15/16 | P0/P1 | CODE_DONE | 构图、运镜、完整性、序列 Critic |
 | `CRITIC-406` | V1.15/16 | P0/P1 | CODE_DONE | 构图、运镜、完整性、序列 Critic |
 | `CRITIC-407` | V1.15/16 | P0/P1 | CODE_DONE | 构图、运镜、完整性、序列 Critic |
 | `CRITIC-408` | V1.15/16 | P0/P1 | CODE_DONE | 构图、运镜、完整性、序列 Critic |
-| `CRITIC-409` | V1.16 | P1 | PLANNED | Critic 真实 MOS 校准 |
-| `REN-501` | V1.15/17 | P0 | PARTIAL | 投影一致性、稳定化、质量检查、成片导出 |
-| `REN-502` | V1.15/17 | P0 | PARTIAL | 投影一致性、稳定化、质量检查、成片导出 |
-| `REN-503` | V1.15/17 | P0 | PARTIAL | 投影一致性、稳定化、质量检查、成片导出 |
-| `REN-505` | V1.15/17 | P0 | PARTIAL | 投影一致性、稳定化、质量检查、成片导出 |
-| `REN-504` | V1.16 | P1 | PLANNED | 增量/局部重渲染 |
-| `REN-506` | V1.17 | P1/P0 | PLANNED | 交付 QC、各阶段失败/转换回执 |
-| `REN-507` | V1.17 | P1/P0 | PLANNED | 交付 QC、各阶段失败/转换回执 |
-| `PERF-003` | V1.13/17 | P0 | PLANNED | 资源保护/ETA、取消恢复/阶段回执 |
-| `PERF-004` | V1.13/17 | P0 | PLANNED | 资源保护/ETA、取消恢复/阶段回执 |
-| `UX-601` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-602` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-603` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-604` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-605` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-606` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-607` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-608` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-609` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
-| `UX-610` | V1.13/17 | P0/P1 | PLANNED | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `CRITIC-409` | V1.16 | P1 | PARTIAL | Critic 真实 MOS 校准 |
+| `REN-501` | V1.15/17 | P0 | CODE_DONE | 投影一致性、稳定化、质量检查、成片导出 |
+| `REN-502` | V1.15/17 | P0 | CODE_DONE | 投影一致性、稳定化、质量检查、成片导出 |
+| `REN-503` | V1.15/17 | P0 | CODE_DONE | 投影一致性、稳定化、质量检查、成片导出 |
+| `REN-505` | V1.15/17 | P0 | CODE_DONE | 投影一致性、稳定化、质量检查、成片导出 |
+| `REN-504` | V1.16 | P1 | CODE_DONE | 增量/局部重渲染 |
+| `REN-506` | V1.17 | P1/P0 | PARTIAL | 交付 QC、各阶段失败/转换回执 |
+| `REN-507` | V1.17 | P1/P0 | PARTIAL | 交付 QC、各阶段失败/转换回执 |
+| `PERF-003` | V1.13/17 | P0 | CODE_DONE | 资源保护/ETA、取消恢复/阶段回执 |
+| `PERF-004` | V1.13/17 | P0 | CODE_DONE | 资源保护/ETA、取消恢复/阶段回执 |
+| `UX-601` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-602` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-603` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-604` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-605` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-606` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-607` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-608` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-609` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
+| `UX-610` | V1.13/17 | P0/P1 | PARTIAL | 导入状态、候选 UI、多视角、修正、审核、可靠性、反馈、Discovery-only、Reframe-only、移动/AMD |
 | `AGENT-701` | V1.14/16 | P0/P1 | PARTIAL/PLANNED | C-01 JobService、业务 CLI/MCP/Skill、偏好回执、AI 信任反馈 |
 | `AGENT-702` | V1.14/16 | P0/P1 | PARTIAL/PLANNED | C-01 JobService、业务 CLI/MCP/Skill、偏好回执、AI 信任反馈 |
 | `AGENT-703` | V1.14/16 | P0/P1 | PARTIAL/PLANNED | C-01 JobService、业务 CLI/MCP/Skill、偏好回执、AI 信任反馈 |
 | `AGENT-704` | V1.14/16 | P0/P1 | PARTIAL/PLANNED | C-01 JobService、业务 CLI/MCP/Skill、偏好回执、AI 信任反馈 |
-| `INT-001` | V1.14/16 | P0/P1 | PLANNED | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
-| `INT-002` | V1.14/16 | P0/P1 | PLANNED | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
-| `INT-003` | V1.14/16 | P0/P1 | PLANNED | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
-| `INT-004` | V1.14/16 | P0/P1 | PLANNED | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
+| `INT-001` | V1.14/16 | P0/P1 | CODE_DONE | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
+| `INT-002` | V1.14/16 | P0/P1 | CODE_DONE | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
+| `INT-003` | V1.14/16 | P0/P1 | PARTIAL | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
+| `INT-004` | V1.14/16 | P0/P1 | PARTIAL | 规划引擎集成、选中渲染、Review 写回、指标进 Proof Bundle |
 | `NLE-801` | V1.17 | P1/P2 | PARTIAL/PLANNED/BLOCKED | 损失矩阵、复杂 round-trip、宿主、参数回读、Translation Receipt、音频/色彩 |
 | `NLE-802` | V1.17 | P1/P2 | PARTIAL/PLANNED/BLOCKED | 损失矩阵、复杂 round-trip、宿主、参数回读、Translation Receipt、音频/色彩 |
 | `NLE-803` | V1.17 | P1/P2 | PARTIAL/PLANNED/BLOCKED | 损失矩阵、复杂 round-trip、宿主、参数回读、Translation Receipt、音频/色彩 |

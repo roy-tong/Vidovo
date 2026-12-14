@@ -9,6 +9,8 @@ import socket
 import tempfile
 import threading
 import zipfile
+from copy import deepcopy
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -240,6 +242,10 @@ def serve(
 
 def _index_bytes() -> bytes:
     return resources.files("agent360").joinpath("static", "index.html").read_bytes()
+
+
+def _highlight_bytes() -> bytes:
+    return resources.files("agent360").joinpath("static", "highlight.html").read_bytes()
 
 
 def _validate_segment(value: str) -> str:
@@ -552,6 +558,9 @@ class _RequestHandler(BaseHTTPRequestHandler):
             if not segments:
                 self._serve_index()
                 return
+            if segments == ["highlight"]:
+                self._serve_highlight()
+                return
             if segments == ["api", "health"]:
                 self._send_json(
                     200,
@@ -575,6 +584,12 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 return
             if len(segments) == 4 and segments[3] == "candidates":
                 self._get_candidates(segments[2])
+                return
+            if len(segments) == 4 and segments[3] == "highlight":
+                self._get_highlight(segments[2])
+                return
+            if len(segments) == 4 and segments[3] == "review-output":
+                self._get_review_output(segments[2])
                 return
             if len(segments) == 5 and segments[3] == "artifacts":
                 self._get_artifact(segments[2], segments[4])
@@ -601,6 +616,29 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 return
             if len(segments) == 4 and segments[:2] == ["api", "jobs"] and segments[3] == "review":
                 self._review_job(segments[2])
+                return
+            if (
+                len(segments) == 4
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "review-output"
+            ):
+                self._review_output(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "highlight"
+                and segments[4] == "correct"
+            ):
+                self._correct_highlight(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "highlight"
+                and segments[4] == "review"
+            ):
+                self._review_highlight(segments[2])
                 return
             raise HttpError(404, "not found")
 
@@ -811,6 +849,278 @@ class _RequestHandler(BaseHTTPRequestHandler):
             pools.append({"artifact_id": artifact.artifact_id, "payload": payload})
         return pools
 
+    def _highlight_plan(
+        self, job_id: str, job: JobManifest
+    ) -> Optional[tuple[ArtifactRef, Path, dict]]:
+        for artifact in job.artifacts:
+            if artifact.kind != "highlight_plan" or artifact.status != "AVAILABLE":
+                continue
+            path = _artifact_path(self.service, job_id, job, artifact)
+            if not path.is_file():
+                raise HttpError(409, f"highlight plan {artifact.artifact_id} is missing")
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise HttpError(
+                    409, f"highlight plan {artifact.artifact_id} is invalid"
+                ) from error
+            if not isinstance(payload, dict) or not isinstance(payload.get("highlights"), list):
+                raise HttpError(409, f"highlight plan {artifact.artifact_id} is invalid")
+            return artifact, path, payload
+        return None
+
+    def _get_highlight(self, job_id: str) -> None:
+        job = self._job(job_id)
+        found = self._highlight_plan(job_id, job)
+        if found is None:
+            raise HttpError(404, "highlight plan not available")
+        artifact, path, payload = found
+        review_path = path.with_suffix(path.suffix + ".review.json")
+        review = None
+        if review_path.is_file():
+            try:
+                review = json.loads(review_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                review = None
+        response = {
+            "job_id": job_id,
+            "artifact_id": artifact.artifact_id,
+            "status": "AVAILABLE",
+            "document": payload,
+            "review": review,
+            "preview_artifacts": [
+                {
+                    "artifact_id": item.artifact_id,
+                    "kind": item.kind,
+                    "url": f"/api/jobs/{job_id}/artifacts/{item.artifact_id}/download",
+                }
+                for item in job.artifacts
+                if item.status == "AVAILABLE"
+                and item.uri
+                and Path(item.uri).suffix.lower() == ".mp4"
+            ],
+        }
+        if getattr(self.server, "remote", False):
+            response.pop("review", None)
+            response["review_available"] = review is not None
+        self._send_json(200, response)
+
+    def _review_highlight(self, job_id: str) -> None:
+        job = self._job(job_id)
+        found = self._highlight_plan(job_id, job)
+        if found is None:
+            raise HttpError(404, "highlight plan not available")
+        artifact, path, document = found
+        payload = self._read_json()
+        decisions = payload.get("decisions")
+        if not isinstance(decisions, dict) or not all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in decisions.items()
+        ):
+            raise HttpError(400, "decisions must be an object of string values")
+        normalized = {
+            "selected": "selected",
+            "rejected": "rejected",
+            "SELECTED": "selected",
+            "REJECTED": "rejected",
+        }
+        invalid = sorted(set(decisions.values()) - set(normalized))
+        if invalid:
+            raise HttpError(400, f"invalid decisions: {', '.join(invalid)}")
+        known = {
+            str(item.get("highlight_id"))
+            for item in document["highlights"]
+            if isinstance(item, dict) and item.get("highlight_id")
+        }
+        unknown = sorted(set(decisions) - known)
+        if unknown:
+            raise HttpError(400, f"unknown highlights: {', '.join(unknown)}")
+        reasons = payload.get("reasons") or {}
+        if not isinstance(reasons, dict) or not all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in reasons.items()
+        ):
+            raise HttpError(400, "reasons must be an object of string values")
+        preferred_shots = payload.get("preferred_shots") or {}
+        if not isinstance(preferred_shots, dict) or not all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in preferred_shots.items()
+        ):
+            raise HttpError(400, "preferred_shots must be an object of string values")
+        known_shots = {
+            str(item.get("shot_id"))
+            for item in document.get("shots") or []
+            if isinstance(item, dict) and item.get("shot_id")
+        }
+        unknown_shots = sorted(set(preferred_shots.values()) - known_shots)
+        if unknown_shots:
+            raise HttpError(400, f"unknown shots: {', '.join(unknown_shots)}")
+        reviewer = str(payload.get("reviewer") or "unknown")
+        note = str(payload.get("note") or "")
+        lock = self._review_lock(f"{job_id}:highlight")
+        if lock is not None and not lock.acquire(blocking=False):
+            raise HttpError(409, "highlight review already in progress")
+        try:
+            updated = deepcopy(document)
+            for item in updated["highlights"]:
+                if isinstance(item, dict) and item.get("highlight_id") in decisions:
+                    item["selection"] = normalized[decisions[str(item["highlight_id"])]]
+            state = {
+                "schema": "org.ovolab.vidovo.highlight-review/1",
+                "document_id": document.get("document_id"),
+                "asset_id": document.get("asset_id"),
+                "reviewer": reviewer,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "note": note,
+                "decisions": [
+                    {
+                        "highlight_id": highlight_id,
+                        "decision": normalized[decision],
+                        "reason": reasons.get(highlight_id, ""),
+                    }
+                    for highlight_id, decision in decisions.items()
+                ],
+                "preferred_shots": preferred_shots,
+            }
+            reviewed_path = path.with_suffix(path.suffix + ".reviewed.json")
+            review_path = path.with_suffix(path.suffix + ".review.json")
+            for target, value in ((reviewed_path, updated), (review_path, state)):
+                temp = target.with_name(target.name + ".tmp")
+                temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                temp.replace(target)
+        finally:
+            if lock is not None:
+                lock.release()
+        response = {
+            "status": "REVIEWED",
+            "artifact_id": artifact.artifact_id,
+            "reviewed_document": str(reviewed_path),
+            "review_state": str(review_path),
+            "document": updated,
+            "review": state,
+        }
+        if getattr(self.server, "remote", False):
+            response.pop("reviewed_document", None)
+            response.pop("review_state", None)
+        self._send_json(200, response)
+
+    def _correct_highlight(self, job_id: str) -> None:
+        from agent360.highlight.corrections import CorrectionError, apply_corrections
+        from agent360.highlight.contracts import HighlightDocument
+
+        job = self._job(job_id)
+        found = self._highlight_plan(job_id, job)
+        if found is None:
+            raise HttpError(404, "highlight plan not available")
+        artifact, path, document = found
+        payload = self._read_json()
+        corrections = payload.get("corrections")
+        if not isinstance(corrections, list) or not corrections:
+            raise HttpError(400, "corrections must be a non-empty list")
+        lock = self._review_lock(f"{job_id}:highlight")
+        if lock is not None and not lock.acquire(blocking=False):
+            raise HttpError(409, "highlight edit already in progress")
+        try:
+            try:
+                model = HighlightDocument.model_validate(document)
+                updated, receipt = apply_corrections(model, corrections)
+            except (ValueError, CorrectionError) as error:
+                raise HttpError(400, str(error)) from error
+            correction_path = path.with_suffix(path.suffix + ".corrections.json")
+            temp = correction_path.with_name(correction_path.name + ".tmp")
+            temp.write_text(
+                json.dumps(receipt, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            temp.replace(correction_path)
+            if receipt["status"] == "APPLIED":
+                reviewed_path = path.with_suffix(path.suffix + ".reviewed.json")
+                temp = reviewed_path.with_name(reviewed_path.name + ".tmp")
+                temp.write_text(
+                    json.dumps(updated.model_dump(mode="json", by_alias=True), ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                temp.replace(reviewed_path)
+        finally:
+            if lock is not None:
+                lock.release()
+        response = {
+            "status": "APPLIED" if receipt["status"] == "APPLIED" else "REJECTED",
+            "artifact_id": artifact.artifact_id,
+            "correction": receipt,
+            "document": updated.model_dump(mode="json", by_alias=True),
+            "correction_state": str(correction_path),
+        }
+        if getattr(self.server, "remote", False):
+            response.pop("correction_state", None)
+        self._send_json(200, response)
+
+    def _get_review_output(self, job_id: str) -> None:
+        from agent360.business_api import output_summary
+
+        job = self._job(job_id)
+        workspace = _job_workspace(self.service, job_id, job)
+        review_path = workspace / "output-review.json"
+        user_review = None
+        if review_path.is_file():
+            try:
+                user_review = json.loads(review_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                user_review = None
+        payload = output_summary(job)
+        payload["user_review"] = user_review
+        if getattr(self.server, "remote", False):
+            payload.pop("user_review", None)
+            payload["user_review_available"] = user_review is not None
+        self._send_json(200, payload)
+
+    def _review_output(self, job_id: str) -> None:
+        from agent360.business_api import output_summary
+
+        job = self._job(job_id)
+        payload = self._read_json()
+        decision = str(payload.get("decision") or "").strip().casefold()
+        if decision not in {"accepted", "rejected"}:
+            raise HttpError(400, "decision must be accepted or rejected")
+        reviewer = str(payload.get("reviewer") or "unknown").strip() or "unknown"
+        note = str(payload.get("note") or "")
+        issues = payload.get("issues") or []
+        if not isinstance(issues, list) or not all(isinstance(item, str) for item in issues):
+            raise HttpError(400, "issues must be a list of strings")
+        lock = self._review_lock(f"{job_id}:output")
+        if lock is not None and not lock.acquire(blocking=False):
+            raise HttpError(409, "output review already in progress")
+        try:
+            workspace = _job_workspace(self.service, job_id, job)
+            target = workspace / "output-review.json"
+            state = {
+                "schema": "org.ovolab.vidovo.output-review/1",
+                "job_id": job_id,
+                "decision": decision,
+                "reviewer": reviewer,
+                "note": note,
+                "issues": issues,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "user_reported": True,
+                "gates": {
+                    "editorial": "UNVERIFIED",
+                    "host": "UNVERIFIED",
+                    "platform": "UNVERIFIED",
+                    "user_acceptance": "RECORDED" if decision == "accepted" else "REJECTED",
+                },
+                "note_scope": "Local user decision only; not L2/L3 business acceptance.",
+            }
+            temp = target.with_name(target.name + ".tmp")
+            temp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temp.replace(target)
+        finally:
+            if lock is not None:
+                lock.release()
+        response = output_summary(job)
+        response["user_review"] = state
+        response["status"] = "REVIEWED"
+        self._send_json(200, response)
+
     def _plan_summaries(self, job_id: str, job: JobManifest) -> list[dict]:
         summaries = []
         for artifact in job.artifacts:
@@ -1015,6 +1325,26 @@ class _RequestHandler(BaseHTTPRequestHandler):
             archive_path.unlink(missing_ok=True)
             raise
         return archive_path
+
+    def _serve_highlight(self) -> None:
+        body = _highlight_bytes()
+        self._mark_started()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'none'; object-src 'none'; "
+            "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "
+            "media-src 'self' blob:; connect-src 'self'; style-src 'unsafe-inline'; "
+            "script-src 'unsafe-inline'",
+        )
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _serve_index(self) -> None:
         body = _index_bytes()

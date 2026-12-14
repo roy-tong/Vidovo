@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 from typing import Optional
@@ -25,6 +26,8 @@ from uep.media import EquirectangularSphericalStream
 from uep.raw_workflow import process_raw_directory
 from agent360 import camera_profiles
 from agent360.highlight.cli import app as highlight_app
+from agent360.business_cli import app as business_app, preferences_app
+from agent360.keyframe_cli import app as keyframes_app
 from agent360.intent import parse_task_duration_ns
 from agent360.ipd.cli import build_ipd_app
 from agent360.runtime import create_job_service, default_runtime_root
@@ -33,6 +36,9 @@ from agent360.jobs import OutputTarget
 app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
 app.add_typer(build_ipd_app(), name="ipd")
 app.add_typer(highlight_app, name="highlight")
+app.add_typer(business_app, name="business")
+app.add_typer(preferences_app, name="preferences")
+app.add_typer(keyframes_app, name="keyframes")
 
 try:  # interchange is optional until the paired uep release is installed
     from uep.interchange.cli import build_project_app  # noqa: E402
@@ -43,6 +49,52 @@ else:
     from agent360.project_interop.jobs_cli import job_app as interop_job_app  # noqa: E402
 
     _vidovo_project_app.add_typer(interop_job_app, name="job")
+
+    @_vidovo_project_app.command("receipt")
+    def project_receipt_command(
+        path: Path = typer.Argument(..., exists=True),
+        summary: bool = typer.Option(False, "--summary", help="Print a compact mapping/gate summary."),
+    ) -> None:
+        """Read a UEP translation receipt and print its mapping/gate summary."""
+        from agent360.project_interop import get_translation_receipt
+
+        try:
+            receipt = get_translation_receipt(path)
+        except (OSError, json.JSONDecodeError) as error:
+            raise typer.BadParameter(str(error), param_hint="path") from error
+        if not summary:
+            typer.echo(json.dumps(receipt, ensure_ascii=False, indent=2))
+            return
+        gates = {
+            key: receipt.get(key, "UNCHECKED")
+            for key in (
+                "media_relink",
+                "structural_validation",
+                "semantic_validation",
+                "host_validation",
+                "visual_parity",
+                "audio_parity",
+            )
+        }
+        mapping = []
+        for key, counts in (receipt.get("mapping") or {}).items():
+            if isinstance(counts, dict):
+                mapping.append({"kind": key, **counts})
+        typer.echo(
+            json.dumps(
+                {
+                    "schema": "org.ovolab.vidovo.translation-receipt-summary/1",
+                    "receipt_id": receipt.get("receipt_id"),
+                    "overall": receipt.get("overall", "PARTIAL"),
+                    "gates": gates,
+                    "mapping": mapping,
+                    "warnings": receipt.get("warnings", []),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+
     app.add_typer(_vidovo_project_app, name="project")
 
 EXIT_CODES = {
@@ -94,6 +146,10 @@ def edit_command(
         None, "--editorial-input", exists=True, dir_okay=False,
         help="Local event annotations or a model evidence export for this source.",
     ),
+    highlight_document: Optional[Path] = typer.Option(
+        None, "--highlight-document", exists=True, dir_okay=False,
+        help="Reviewed panoramic highlight document whose selected events should drive this edit.",
+    ),
     auto_editorial: bool = typer.Option(
         False, "--auto-editorial",
         help="Run multimodal L1-L4 tiered discovery to build Scene/Event Graph automatically.",
@@ -105,6 +161,22 @@ def edit_command(
     pipeline: str = typer.Option(
         "auto", "--pipeline",
         help="Edit pipeline: auto, spatial, planar, or mixed (flat + panoramic).",
+    ),
+    projection: str = typer.Option(
+        "auto", "--projection",
+        help="Optional projection override: auto, panoramic, or planar.",
+    ),
+    routing_policy: str = typer.Option(
+        "best_effort", "--routing-policy",
+        help="Unresolved projection handling: best_effort, strict, or interactive.",
+    ),
+    discovery_only: bool = typer.Option(
+        False, "--discovery-only",
+        help="Stop after candidate discovery; do not render shots or a reel.",
+    ),
+    reframe_only: bool = typer.Option(
+        False, "--reframe-only",
+        help="Export individual reframed clips only; do not build a highlight reel.",
     ),
     max_shots: Optional[int] = typer.Option(None, "--max-shots", min=1),
     multi_shot: bool = typer.Option(
@@ -127,15 +199,26 @@ def edit_command(
         help="Treat a PARTIAL delivery as success (exit 0); the default is exit 2."),
 ) -> None:
     service = _job_service()
+    if discovery_only and reframe_only:
+        raise typer.BadParameter("--discovery-only and --reframe-only are mutually exclusive")
     normalized_mode = mode.strip().lower()
     if normalized_mode not in ("auto", "discovery", "pro"):
         raise typer.BadParameter("expected auto, discovery, or pro", param_hint="--mode")
     normalized_pipeline = pipeline.strip().lower()
     if normalized_pipeline not in ("auto", "spatial", "planar", "mixed"):
         raise typer.BadParameter("expected auto, spatial, planar, or mixed", param_hint="--pipeline")
+    normalized_projection = projection.strip().lower()
+    if normalized_projection not in ("auto", "panoramic", "planar"):
+        raise typer.BadParameter("expected auto, panoramic, or planar", param_hint="--projection")
+    normalized_policy = routing_policy.strip().lower()
+    if normalized_policy not in ("best_effort", "strict", "interactive"):
+        raise typer.BadParameter("expected best_effort, strict, or interactive", param_hint="--routing-policy")
     resolved_target_duration = target_duration_seconds
     if resolved_target_duration is None and parse_task_duration_ns(task) is None:
         resolved_target_duration = 180
+    if reframe_only:
+        highlight_reel = False
+        individual_clips = True
     output = OutputTarget(
         aspect_ratio=aspect_ratio,
         individual_clips=individual_clips,
@@ -146,6 +229,10 @@ def edit_command(
     preferences: dict = {}
     if normalized_pipeline != "auto":
         preferences["pipeline"] = normalized_pipeline
+    if normalized_projection != "auto":
+        preferences["projection"] = normalized_projection
+    if normalized_policy != "best_effort":
+        preferences["routing_policy"] = normalized_policy
     if max_shots is not None:
         preferences["max_shots"] = str(max_shots)
     if normalized_mode != "auto":
@@ -168,6 +255,12 @@ def edit_command(
         except (ValueError, OSError) as exc:
             raise typer.BadParameter(str(exc), param_hint="--editorial-input") from exc
         preferences["editorial_input"] = evidence.model_dump_json(by_alias=True)
+    if discovery_only:
+        preferences["discovery_only"] = "true"
+    if reframe_only:
+        preferences["reframe_only"] = "true"
+    if highlight_document is not None:
+        preferences["highlight_document"] = str(highlight_document.resolve())
     if camera_profile is not None:
         try:
             document = camera_profiles.resolve(camera_profile)
@@ -175,7 +268,13 @@ def edit_command(
             raise typer.BadParameter(str(exc))
         preferences["learned_camera_action"] = document["camera_action"]
         preferences["camera_profile_owner"] = document["owner"]
-    job = service.submit(str(source.resolve()), task, preferences=preferences, output=output)
+    job = service.submit(
+        str(source.resolve()),
+        task,
+        preferences=preferences,
+        output=output,
+        mode="discovery" if discovery_only else "edit",
+    )
     typer.echo(json.dumps({"job_id": job.job_id, "status": job.status}, ensure_ascii=False))
     while True:
         current = service.get_job(job.job_id)
@@ -190,6 +289,7 @@ def edit_command(
 def job_command(
     job_id: str,
     task_result: bool = typer.Option(False, "--task-result"),
+    stage_trace: bool = typer.Option(False, "--stage-trace", help="Print the job's stage trace."),
     recovery: bool = typer.Option(False, "--recovery", help="Read-only recovery check."),
     recover: bool = typer.Option(False, "--recover", help="Apply a recovery action."),
     action: str = typer.Option("auto", "--action",
@@ -207,7 +307,11 @@ def job_command(
         typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
         return
     job = service.get_job(job_id)
-    if task_result:
+    if stage_trace:
+        from agent360.observability import stage_trace_for_job
+
+        typer.echo(json.dumps(stage_trace_for_job(job), ensure_ascii=False, indent=2))
+    elif task_result:
         typer.echo(json.dumps(job.task_result(), ensure_ascii=False, indent=2))
     else:
         typer.echo(job.model_dump_json(by_alias=True, indent=2))
@@ -359,12 +463,202 @@ def version_command() -> None:
 
 @app.command("doctor")
 def doctor_command() -> None:
-    from agent360.diagnostics import doctor_report
+    from agent360.diagnostics import doctor_report, format_matrix_report
 
     report = doctor_report(default_runtime_root())
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
     if report["status"] == "BLOCKED":
         raise typer.Exit(code=1)
+
+
+@app.command("media-plan")
+def media_plan_command(
+    duration_seconds: int = typer.Option(..., "--duration-seconds", min=1),
+    segment_seconds: int = typer.Option(300, "--segment-seconds", min=1),
+    overlap_seconds: int = typer.Option(0, "--overlap-seconds", min=0),
+    json_output: bool = typer.Option(False, "--json", help="Print the plan as JSON."),
+) -> None:
+    """Plan bounded decode/analysis segments for long media."""
+    from agent360.media_plan import plan_segments
+
+    try:
+        report = plan_segments(
+            duration_seconds * 1_000_000_000,
+            segment_seconds * 1_000_000_000,
+            overlap_seconds * 1_000_000_000,
+        )
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    typer.echo(f"{report['segment_count']} segments for {duration_seconds}s")
+    for item in report["segments"][:20]:
+        typer.echo(f"  {item['index']:03d} {item['start_ns']/1e9:.1f}s–{item['end_ns']/1e9:.1f}s")
+
+
+@app.command("media-scan")
+def media_scan_command(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False),
+    segment_seconds: int = typer.Option(300, "--segment-seconds", min=1),
+    overlap_seconds: int = typer.Option(0, "--overlap-seconds", min=0),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Stream-decode a source and report frames per bounded segment."""
+    from agent360.media_decode import segment_frame_counts
+
+    try:
+        report = segment_frame_counts(
+            source,
+            segment_seconds * 1_000_000_000,
+            overlap_ns=overlap_seconds * 1_000_000_000,
+        )
+    except (ValueError, OSError) as error:
+        raise typer.BadParameter(str(error)) from error
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    typer.echo(f"{report['frame_count']} frames over {len(report['segment_frame_counts'])} segments")
+    for item in report["segment_frame_counts"][:20]:
+        typer.echo(f"  {item['index']:03d} {item['frame_count']} frames")
+
+
+@app.command("media-proxy")
+def media_proxy_command(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False),
+    output_dir: Path = typer.Option(..., "--output-dir", file_okay=False),
+    segment_seconds: int = typer.Option(300, "--segment-seconds", min=1),
+    overlap_seconds: int = typer.Option(0, "--overlap-seconds", min=0),
+    height: int = typer.Option(360, "--height", min=2),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Generate low-resolution proxy segments for progressive review."""
+    from agent360.proxy import generate_proxy_segment, plan_proxies
+
+    if height % 2:
+        raise typer.BadParameter("height must be even", param_hint="--height")
+    try:
+        plan = plan_proxies(
+            source,
+            output_dir,
+            segment_ns=segment_seconds * 1_000_000_000,
+            overlap_ns=overlap_seconds * 1_000_000_000,
+            height=height,
+        )
+        receipts = [
+            generate_proxy_segment(
+                source,
+                Path(item["output"]),
+                item["source_start_ns"],
+                item["source_end_ns"],
+                height=height,
+            )
+            for item in plan["proxies"]
+        ]
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        raise typer.BadParameter(str(error)) from error
+    report = {
+        "schema": "org.ovolab.vidovo.proxy-batch/1",
+        "source": str(source),
+        "output_dir": str(output_dir),
+        "proxy_count": len(receipts),
+        "receipts": receipts,
+    }
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    typer.echo(f"{len(receipts)} proxies written to {output_dir}")
+    for receipt in receipts:
+        typer.echo(f"  {receipt['output']} {receipt['actual_duration_ns'] / 1e9:.2f}s")
+
+
+@app.command("render-cache")
+def render_cache_command(
+    root: Path = typer.Argument(..., exists=True, file_okay=False),
+    json_output: bool = typer.Option(False, "--json", help="Print the cache report as JSON."),
+) -> None:
+    """List stream-render cache sidecars and missing outputs."""
+    from agent360.render_cache import render_cache_report
+
+    report = render_cache_report(root)
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    typer.echo(f"{report['count']} sidecars, {report['with_output']} outputs present")
+    for item in report["entries"]:
+        typer.echo(f"  {'OK' if item['output_exists'] else 'MISSING'} {item['output']}")
+
+
+@app.command("estimate")
+def estimate_command(
+    source: Path = typer.Argument(..., exists=True),
+    json_output: bool = typer.Option(False, "--json", help="Print the estimate as JSON."),
+) -> None:
+    """Estimate a job only from local stage traces for the same source."""
+    from agent360.estimate import estimate_source
+
+    report = estimate_source(source)
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    typer.echo(f"{report['status']} {report['source']}")
+    if report["status"] == "UNKNOWN":
+        typer.echo(f"  {report['action']}")
+    else:
+        typer.echo(
+            f"  {report['seconds_low']}s–{report['seconds_high']}s "
+            f"(median {report['seconds_median']}s, n={report['sample_count']})"
+        )
+
+
+@app.command("qc")
+def qc_command(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False),
+    expected_duration_seconds: Optional[float] = typer.Option(
+        None, "--expected-duration-seconds", min=0.001
+    ),
+    require_audio: bool = typer.Option(False, "--require-audio", help="Fail if audio is missing."),
+    require_color: bool = typer.Option(False, "--require-color", help="Fail if color tags are unset."),
+    json_output: bool = typer.Option(False, "--json", help="Print the QC report as JSON."),
+) -> None:
+    """Run deterministic delivery QC on a local MP4/MOV."""
+    from agent360.qc import qc_report
+
+    report = qc_report(
+        source,
+        expected_duration_seconds=expected_duration_seconds,
+        require_audio=require_audio,
+        require_color=require_color,
+    )
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        typer.echo(f"{report['status']} {report['source']}")
+        for item in report["checks"]:
+            typer.echo(f"  {item['status']:4s} {item['id']}: {item['detail']}")
+    if report["status"] == "FAIL":
+        raise typer.Exit(code=1)
+
+
+@app.command("formats")
+def formats_command(
+    check: Optional[Path] = typer.Option(None, "--check", exists=True, dir_okay=False),
+    json_output: bool = typer.Option(False, "--json", help="Print the matrix as JSON."),
+) -> None:
+    """Show the supported input format matrix and explicit blockers."""
+    from agent360.diagnostics import format_matrix_report, inspect_input_format
+
+    if check is not None:
+        typer.echo(json.dumps(inspect_input_format(check), ensure_ascii=False, indent=2))
+        return
+    report = format_matrix_report()
+    if json_output:
+        typer.echo(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    for item in report["formats"]:
+        typer.echo(
+            f"{item['id']:24s} {item['status']:16s} {','.join(item['extensions']) or '-':12s} {item['notes']}"
+        )
 
 
 @app.command("capabilities")
@@ -588,3 +882,62 @@ def benchmark_command(
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
     if report["quality"]["status"] == "FAIL":
         raise typer.Exit(code=1)
+
+
+@app.command("detect-projection")
+def detect_projection_cli(
+    path: Path = typer.Argument(..., exists=True),
+    override: str = typer.Option("", "--override", help="Optional override projection type."),
+    reason: str = typer.Option("", "--reason", help="Audit reason for override."),
+) -> None:
+    """Detect authoritative ProjectionDescriptorV2 for a media file."""
+    from uep.projection import apply_projection_override, detect_projection
+
+    desc = detect_projection(path)
+    if override.strip():
+        desc = apply_projection_override(
+            desc,
+            override.strip().upper(),  # type: ignore[arg-type]
+            operator="vidovo_cli",
+            reason=reason or "CLI projection override",
+        )
+    typer.echo(desc.model_dump_json(indent=2, by_alias=True))
+
+
+@app.command("planar-highlight")
+def planar_highlight_cli(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False),
+    scene: str = typer.Option("default", "--scene"),
+    aspect_ratio: str = typer.Option("16:9", "--aspect-ratio"),
+    goal: str = typer.Option("", "--goal"),
+    output: Optional[Path] = typer.Option(None, "--output", dir_okay=False),
+) -> None:
+    """Run the independent six-layer Planar Highlight Engine (P1-P6) on a flat video."""
+    from agent360.planar.engine import PlanarHighlightEngine
+    from uep.projection import detect_projection
+
+    desc = detect_projection(source)
+    engine = PlanarHighlightEngine()
+    doc = engine.run_document(
+        source,
+        desc,
+        scene_profile=scene,
+        aspect_ratio=aspect_ratio,
+        user_goal=goal,
+    )
+    rendered = doc.model_dump_json(indent=2, by_alias=True)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+    typer.echo(rendered)
+
+
+@app.command("benchmark-readiness")
+def benchmark_readiness_cli() -> None:
+    """Print V2.0 Spatial/Planar/Mixed benchmark readiness report (external gates stay UNCHECKED)."""
+    from agent360.eval_v2.benchmarks import build_default_benchmark_manifests
+    from agent360.eval_v2.metrics import evaluate_release_readiness
+
+    manifests = build_default_benchmark_manifests()
+    report = evaluate_release_readiness(manifests, projection_gate_passed=True)
+    typer.echo(report.model_dump_json(indent=2, by_alias=True))

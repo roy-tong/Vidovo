@@ -1,0 +1,181 @@
+{
+  "schema": "org.ovolab.vidovo.external-gates/1",
+  "status": "BLOCKED",
+  "blocked_gates": [
+    "VIDOVO_REAL_10MIN",
+    "VIDOVO_REAL_1HOUR",
+    "VIDOVO_GOPRO_SAMPLE",
+    "VIDOVO_PREMIERE_APP",
+    "VIDOVO_RESOLVE_APP",
+    "VIDOVO_REAL_GOLD_SET",
+    "VIDOVO_GPU_REPORT",
+    "VIDOVO_USER_TASK",
+    "VIDOVO_DISTRIBUTION_LICENSE",
+    "VIDOVO_MOBILE_AMD"
+  ],
+  "gates": [
+    {
+      "id": "VIDOVO_REAL_10MIN",
+      "label": "10-minute real panoramic footage",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_REAL_10MIN",
+      "path": null,
+      "command": "vidovo edit \"$VIDOVO_REAL_10MIN\" --allow-partial",
+      "reason": "set VIDOVO_REAL_10MIN to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_REAL_1HOUR",
+      "label": "1-hour real panoramic footage",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_REAL_1HOUR",
+      "path": null,
+      "command": "vidovo edit \"$VIDOVO_REAL_1HOUR\" --allow-partial",
+      "reason": "set VIDOVO_REAL_1HOUR to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_GOPRO_SAMPLE",
+      "label": "GoPro MAX .360 real sample",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_GOPRO_SAMPLE",
+      "path": null,
+      "command": "vidovo probe \"$VIDOVO_GOPRO_SAMPLE\"",
+      "reason": "set VIDOVO_GOPRO_SAMPLE to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_PREMIERE_APP",
+      "label": "Premiere Pro host",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_PREMIERE_APP",
+      "path": null,
+      "command": "Open the generated project in Premiere, edit, save, reopen, then run vidovo project readback",
+      "reason": "set VIDOVO_PREMIERE_APP to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_RESOLVE_APP",
+      "label": "DaVinci Resolve host",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_RESOLVE_APP",
+      "path": null,
+      "command": "Open the generated project in Resolve, edit, save, reopen, then run vidovo project readback",
+      "reason": "set VIDOVO_RESOLVE_APP to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_REAL_GOLD_SET",
+      "label": "Two-reviewer real Gold Set directory",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_REAL_GOLD_SET",
+      "path": null,
+      "command": "vidovo highlight metrics DOCUMENT REFERENCES.json --require-real-gold --output calibration.json",
+      "reason": "set VIDOVO_REAL_GOLD_SET to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_GPU_REPORT",
+      "label": "GPU vs CPU comparison report",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_GPU_REPORT",
+      "path": null,
+      "command": "Run the Windows/NVIDIA comparison protocol and store the report at this path",
+      "reason": "set VIDOVO_GPU_REPORT to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_USER_TASK",
+      "label": "Real user task acceptance directory",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_USER_TASK",
+      "path": null,
+      "command": "Run the user task protocol and store recordings, decisions and time-to-accepted-output",
+      "reason": "set VIDOVO_USER_TASK to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_DISTRIBUTION_LICENSE",
+      "label": "FFmpeg / INSV Studio distribution licence evidence",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_DISTRIBUTION_LICENSE",
+      "path": null,
+      "command": "Record distribution licence evidence before any commercial release",
+      "reason": "set VIDOVO_DISTRIBUTION_LICENSE to an authorized local path"
+    },
+    {
+      "id": "VIDOVO_MOBILE_AMD",
+      "label": "Mobile / AMD / 8K60 environment receipt",
+      "status": "BLOCKED_INPUT",
+      "input_env": "VIDOVO_MOBILE_AMD",
+      "path": null,
+      "command": "Run the mobile or AMD/8K60 smoke test and store the receipt at this path",
+      "reason": "set VIDOVO_MOBILE_AMD to an authorized local path"
+    }
+  ],
+  "format_matrix": {
+    "schema": "org.ovolab.vidovo.format-matrix/1",
+    "generated_at": "2026-12-14T00:32:52.149544+00:00",
+    "status_legend": {
+      "SUPPORTED": "local path exists and is covered by tests or real samples",
+      "PARTIAL": "code path exists, real-sample or host acceptance is incomplete",
+      "BLOCKED_BACKEND": "a required local backend is unavailable",
+      "UNSUPPORTED": "not a supported input in this release"
+    },
+    "formats": [
+      {
+        "id": "equirectangular_mp4",
+        "brand": "generic",
+        "extensions": [
+          ".mp4",
+          ".mov"
+        ],
+        "status": "SUPPORTED",
+        "backend": "ffmpeg",
+        "notes": "Single-file equirectangular input; 2:1 projection is assumed and checked."
+      },
+      {
+        "id": "insta360_insv",
+        "brand": "insta360",
+        "extensions": [
+          ".insv"
+        ],
+        "status": "BLOCKED_BACKEND",
+        "backend": "INSV Studio",
+        "backend_path": null,
+        "notes": "Per-lens INSV pair; stitching uses the local INSV Studio backend. Long recordings may be split."
+      },
+      {
+        "id": "dji_osv",
+        "brand": "dji",
+        "extensions": [
+          ".osv"
+        ],
+        "status": "BLOCKED_BACKEND",
+        "backend": "OSVTool",
+        "backend_path": null,
+        "notes": "DJI Osmo 360 raw input; stitching uses the local OSVTool backend."
+      },
+      {
+        "id": "gopro_max_360",
+        "brand": "gopro",
+        "extensions": [
+          ".360"
+        ],
+        "status": "PARTIAL",
+        "backend": "ffmpeg",
+        "notes": "EAC-to-equirectangular path exists, but no real GoPro MAX Gold sample has been accepted."
+      },
+      {
+        "id": "vr180_sbs",
+        "brand": "generic",
+        "extensions": [],
+        "status": "UNSUPPORTED",
+        "backend": null,
+        "notes": "VR180 side-by-side is not a first-class input in this release."
+      },
+      {
+        "id": "canon_dual_fisheye",
+        "brand": "canon",
+        "extensions": [],
+        "status": "UNSUPPORTED",
+        "backend": null,
+        "notes": "Dual-fisheye still/video workflows are not claimed."
+      }
+    ],
+    "real_sample_gate": "GoPro MAX, Linux and 1-hour files remain UNVERIFIED."
+  },
+  "note": "READY_TO_RUN is not PASS. A real receipt, host edit or user task is still required."
+}

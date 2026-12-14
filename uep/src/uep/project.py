@@ -9,6 +9,8 @@ from typing import Dict, List, Literal, Optional, Set, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from uep.planar_transform import PlanarTransformGraph
+from uep.projection import ProjectionDescriptorV2
 from uep.spatial import VirtualCamera
 
 
@@ -43,6 +45,8 @@ class Asset(UEPModel):
     uri: str
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     media_type: str
+    projection_ref: Optional[str] = None
+    projection_sha256: Optional[str] = None
 
 
 class Representation(UEPModel):
@@ -148,6 +152,7 @@ class ProjectManifest(UEPModel):
 class UEPProject:
     DIRECTORIES = (
         "assets",
+        "assets/projections",
         "timelines",
         "spatial/geometries",
         "spatial/calibration",
@@ -157,6 +162,7 @@ class UEPProject:
         "spatial/virtual_cameras",
         "spatial/stitch_graphs",
         "spatial/render_recipes",
+        "planar/transforms",
         "semantics",
         "media/proxies",
         "media/spherical",
@@ -213,19 +219,82 @@ class UEPProject:
         manifest = ProjectManifest.model_validate_json((path / "manifest.json").read_text(encoding="utf-8"))
         return cls(path, manifest)
 
-    def register_asset(self, source: Path) -> Asset:
+    def register_asset(
+        self,
+        source: Path,
+        *,
+        projection: Optional[ProjectionDescriptorV2] = None,
+    ) -> Asset:
         source = source.resolve()
+        asset_id = _identifier("asset")
+        projection_ref = None
+        projection_sha = None
+        if projection is not None:
+            bound = projection.model_copy(update={"asset_id": asset_id})
+            projection_ref = f"assets/projections/{asset_id}.json"
+            _write_json(self.path / projection_ref, bound)
+            projection_sha = sha256_file(self.path / projection_ref)
         asset = Asset(
-            asset_id=_identifier("asset"),
+            asset_id=asset_id,
             uri=source.as_uri(),
             sha256=sha256_file(source),
             media_type=source.suffix.lower().lstrip(".") or "unknown",
+            projection_ref=projection_ref,
+            projection_sha256=projection_sha,
         )
         registry_path = self.path / "assets" / "registry.json"
         registry = json.loads(registry_path.read_text(encoding="utf-8"))
         registry["assets"].append(asset.model_dump(mode="json", by_alias=True))
         _write_json(registry_path, registry)
         return asset
+
+    def save_asset_projection(
+        self,
+        asset_id: str,
+        descriptor: ProjectionDescriptorV2,
+    ) -> str:
+        """Persist ProjectionDescriptorV2 as the single authoritative record linked from Asset.projection_ref."""
+        bound = descriptor.model_copy(update={"asset_id": asset_id})
+        rel_ref = f"assets/projections/{asset_id}.json"
+        target = self.path / rel_ref
+        _write_json(target, bound)
+        digest = sha256_file(target)
+        registry_path = self.path / "assets" / "registry.json"
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        updated = False
+        for item in registry["assets"]:
+            if item.get("asset_id") == asset_id:
+                item["projection_ref"] = rel_ref
+                item["projection_sha256"] = digest
+                updated = True
+                break
+        if not updated:
+            raise KeyError(f"asset not found in registry: {asset_id}")
+        _write_json(registry_path, registry)
+        return rel_ref
+
+    def get_asset_projection(self, asset_id: str) -> Optional[ProjectionDescriptorV2]:
+        """Load the authoritative ProjectionDescriptorV2 via Asset.projection_ref with integrity verification."""
+        asset = next((item for item in self.assets() if item.asset_id == asset_id), None)
+        if asset is None or not asset.projection_ref:
+            return None
+        path = self.path / asset.projection_ref
+        if not path.is_file():
+            raise FileNotFoundError(f"missing projection descriptor referenced by {asset_id}: {asset.projection_ref}")
+        if asset.projection_sha256 and sha256_file(path) != asset.projection_sha256:
+            raise ValueError(f"projection descriptor sha256 mismatch for {asset_id}")
+        return ProjectionDescriptorV2.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def save_planar_transform(self, graph: PlanarTransformGraph) -> Path:
+        target = self.path / "planar" / "transforms" / f"{graph.transform_id}.json"
+        _write_json(target, graph)
+        return target
+
+    def load_planar_transform(self, transform_id: str) -> Optional[PlanarTransformGraph]:
+        target = self.path / "planar" / "transforms" / f"{transform_id}.json"
+        if not target.is_file():
+            return None
+        return PlanarTransformGraph.model_validate_json(target.read_text(encoding="utf-8"))
 
     def assets(self) -> List[Asset]:
         payload = json.loads((self.path / "assets" / "registry.json").read_text(encoding="utf-8"))

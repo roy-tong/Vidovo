@@ -21,7 +21,7 @@ from agent360.highlight.taxonomy import (
 )
 
 
-def test_seven_categories_and_eight_scene_profiles_are_frozen():
+def test_seven_categories_and_nine_scene_profiles_are_frozen():
     assert len(HIGHLIGHT_CATEGORIES) == 7
     assert set(HIGHLIGHT_CATEGORIES) == {
         "action",
@@ -32,7 +32,7 @@ def test_seven_categories_and_eight_scene_profiles_are_frozen():
         "surprise",
         "achievement",
     }
-    assert len(SCENE_PROFILES) == 8
+    assert len(SCENE_PROFILES) == 9
     assert len(CAMERA_MOVES) == 5
     assert set(CAMERA_MOVES) == {"static_lock", "follow_tracking", "reveal", "lead", "zoom"}
     assert all(spec.category in HIGHLIGHT_CATEGORIES for spec in CATEGORY_SPECS.values())
@@ -107,3 +107,19 @@ def test_preferred_angles_and_moves_merge_scene_priorities():
 def test_invalid_scene_profile_is_rejected_by_lookup():
     with pytest.raises(KeyError):
         SCENE_PROFILE_SPECS["not_a_scene"]  # type: ignore[index]
+
+
+def test_event_scene_profile_and_aliases():
+    from agent360.highlight.taxonomy import (
+        HIGHLIGHT_CATEGORIES,
+        SCENE_PROFILES,
+        canonical_scene,
+        category_for_event_type,
+    )
+
+    assert "event" in SCENE_PROFILES
+    assert canonical_scene("dance") == "event"
+    assert canonical_scene("match") == "event"
+    assert canonical_scene("family_gathering") == "event"
+    for event_type in ("match", "competition", "performance", "ceremony", "wedding"):
+        assert category_for_event_type(event_type) in HIGHLIGHT_CATEGORIES

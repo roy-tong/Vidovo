@@ -164,6 +164,94 @@ def test_planar_cli_delivers_vertical_reel_with_project_exports(tmp_path, monkey
     assert validation["gates"]["visual_parity"] == "UNCHECKED"
     assert validation["visual_skipped_sources"]
 
+
+def test_discovery_only_delivers_candidates_for_generic_equirectangular(tmp_path, monkeypatch):
+    source_dir = tmp_path / "clips"
+    source_dir.mkdir()
+    source = source_dir / "sphere.mp4"
+    create_synthetic_video(
+        source,
+        width=320,
+        height=160,
+        frame_rate=5,
+        duration_ns=3_000_000_000,
+    )
+    runtime = tmp_path / "runtime"
+    monkeypatch.setenv("AGENT360_RUNTIME_DIR", str(runtime))
+    result = runner.invoke(
+        app,
+        [
+            "edit",
+            str(source_dir),
+            "--task",
+            "找出所有精彩片段",
+            "--discovery-only",
+            "--allow-partial",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    job = json.loads(result.stdout.split("\n", 1)[1])
+    assert job["mode"] == "discovery"
+    workspace = Path(job["stage_refs"]["workspace"])
+    assert not (workspace / "highlight_reel.mp4").exists()
+    kinds = {artifact["kind"] for artifact in job["artifacts"]}
+    assert "candidate_pool" in kinds
+    assert "viewport_evidence" in kinds
+
+
+def test_discovery_only_rejects_flat_video_with_a_visible_reason(tmp_path, monkeypatch):
+    source_dir = tmp_path / "clips"
+    source_dir.mkdir()
+    _make_vertical_video(source_dir / "flat.mp4", duration_seconds=3)
+    runtime = tmp_path / "runtime"
+    monkeypatch.setenv("AGENT360_RUNTIME_DIR", str(runtime))
+    result = runner.invoke(
+        app,
+        [
+            "edit",
+            str(source_dir),
+            "--task",
+            "找出所有精彩片段",
+            "--discovery-only",
+            "--allow-partial",
+        ],
+    )
+    assert result.exit_code == 1
+    job = json.loads(result.stdout.split("\n", 1)[1])
+    assert job["status"] == "FAILED"
+    assert "generic equirectangular" in job["error"]
+
+
+def test_reframe_only_exports_clips_without_a_highlight_reel(tmp_path, monkeypatch):
+    source = _make_vertical_video(tmp_path / "vertical.mp4", duration_seconds=3)
+    runtime = tmp_path / "runtime"
+    monkeypatch.setenv("AGENT360_RUNTIME_DIR", str(runtime))
+    result = runner.invoke(
+        app,
+        [
+            "edit",
+            str(source),
+            "--task",
+            "只重取景",
+            "--pipeline",
+            "planar",
+            "--reframe-only",
+            "--target-duration-seconds",
+            "3",
+            "--max-shots",
+            "1",
+            "--mode",
+            "pro",
+            "--allow-partial",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    job = json.loads(result.stdout.split("\n", 1)[1])
+    workspace = Path(job["stage_refs"]["workspace"])
+    assert not (workspace / "highlight_reel.mp4").exists()
+    assert list((workspace / "renders").glob("*.mp4"))
+
+
 def test_planar_directory_edit_registers_multiple_flat_assets(tmp_path, monkeypatch):
     source_dir = tmp_path / "clips"
     source_dir.mkdir()

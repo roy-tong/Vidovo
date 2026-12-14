@@ -131,3 +131,25 @@ def write_highlight_review(document: HighlightDocument, path: Path) -> Path:
         encoding="utf-8",
     )
     return path
+
+
+def apply_review_state(document, state: dict):
+    """Apply a persisted review sidecar to a freshly planned document.
+
+    Only selection decisions are applied. Reasons, notes and history stay in the
+    sidecar and are not promoted into evidence or editorial acceptance.
+    """
+    decisions = {
+        str(item.get("highlight_id")): str(item.get("decision"))
+        for item in state.get("decisions", [])
+        if item.get("highlight_id") and item.get("decision") in ("selected", "rejected")
+    }
+    if not decisions:
+        return document
+    highlights = [
+        highlight.model_copy(update={"selection": decisions[highlight.highlight_id]})
+        if highlight.highlight_id in decisions
+        else highlight
+        for highlight in document.highlights
+    ]
+    return document.model_copy(update={"highlights": highlights})

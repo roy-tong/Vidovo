@@ -31,6 +31,49 @@ def inspect_media(source_directory: str) -> list[dict]:
 
 
 @mcp.tool()
+def detect_media_projection(
+    media_path: str,
+    override_projection: Optional[str] = None,
+    override_reason: str = "",
+) -> dict[str, object]:
+    """Detect authoritative ProjectionDescriptorV2 (L0-L4 evidence, conflict detection, optional override)."""
+    from uep.projection import apply_projection_override, detect_projection
+
+    desc = detect_projection(Path(media_path))
+    if override_projection:
+        desc = apply_projection_override(
+            desc,
+            override_projection.strip().upper(),  # type: ignore[arg-type]
+            operator="mcp_user",
+            reason=override_reason or "MCP projection override",
+        )
+    return desc.model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def discover_planar_highlights(
+    media_path: str,
+    scene_profile: str = "default",
+    aspect_ratio: str = "16:9",
+    user_goal: str = "",
+) -> dict[str, object]:
+    """Run the independent six-layer Planar Highlight Engine (P1-P6) on a flat video."""
+    from agent360.planar.engine import PlanarHighlightEngine
+    from uep.projection import detect_projection
+
+    path = Path(media_path)
+    desc = detect_projection(path)
+    doc = PlanarHighlightEngine().run_document(
+        path,
+        desc,
+        scene_profile=scene_profile,
+        aspect_ratio=aspect_ratio,
+        user_goal=user_goal,
+    )
+    return doc.model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
 def submit_edit_job(
     source_directory: str,
     task: str,
@@ -381,6 +424,163 @@ def get_project_conversion_receipt(job_id: str) -> dict[str, object]:
     if not receipt_path:
         raise ValueError(f"job {job_id} has no receipt")
     return json.loads(Path(receipt_path).read_text(encoding="utf-8"))
+
+
+@mcp.tool()
+def discover_highlights(
+    graph_path: str,
+    signals_path: str,
+    output: Optional[str] = None,
+    scene: Optional[str] = None,
+    goal_categories: Optional[list[str]] = None,
+    edit_goal: str = "balanced",
+    target_duration_seconds: Optional[int] = None,
+    aspect_ratio: str = "16:9",
+    include_document: bool = False,
+) -> dict[str, object]:
+    """Business-level discovery: same receipt contract as the CLI."""
+    from agent360 import business_api
+
+    return business_api.discover_highlights(
+        Path(graph_path),
+        Path(signals_path),
+        output=Path(output) if output else None,
+        scene_profile=scene,
+        goal_categories=tuple(goal_categories or ()),
+        edit_goal=edit_goal,
+        target_duration_ns=(
+            target_duration_seconds * 1_000_000_000
+            if target_duration_seconds is not None
+            else None
+        ),
+        aspect_ratio=aspect_ratio,
+        include_document=include_document,
+    )
+
+
+@mcp.tool()
+def review_highlights(
+    document_path: str,
+    decisions: dict,
+    reasons: Optional[dict] = None,
+    preferred_shots: Optional[dict] = None,
+    reviewer: str = "unknown",
+    note: str = "",
+    output: Optional[str] = None,
+) -> dict[str, object]:
+    """Record selection decisions and a durable review sidecar."""
+    from agent360 import business_api
+
+    return business_api.review_highlights(
+        Path(document_path),
+        decisions,
+        reasons=reasons,
+        preferred_shots=preferred_shots,
+        reviewer=reviewer,
+        note=note,
+        output=Path(output) if output else None,
+    )
+
+
+@mcp.tool()
+def correct_highlights(
+    document_path: str,
+    corrections: list[dict],
+    output: Optional[str] = None,
+) -> dict[str, object]:
+    """Apply event-boundary, viewpoint or selection corrections."""
+    from agent360 import business_api
+
+    return business_api.correct_highlights(
+        Path(document_path),
+        corrections,
+        output=Path(output) if output else None,
+    )
+
+
+@mcp.tool()
+def plan_highlight_viewpoints(
+    document_path: str,
+    event_id: Optional[str] = None,
+) -> dict[str, object]:
+    """Return ranked viewpoint candidates for planned events."""
+    from agent360 import business_api
+
+    return business_api.plan_viewpoints(Path(document_path), event_id=event_id)
+
+
+@mcp.tool()
+def direct_highlight_shot(
+    document_path: str,
+    highlight_id: str,
+    scheme: Optional[str] = None,
+) -> dict[str, object]:
+    """Choose the best planned shot for one highlight, with alternatives."""
+    from agent360 import business_api
+
+    return business_api.direct_shot(Path(document_path), highlight_id, scheme=scheme)
+
+
+@mcp.tool()
+def build_highlight_sequence(
+    document_path: str,
+    edit_goal: Optional[str] = None,
+    target_duration_seconds: Optional[int] = None,
+    max_shots: Optional[int] = None,
+    output: Optional[str] = None,
+) -> dict[str, object]:
+    """Re-plan the cut sequence from the current selections."""
+    from agent360 import business_api
+
+    return business_api.build_edit_sequence(
+        Path(document_path),
+        edit_goal=edit_goal,
+        target_duration_seconds=target_duration_seconds,
+        max_shots=max_shots,
+        output=Path(output) if output else None,
+    )
+
+
+@mcp.tool()
+def review_job_output(job_id: str) -> dict[str, object]:
+    """Summarise job artifacts without claiming editorial acceptance."""
+    from agent360 import business_api
+
+    return business_api.review_output(job_id)
+
+
+@mcp.tool()
+def get_preferences() -> dict[str, object]:
+    from agent360.preferences import load_preferences
+
+    return load_preferences()
+
+
+@mcp.tool()
+def set_preferences(changes: dict, owner: str = "unknown") -> dict[str, object]:
+    from agent360.preferences import update_long_term
+
+    return update_long_term(changes, owner=owner)
+
+
+@mcp.tool()
+def set_task_preferences(task_id: str, overrides: dict, owner: str = "unknown") -> dict[str, object]:
+    from agent360.preferences import set_task_overrides
+
+    return set_task_overrides(task_id, overrides, owner=owner)
+
+
+@mcp.tool()
+def record_user_confirmation(
+    task_id: str,
+    action: str,
+    approved: bool,
+    owner: str = "unknown",
+    note: str = "",
+) -> dict[str, object]:
+    from agent360.preferences import record_confirmation
+
+    return record_confirmation(task_id, action, approved=approved, owner=owner, note=note)
 
 
 def instrument_tool_calls(server, telemetry) -> None:

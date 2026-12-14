@@ -27,7 +27,7 @@ from uep.review import review_candidates
 from uep.review_report import write_review_report
 from uep.sensors import OpenOSVSensorStream, TelemetrySensorStream
 from uep.tracking import WHITE_TARGET, track_spherical_subjects
-from uep.validation import _path_from_uri, validate_project
+from uep.validation import _is_equirectangular_video, _path_from_uri, validate_project
 
 
 def check_budget(job: JobManifest, workspace: Path, stage: str, elapsed_seconds: float) -> None:
@@ -88,6 +88,8 @@ def build_discovery_pool(
 
 
 def _sensors_for_asset(asset, workspace: Path):
+    if asset.brand == "generic":
+        return None
     source = _path_from_uri(asset.source_uris[0])
     if asset.brand == "insta360":
         return TelemetrySensorStream.from_file(source)
@@ -354,19 +356,48 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
 
     artifacts = []
     receipts = []
-    assets = [asset for asset in discover_media(Path(job.source_directory)) if asset.brand in ("dji", "insta360")]
+    source_path = Path(job.source_directory)
+    scan_root = source_path if source_path.is_dir() else source_path.parent
+    discovered = discover_media(scan_root)
+    if source_path.is_file():
+        target = source_path.resolve()
+        discovered = [
+            asset
+            for asset in discovered
+            if any(_path_from_uri(uri).resolve() == target for uri in asset.source_uris)
+        ]
+    assets = [
+        asset for asset in discovered if asset.brand in ("dji", "insta360")
+    ]
     if not assets:
-        raise ValueError("no supported DJI or Insta360 RAW assets found")
+        assets = [
+            asset
+            for asset in discovered
+            if asset.brand == "generic"
+            and asset.source_uris
+            and _is_equirectangular_video(_path_from_uri(asset.source_uris[0]))
+        ]
+    if not assets:
+        raise ValueError(
+            "no supported DJI/Insta360 RAW assets or generic equirectangular video found"
+        )
     checked_report("ANALYZE", 0.15)
     for asset in assets:
         if cancelled():
             return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
         workspace_asset = workspace / asset.asset_id
-        raw_receipt = process_raw_asset(
-            asset, workspace_asset, frame_count=None, render_diagnostic=False
-        )
-        receipts.append(str(workspace_asset / "workflow-receipt.json"))
-        spherical = Path(raw_receipt["sphere"])
+        if asset.brand in ("dji", "insta360"):
+            raw_receipt = process_raw_asset(
+                asset, workspace_asset, frame_count=None, render_diagnostic=False
+            )
+            receipts.append(str(workspace_asset / "workflow-receipt.json"))
+            spherical = Path(raw_receipt["sphere"])
+        else:
+            spherical = _path_from_uri(asset.source_uris[0])
+            raw_receipt = {
+                "source_sha256": sha256_file(spherical),
+                "sphere": str(spherical),
+            }
         checked_report("DISCOVER", 0.4)
         analysis = analyze_spherical_asset(
             spherical,
@@ -380,7 +411,7 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
         pool = analysis["pool"]
         tracking = analysis["tracking"]
         sensors = _sensors_for_asset(asset, workspace_asset)
-        motion = motion_candidates(sensors)
+        motion = motion_candidates(sensors) if sensors is not None else []
         joint = merge_candidate_events([*pool["candidates"], *motion])
         (workspace_asset / "joint_candidates.json").write_text(
             json.dumps({"schema": "uep.joint-candidate-pool/1", "candidates": joint}, indent=2) + "\n",

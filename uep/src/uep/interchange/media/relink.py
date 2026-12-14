@@ -273,7 +273,11 @@ class MediaRelinker:
     def _characteristics_match(self, asset: MediaAsset, fingerprint: MediaFingerprint) -> bool:
         checks = []
         if asset.duration_ns and fingerprint.duration_ns:
-            checks.append(abs(asset.duration_ns - fingerprint.duration_ns) <= 1_000_000)
+            rate = asset.frame_rate or fingerprint.frame_rate
+            tolerance_ns = 1_000_000
+            if rate is not None:
+                tolerance_ns = max(tolerance_ns, round(float(rate.frame_duration_ns)))
+            checks.append(abs(asset.duration_ns - fingerprint.duration_ns) <= tolerance_ns)
         if asset.width and fingerprint.width:
             checks.append(asset.width == fingerprint.width)
         if asset.height and fingerprint.height:

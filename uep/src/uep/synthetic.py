@@ -97,8 +97,10 @@ def create_synthetic_video(
         "yuv420p",
         "-c:a",
         "aac",
+        "-metadata",
+        "projection_type=equirectangular",
         "-movflags",
-        "+faststart",
+        "+faststart+use_metadata_tags",
         str(path),
     ]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)

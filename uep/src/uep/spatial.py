@@ -79,6 +79,7 @@ def roll_virtual_camera(camera: "VirtualCamera", roll_deg: float) -> "VirtualCam
     roll = quaternion_from_axis_angle((0.0, 0.0, 1.0), math.radians(roll_deg))
     return camera.model_copy(
         update={
+            "reference_frame": "stabilized_sphere",
             "keyframes": [
                 keyframe.model_copy(
                     update={

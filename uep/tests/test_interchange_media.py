@@ -144,3 +144,47 @@ def test_proxy_map_maps_original_and_proxy(tmp_path):
 
     assert mapping.proxy_for(original.as_uri()) == proxy.as_uri()
     assert mapping.original_for(proxy.as_uri()) == original.as_uri()
+
+
+def test_relink_accepts_one_frame_duration_delta(tmp_path, monkeypatch):
+    from uep.interchange.media.fingerprint import MediaFingerprint
+    from uep.interchange.model.timebase import Timebase
+
+    search = tmp_path / "search"
+    candidate = search / "clip.mp4"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_bytes(b"candidate")
+    missing = (tmp_path / "missing" / "clip.mp4").as_uri()
+    asset = MediaAsset(
+        asset_id="asset_1",
+        uri=missing,
+        media_type="mp4",
+        duration_ns=14_200_000_000,
+        width=1920,
+        height=1080,
+        frame_rate=Timebase(num=25),
+        original_paths=[missing],
+    )
+    project = CanonicalProject(
+        project_id="project_1",
+        name="Media Test",
+        source=ProjectIdentity(project_id="project_1", name="Media Test"),
+        media_assets=[asset],
+        media_representations=[],
+    )
+    fingerprint = MediaFingerprint(
+        path=str(candidate),
+        sha256="b" * 64,
+        quick_hash="b" * 64,
+        size_bytes=9,
+        duration_ns=14_221_000_000,
+        width=1920,
+        height=1080,
+        frame_rate=Timebase(num=25),
+    )
+    monkeypatch.setattr(MediaRelinker, "_fingerprint", lambda self, path: fingerprint)
+
+    report = MediaRelinker([search]).relink(project, project_root=tmp_path)
+
+    assert report.records[0].status == MediaRelinkStatus.CANDIDATE
+    assert report.records[0].resolved_path == str(candidate.resolve())

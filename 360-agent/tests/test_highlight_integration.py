@@ -76,6 +76,21 @@ def test_document_from_job_reads_pool_and_graph(tmp_path):
     assert document.target_duration_ns == 30_000_000_000
 
 
+def test_document_from_job_prefers_highlight_plan_artifact(tmp_path):
+    job = _job(tmp_path)
+    document = document_from_job(job)
+    artifact_document = document.model_copy(
+        update={"limitations": document.limitations + ["loaded-from-artifact"]}
+    )
+    plan_path = tmp_path / "highlight_plan.json"
+    plan_path.write_text(artifact_document.model_dump_json(by_alias=True), encoding="utf-8")
+    job.artifacts.append(
+        SimpleNamespace(kind="highlight_plan", status="AVAILABLE", uri=str(plan_path))
+    )
+    loaded = document_from_job(job)
+    assert "loaded-from-artifact" in loaded.limitations
+
+
 def test_document_from_job_requires_artifacts(tmp_path):
     with pytest.raises(ValueError, match="candidate_pool"):
         document_from_job(_job(tmp_path, with_artifacts=False))

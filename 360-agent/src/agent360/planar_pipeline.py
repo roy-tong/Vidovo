@@ -18,10 +18,14 @@ import numpy as np
 
 from agent360.intent import parse_editing_intent
 from agent360.jobs import JobManifest
+from agent360.planar.engine import PlanarHighlightEngine
+from agent360.qa.repair import TargetedRepairController
 from agent360.spatial.cinematography import output_dimensions
 from uep.encoding import default_video_codec, video_encoder_arguments
+from uep.planar_transform import PlanarTransformGraph, PlanarTransformKeyframe
 from uep.project import RenderRecipe, UEPProject, model_sha256, sha256_file
 from uep.project_delivery import export_project_delivery, register_project_shots
+from uep.projection import apply_projection_override, detect_projection
 from uep.quality import validate_mp4_output
 from uep.spatial import VirtualCamera, VirtualCameraKeyframe
 
@@ -429,19 +433,90 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
     )
     used_asset_ids: set[str] = set()
     assets: list[FlatAsset] = []
+    descriptors_by_asset = {}
     for path in paths:
         asset = probe_flat_asset(path)
         asset.asset_id = _unique_asset_id(asset.asset_id, used_asset_ids)
+        descriptor = detect_projection(path, asset_id=asset.asset_id)
+        if not descriptor.is_planar:
+            descriptor = apply_projection_override(
+                descriptor,
+                "RECTILINEAR",
+                operator="planar_pipeline",
+                reason="explicit planar pipeline execution",
+            )
         registered = _existing_asset(project, path)
         if registered is None:
-            registered = project.register_asset(path)
+            registered = project.register_asset(path, projection=descriptor)
+        else:
+            project.save_asset_projection(registered.asset_id, descriptor)
         asset.asset_id = registered.asset_id
+        descriptors_by_asset[asset.asset_id] = descriptor.model_copy(update={"asset_id": asset.asset_id})
         assets.append(asset)
     report("ANALYZE", 0.2)
+    planar_engine = PlanarHighlightEngine()
+    repair_controller = TargetedRepairController(planar_engine=planar_engine)
     candidates_by_asset = {}
+    planar_documents = []
+    transform_by_range: dict[tuple[str, int, int], PlanarTransformGraph] = {}
     for asset in assets:
-        observations = _sample_observations(asset, cancelled)
-        candidates_by_asset[asset.asset_id] = _segments(asset, observations)
+        descriptor = descriptors_by_asset[asset.asset_id]
+        doc = planar_engine.run_document(
+            asset.path,
+            descriptor,
+            scene_profile=intent.scene or "default",
+            aspect_ratio=intent.aspect_ratio,
+            user_goal=job.task,
+            target_duration_ns=intent.target_duration_ns,
+            preserve_original_motion=bool(job.preferences.get("preserve_original_motion", False)),
+        )
+        planar_documents.append(doc.model_dump(mode="json", by_alias=True))
+        ptg_by_shot = {ptg.transform_id: ptg for ptg in doc.transform_graphs}
+        # Deduplicate to best candidate shot per event via TargetedRepairController
+        best_per_event = {}
+        for cand in doc.candidate_shots:
+            repaired = repair_controller.repair_if_needed(cand, alternatives=doc.candidate_shots).shot
+            cur = best_per_event.get(repaired.event_id)
+            if cur is None or (repaired.event_value + repaired.shot_quality) > (cur.event_value + cur.shot_quality):
+                best_per_event[repaired.event_id] = repaired
+        engine_candidates = []
+        for idx, cand in enumerate(best_per_event.values()):
+            s_ns = max(0, min(asset.duration_ns - 1, cand.source_range.start_ns))
+            e_ns = max(s_ns + 1, min(asset.duration_ns, cand.source_range.end_ns))
+            ptg = ptg_by_shot.get(f"ptg_{cand.shot_id}")
+            if ptg is not None:
+                transform_by_range[(asset.asset_id, s_ns, e_ns)] = ptg
+            engine_candidates.append(
+                {
+                    "candidate_id": cand.shot_id,
+                    "asset_id": asset.asset_id,
+                    "source_range_ns": [s_ns, e_ns],
+                    "event": {
+                        "type": cand.categories[0] if cand.categories else "visual",
+                        "description": f"Planar highlight ({', '.join(cand.shot_roles)})",
+                    },
+                    "signal_strength": round(cand.event_value / 100.0, 4),
+                    "score": round(0.55 * cand.event_value + 0.45 * cand.shot_quality, 4),
+                    "shot_roles": list(cand.shot_roles),
+                    "event_value": cand.event_value,
+                    "shot_quality": cand.shot_quality,
+                    "status": "INFERRED",
+                }
+            )
+        if not engine_candidates:
+            observations = _sample_observations(asset, cancelled)
+            engine_candidates = _segments(asset, observations)
+        candidates_by_asset[asset.asset_id] = engine_candidates
+    (workspace / "renders").mkdir(parents=True, exist_ok=True)
+    (workspace / "renders" / "planar_highlight_documents.json").write_text(
+        json.dumps(
+            {"schema": "org.ovolab.vidovo.planar-highlight-set/1", "documents": planar_documents},
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     report("PLAN", 0.45)
     clips = _select_clips(assets, candidates_by_asset, intent)
     if not clips:
@@ -455,6 +530,32 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         shot_id = f"flat_{index + 1:03d}"
         output = workspace / "renders" / f"{shot_id}.mp4"
         rendered = _render_clip(clip, output, frame_rate, width, height)
+        matched_ptg = transform_by_range.get((clip.asset.asset_id, clip.start_ns, clip.end_ns))
+        if matched_ptg is not None:
+            project.save_planar_transform(matched_ptg.model_copy(update={"transform_id": f"ptg_{shot_id}"}))
+        else:
+            project.save_planar_transform(
+                PlanarTransformGraph(
+                    transform_id=f"ptg_{shot_id}",
+                    asset_id=clip.asset.asset_id,
+                    source_width=clip.asset.width,
+                    source_height=clip.asset.height,
+                    output_width=width,
+                    output_height=height,
+                    framing_mode="STATIC_CROP",
+                    motion_mode="PRESERVE",
+                    keyframes=[
+                        PlanarTransformKeyframe(media_time_ns=0, cx=0.5, cy=0.5, width=1.0, height=1.0),
+                        PlanarTransformKeyframe(
+                            media_time_ns=max(1, rendered["duration_ns"]),
+                            cx=0.5,
+                            cy=0.5,
+                            width=1.0,
+                            height=1.0,
+                        ),
+                    ],
+                )
+            )
         camera = _camera_for_clip(shot_id, intent.aspect_ratio)
         recipe = _recipe_for_clip(
             shot_id,
