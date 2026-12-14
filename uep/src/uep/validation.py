@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 from fractions import Fraction
 from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
-import av
 import imageio_ffmpeg
 import numpy as np
 import opentimelineio as otio
@@ -15,12 +15,28 @@ from PIL import Image
 
 from uep.delivery import _timeline_signature
 from uep.media import EquirectangularSphericalStream
+from uep.planar_transform import validate_planar_transform
 from uep.project import RenderRecipe, UEPProject, sha256_file
+from uep.projection import ProjectionDescriptorV2, detect_projection
 from uep.quality import validate_mp4_output
 from uep.reproject import render_perspective
 from uep.spatial import VirtualCamera
 from uep.stream_render import validate_stream_render
 from uep.temporal import TimeBase
+
+PLANAR_BACKENDS = {"ffmpeg-planar", "planar-v2", "planar-cpu", "planar-ffmpeg"}
+SPHERICAL_BACKENDS = {
+    "cpu-stream-reference",
+    "cpu-reference",
+    "reference-cpu",
+    "stream-reference",
+    "uep.render",
+    "openosv",
+    "insv-studio",
+    "gopro-max",
+    "gpu-metal",
+    "gpu-cuda",
+}
 
 
 def _path_from_uri(uri: str) -> Path:
@@ -28,17 +44,6 @@ def _path_from_uri(uri: str) -> Path:
     if parsed.scheme != "file":
         raise ValueError(f"only local file URIs are supported by this validator: {uri}")
     return Path(unquote(parsed.path))
-
-
-def _is_equirectangular_video(path: Path) -> bool:
-    try:
-        with av.open(str(path)) as container:
-            if not container.streams.video:
-                return False
-            video = container.streams.video[0]
-            return video.height > 0 and 1.9 <= video.width / video.height <= 2.1
-    except Exception:
-        return False
 
 
 def _check_file(uri: str, expected_sha256: str) -> Optional[str]:
@@ -57,6 +62,83 @@ def _load_recipe_for_shot(project: UEPProject, recipe_hash: str) -> Optional[Ren
         if recipe.content_sha256() == recipe_hash:
             return recipe
     return None
+
+
+def _resolve_asset_projection(
+    project: UEPProject,
+    asset,
+    source_path: Path,
+    recipe: Optional[RenderRecipe],
+) -> tuple[Optional[ProjectionDescriptorV2], str, bool]:
+    """Read authoritative ProjectionDescriptorV2 from UEP registry without guessing by aspect ratio.
+
+    Returns (descriptor, effective_domain, legacy_migrated) where effective_domain is
+    'SPATIAL', 'PLANAR', 'CONFLICTED', or 'UNDETERMINED'.
+    """
+    if asset.projection_ref:
+        descriptor = project.get_asset_projection(asset.asset_id)
+        if descriptor is None:
+            return None, "UNDETERMINED", False
+        if descriptor.classification.status in ("CONFLICTED", "AMBIGUOUS"):
+            return descriptor, "CONFLICTED", False
+        if descriptor.is_panoramic:
+            return descriptor, "SPATIAL", False
+        if descriptor.is_planar:
+            return descriptor, "PLANAR", False
+        return descriptor, "UNDETERMINED", False
+
+    # Legacy project without projection_ref: detect via L0-L4 evidence, never via aspect ratio alone.
+    descriptor = detect_projection(source_path, asset_id=asset.asset_id) if source_path.is_file() else None
+    backend = (recipe.backend or "").lower() if recipe else ""
+    if descriptor is not None:
+        if descriptor.classification.status == "CONFLICTED":
+            return descriptor, "CONFLICTED", True
+        # Respect explicit planar backend in legacy projects
+        if backend in PLANAR_BACKENDS:
+            return descriptor, "PLANAR", True
+        # Respect explicit spherical backend for legacy 2:1 spherical synthetic/pre-V2 projects
+        # unless L1 metadata explicitly declares rectilinear or geometry is clearly non-2:1
+        if backend in SPHERICAL_BACKENDS:
+            non_erp_aspect = any(
+                ev.evidence_id == "geometry.non_erp_aspect" for ev in descriptor.classification.evidence
+            )
+            l1_rectilinear = any(
+                ev.layer == "L1_METADATA" and ev.supports == "RECTILINEAR"
+                for ev in descriptor.classification.evidence
+            )
+            if not non_erp_aspect and not l1_rectilinear:
+                return descriptor, "SPATIAL", True
+        if descriptor.is_panoramic:
+            return descriptor, "SPATIAL", True
+        if descriptor.is_planar:
+            return descriptor, "PLANAR", True
+    if backend in PLANAR_BACKENDS:
+        return descriptor, "PLANAR", True
+    return descriptor, "UNDETERMINED", True
+
+
+def _validate_spatial_camera(camera: VirtualCamera) -> dict:
+    errors: List[str] = []
+    max_angular_speed = 0.0
+    for kf in camera.keyframes:
+        norm = math.hypot(*kf.quaternion_wxyz)
+        if abs(norm - 1.0) > 1e-3:
+            errors.append(f"non-unit quaternion at {kf.media_time_ns}ns: norm={norm:.4f}")
+        if not (0.05 < kf.hfov_rad < math.pi):
+            errors.append(f"invalid hfov_rad at {kf.media_time_ns}ns: {kf.hfov_rad:.4f}")
+    for first, second in zip(camera.keyframes, camera.keyframes[1:]):
+        dt = (second.media_time_ns - first.media_time_ns) / 1_000_000_000.0
+        if dt <= 0:
+            continue
+        dot = abs(sum(a * b for a, b in zip(first.quaternion_wxyz, second.quaternion_wxyz)))
+        angle = 2.0 * math.acos(min(1.0, max(-1.0, dot)))
+        max_angular_speed = max(max_angular_speed, angle / dt)
+    return {
+        "status": "FAIL" if errors else "PASS",
+        "keyframe_count": len(camera.keyframes),
+        "max_angular_speed_rad_s": round(max_angular_speed, 4),
+        "errors": errors,
+    }
 
 
 def _visual_metrics(
@@ -138,6 +220,11 @@ def validate_project(project: UEPProject) -> Dict:
         error = _check_file(asset.uri, asset.sha256)
         if error:
             integrity_errors.append(error)
+        if asset.projection_ref:
+            try:
+                project.get_asset_projection(asset.asset_id)
+            except Exception as exc:
+                integrity_errors.append(str(exc))
     for representation in representations.values():
         error = _check_file(representation.uri, representation.sha256)
         if error:
@@ -192,6 +279,11 @@ def validate_project(project: UEPProject) -> Dict:
     perceptual_errors: List[str] = []
     perceptual_warnings: List[str] = []
     perceptual_expected_count = 0
+    projection_checks: List[dict] = []
+    spatial_checks: List[dict] = []
+    planar_checks: List[dict] = []
+    rule_verdicts: List[dict] = []
+
     for shot in project.shots():
         representation = representations.get(shot.representation_id)
         asset = assets.get(shot.asset_id)
@@ -208,6 +300,26 @@ def validate_project(project: UEPProject) -> Dict:
             sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
         except Exception as error:
             sidecar_error = error
+
+        descriptor, domain, legacy_migrated = _resolve_asset_projection(project, asset, source_path, recipe)
+        proj_verdict = (
+            "FAIL"
+            if domain == "CONFLICTED"
+            else "UNCHECKED"
+            if domain == "UNDETERMINED"
+            else "PASS"
+        )
+        projection_checks.append(
+            {
+                "shot_id": shot.shot_id,
+                "asset_id": asset.asset_id,
+                "domain": domain,
+                "projection_type": descriptor.projection.type if descriptor else "UNDETERMINED",
+                "classification_status": descriptor.classification.status if descriptor else "UNDETERMINED",
+                "legacy_projection_migrated": legacy_migrated,
+                "status": proj_verdict,
+            }
+        )
 
         perceptual_expected_count += 1
         perceptual = (sidecar or {}).get("perceptual_qa") or {}
@@ -241,15 +353,77 @@ def validate_project(project: UEPProject) -> Dict:
         except Exception as error:
             technical_errors.append(f"{shot.shot_id}: {error}")
 
-        source_suffix = source_path.suffix.lower()
-        if source_suffix not in (".mp4", ".png", ".jpg", ".jpeg"):
-            continue
-        if source_suffix == ".mp4" and not _is_equirectangular_video(source_path):
+        # Split spatial vs planar validation strictly by authoritative projection domain
+        shot_rules = {
+            "shot_id": shot.shot_id,
+            "domain": domain,
+            "projection_fact": proj_verdict,
+            "spherical_camera": "NOT_APPLICABLE",
+            "spherical_seam_and_reprojection": "NOT_APPLICABLE",
+            "planar_transform_bounds": "NOT_APPLICABLE",
+        }
+
+        if domain == "PLANAR":
             visual_skipped.append(str(source_path))
+            transform = project.load_planar_transform(f"ptg_{shot.shot_id}")
+            if transform is not None:
+                pt_result = validate_planar_transform(transform)
+                shot_rules["planar_transform_bounds"] = (
+                    "PASS" if pt_result["status"] in ("PASS", "PASS_WITH_GAP") else "FAIL"
+                )
+                planar_checks.append({"shot_id": shot.shot_id, **pt_result})
+                if pt_result["status"] == "FAIL":
+                    technical_errors.append(
+                        f"planar transform validation failed: {shot.shot_id}: {pt_result['errors']}"
+                    )
+            else:
+                shot_rules["planar_transform_bounds"] = "UNCHECKED"
+                planar_checks.append(
+                    {
+                        "shot_id": shot.shot_id,
+                        "status": "UNCHECKED",
+                        "reason": "no planar transform graph persisted for shot",
+                    }
+                )
+            rule_verdicts.append(shot_rules)
             continue
+
+        if domain in ("CONFLICTED", "UNDETERMINED"):
+            visual_skipped.append(str(source_path))
+            shot_rules["spherical_seam_and_reprojection"] = "UNCHECKED"
+            shot_rules["planar_transform_bounds"] = "UNCHECKED"
+            if domain == "CONFLICTED":
+                integrity_errors.append(f"conflicted projection for asset {asset.asset_id} on shot {shot.shot_id}")
+            rule_verdicts.append(shot_rules)
+            continue
+
+        # SPATIAL domain validation
+        source_suffix = source_path.suffix.lower()
+        if camera_path.is_file():
+            try:
+                camera = VirtualCamera.model_validate_json(camera_path.read_text(encoding="utf-8"))
+                cam_check = _validate_spatial_camera(camera)
+                shot_rules["spherical_camera"] = cam_check["status"]
+                spatial_checks.append({"shot_id": shot.shot_id, **cam_check})
+                if cam_check["status"] == "FAIL":
+                    visual_errors.append(f"spatial camera invalid: {shot.shot_id}: {cam_check['errors']}")
+            except Exception as error:
+                shot_rules["spherical_camera"] = "FAIL"
+                visual_errors.append(f"{shot.shot_id}: camera parse error: {error}")
+                rule_verdicts.append(shot_rules)
+                continue
+        else:
+            shot_rules["spherical_camera"] = "FAIL"
+            rule_verdicts.append(shot_rules)
+            continue
+
+        if source_suffix not in (".mp4", ".png", ".jpg", ".jpeg"):
+            shot_rules["spherical_seam_and_reprojection"] = "UNCHECKED"
+            rule_verdicts.append(shot_rules)
+            continue
+
         visual_checked = True
         try:
-            camera = VirtualCamera.model_validate_json(camera_path.read_text(encoding="utf-8"))
             if source_suffix == ".mp4":
                 with EquirectangularSphericalStream(source_path) as stream:
                     metrics = validate_stream_render(stream, camera, recipe, output_path)
@@ -269,10 +443,13 @@ def validate_project(project: UEPProject) -> Dict:
                 )
             metrics["shot_id"] = shot.shot_id
             visual_metrics.append(metrics)
+            shot_rules["spherical_seam_and_reprojection"] = metrics["status"]
             if metrics["status"] != "PASS":
                 visual_errors.append(f"visual parity failed: {shot.shot_id}")
         except Exception as error:
+            shot_rules["spherical_seam_and_reprojection"] = "FAIL"
             visual_errors.append(f"{shot.shot_id}: {error}")
+        rule_verdicts.append(shot_rules)
 
     perceptual_gate = (
         "FAIL"
@@ -309,6 +486,10 @@ def validate_project(project: UEPProject) -> Dict:
         "perceptual_errors": perceptual_errors,
         "perceptual_warnings": perceptual_warnings,
         "perceptual_metrics": perceptual_metrics,
+        "projection_checks": projection_checks,
+        "spatial_checks": spatial_checks,
+        "planar_checks": planar_checks,
+        "rule_verdicts": rule_verdicts,
         "host_verification_reason": "No supported NLE host application was detected or invoked.",
         "evidence_refs": [
             "manifest.json",

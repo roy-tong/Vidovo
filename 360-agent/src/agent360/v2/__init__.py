@@ -1,0 +1,61 @@
+"""Vidovo V2.0 dual-engine contracts, typed recipes, shared perception & cache."""
+
+from agent360.v2.cache import CACHE_LAYER_ORDER, CacheLayer, LayeredInferenceCache
+from agent360.v2.contracts import (
+    ALL_HIGHLIGHT_CATEGORIES_V2,
+    ALL_SHOT_ROLES_V2,
+    CandidateShotV2,
+    EngineKind,
+    EventDescriptorV2,
+    EventPhaseV2,
+    EventValueScore,
+    HighlightCategoryV2,
+    HighlightDescriptorV2,
+    SequenceValueScore,
+    ShotQualityScore,
+    ShotRoleV2,
+    TimeRangeV2,
+    grade_from_score,
+)
+from agent360.v2.interfaces import BaseHighlightEngine
+from agent360.v2.recipes import (
+    CropBox,
+    CropRecipe,
+    PlanarRenderPlanV2,
+    QuaternionKeyframe,
+    QuaternionTrajectory,
+    SpatialRenderPlanV2,
+    TransformKeyframe,
+    TransformTrajectory,
+    ViewpointRecipe,
+)
+
+__all__ = [
+    "ALL_HIGHLIGHT_CATEGORIES_V2",
+    "ALL_SHOT_ROLES_V2",
+    "BaseHighlightEngine",
+    "CACHE_LAYER_ORDER",
+    "CacheLayer",
+    "CandidateShotV2",
+    "CropBox",
+    "CropRecipe",
+    "EngineKind",
+    "EventDescriptorV2",
+    "EventPhaseV2",
+    "EventValueScore",
+    "HighlightCategoryV2",
+    "HighlightDescriptorV2",
+    "LayeredInferenceCache",
+    "PlanarRenderPlanV2",
+    "QuaternionKeyframe",
+    "QuaternionTrajectory",
+    "SequenceValueScore",
+    "ShotQualityScore",
+    "ShotRoleV2",
+    "SpatialRenderPlanV2",
+    "TimeRangeV2",
+    "TransformKeyframe",
+    "TransformTrajectory",
+    "ViewpointRecipe",
+    "grade_from_score",
+]

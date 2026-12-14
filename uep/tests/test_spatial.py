@@ -154,3 +154,26 @@ def test_horizon_camera_returns_zero_roll_forward_continuous_render_poses(
 
     for first, second in zip(forwards, forwards[1:]):
         assert np.dot(first, second) > 0.9
+
+
+def test_roll_virtual_camera_keeps_roll_in_stabilized_reference_frame():
+    from uep.spatial import roll_virtual_camera
+
+    camera = VirtualCamera(
+        camera_id="camera",
+        reference_frame="horizon",
+        keyframes=[
+            VirtualCameraKeyframe(
+                media_time_ns=0,
+                quaternion_wxyz=[1.0, 0.0, 0.0, 0.0],
+                hfov_rad=math.radians(75),
+            )
+        ],
+    )
+
+    rolled = roll_virtual_camera(camera, 30.0)
+
+    assert rolled.reference_frame == "stabilized_sphere"
+    assert rolled.keyframes[0].quaternion_wxyz == pytest.approx(
+        [math.cos(math.radians(15)), 0.0, 0.0, math.sin(math.radians(15))]
+    )

@@ -141,7 +141,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             for asset in discovered
             if asset.brand == "generic"
             and asset.source_uris
-            and is_equirectangular_video(_path_from_uri(asset.source_uris[0]))
+            and is_equirectangular_video(_path_from_uri(asset.source_uris[0])) is True
         )
     if not assets:
         raise ValueError("no supported panoramic assets found")

@@ -106,6 +106,14 @@ def edit_command(
         "auto", "--pipeline",
         help="Edit pipeline: auto, spatial, planar, or mixed (flat + panoramic).",
     ),
+    projection: str = typer.Option(
+        "auto", "--projection",
+        help="Optional projection override: auto, panoramic, or planar.",
+    ),
+    routing_policy: str = typer.Option(
+        "best_effort", "--routing-policy",
+        help="Unresolved projection handling: best_effort, strict, or interactive.",
+    ),
     max_shots: Optional[int] = typer.Option(None, "--max-shots", min=1),
     multi_shot: bool = typer.Option(
         False, "--multi-shot",
@@ -133,6 +141,12 @@ def edit_command(
     normalized_pipeline = pipeline.strip().lower()
     if normalized_pipeline not in ("auto", "spatial", "planar", "mixed"):
         raise typer.BadParameter("expected auto, spatial, planar, or mixed", param_hint="--pipeline")
+    normalized_projection = projection.strip().lower()
+    if normalized_projection not in ("auto", "panoramic", "planar"):
+        raise typer.BadParameter("expected auto, panoramic, or planar", param_hint="--projection")
+    normalized_policy = routing_policy.strip().lower()
+    if normalized_policy not in ("best_effort", "strict", "interactive"):
+        raise typer.BadParameter("expected best_effort, strict, or interactive", param_hint="--routing-policy")
     resolved_target_duration = target_duration_seconds
     if resolved_target_duration is None and parse_task_duration_ns(task) is None:
         resolved_target_duration = 180
@@ -146,6 +160,10 @@ def edit_command(
     preferences: dict = {}
     if normalized_pipeline != "auto":
         preferences["pipeline"] = normalized_pipeline
+    if normalized_projection != "auto":
+        preferences["projection"] = normalized_projection
+    if normalized_policy != "best_effort":
+        preferences["routing_policy"] = normalized_policy
     if max_shots is not None:
         preferences["max_shots"] = str(max_shots)
     if normalized_mode != "auto":
@@ -588,3 +606,62 @@ def benchmark_command(
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
     if report["quality"]["status"] == "FAIL":
         raise typer.Exit(code=1)
+
+
+@app.command("detect-projection")
+def detect_projection_cli(
+    path: Path = typer.Argument(..., exists=True),
+    override: str = typer.Option("", "--override", help="Optional override projection type."),
+    reason: str = typer.Option("", "--reason", help="Audit reason for override."),
+) -> None:
+    """Detect authoritative ProjectionDescriptorV2 for a media file."""
+    from uep.projection import apply_projection_override, detect_projection
+
+    desc = detect_projection(path)
+    if override.strip():
+        desc = apply_projection_override(
+            desc,
+            override.strip().upper(),  # type: ignore[arg-type]
+            operator="vidovo_cli",
+            reason=reason or "CLI projection override",
+        )
+    typer.echo(desc.model_dump_json(indent=2, by_alias=True))
+
+
+@app.command("planar-highlight")
+def planar_highlight_cli(
+    source: Path = typer.Argument(..., exists=True, dir_okay=False),
+    scene: str = typer.Option("default", "--scene"),
+    aspect_ratio: str = typer.Option("16:9", "--aspect-ratio"),
+    goal: str = typer.Option("", "--goal"),
+    output: Optional[Path] = typer.Option(None, "--output", dir_okay=False),
+) -> None:
+    """Run the independent six-layer Planar Highlight Engine (P1-P6) on a flat video."""
+    from agent360.planar.engine import PlanarHighlightEngine
+    from uep.projection import detect_projection
+
+    desc = detect_projection(source)
+    engine = PlanarHighlightEngine()
+    doc = engine.run_document(
+        source,
+        desc,
+        scene_profile=scene,
+        aspect_ratio=aspect_ratio,
+        user_goal=goal,
+    )
+    rendered = doc.model_dump_json(indent=2, by_alias=True)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+    typer.echo(rendered)
+
+
+@app.command("benchmark-readiness")
+def benchmark_readiness_cli() -> None:
+    """Print V2.0 Spatial/Planar/Mixed benchmark readiness report (external gates stay UNCHECKED)."""
+    from agent360.eval_v2.benchmarks import build_default_benchmark_manifests
+    from agent360.eval_v2.metrics import evaluate_release_readiness
+
+    manifests = build_default_benchmark_manifests()
+    report = evaluate_release_readiness(manifests, projection_gate_passed=True)
+    typer.echo(report.model_dump_json(indent=2, by_alias=True))

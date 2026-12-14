@@ -10,6 +10,7 @@ from uep import __version__
 from uep.delivery import export_project
 from uep.demo import create_demo_project
 from uep.project import UEPProject, _write_json, sha256_file
+from uep.projection import ProjectionDescriptorV2, apply_projection_override, detect_projection
 from uep.receipts import GateStatus
 from uep.render import render_shot
 from uep.spatial import VirtualCamera
@@ -184,6 +185,24 @@ def validate_command(project_path: Path = typer.Argument(..., exists=True)) -> N
     typer.echo(json.dumps(proof, indent=2, ensure_ascii=False))
     if proof["overall"] == "FAIL":
         raise typer.Exit(code=1)
+
+
+@app.command("detect-projection")
+def detect_projection_command(
+    path: Path = typer.Argument(..., exists=True),
+    override: str = typer.Option("", "--override", help="Optional override projection type (e.g. RECTILINEAR, EQUIRECTANGULAR)."),
+    reason: str = typer.Option("", "--reason", help="Reason when overriding projection."),
+    operator: str = typer.Option("cli_user", "--operator"),
+) -> None:
+    descriptor = detect_projection(path)
+    if override.strip():
+        descriptor = apply_projection_override(
+            descriptor,
+            override.strip().upper(),  # type: ignore[arg-type]
+            operator=operator,
+            reason=reason or "CLI manual override",
+        )
+    typer.echo(json.dumps(descriptor.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False))
 
 
 @app.command("version")

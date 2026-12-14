@@ -15,9 +15,9 @@ The historical names `360-agent`, `360agent`, `agent360` and `360-editing` remai
 
 ## Layout
 
-- `uep/src/uep/` — timeline, temporal, spatial, render, delivery, roundtrip, benchmarks, CLI.
+- `uep/src/uep/` — timeline, temporal, `media_clock`, `projection` (L0–L4 `ProjectionDescriptorV2`), `planar_transform`, spatial, render, delivery, roundtrip, benchmarks, CLI.
 - `uep/specs/`, `uep/benchmark/`, `uep/fixtures/` — schemas, synthetic fixtures and benchmark manifests. No original footage.
-- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `spatial/` (graph, perception, planning, critic, viewport) and `highlight/` (six-layer panoramic highlight engine: events, value, viewpoints, directing, editing, critic).
+- `360-agent/src/agent360/` — runtime, jobs, contracts, MCP server, skill installer, `v2/` (dual-engine contracts, typed recipes, shared perception, C0–C6 cache), `spatial/` (graph, perception, planning, critic, viewport), `highlight/` (six-layer panoramic highlight engine + `spatial_v2`), `planar/` (six-layer planar highlight & cinematography engine P1–P6), `director_v2/` (unified narrative director, score calibration, cross-asset event graph), `qa/` (G0–G3 gates, bounded repair, incremental DAG), and `eval_v2/` (projection corpus & 250-task benchmark suites).
 - `360-agent/specs/`, `360-agent/src/agent360/resources/360-editing/` — product contracts and the packaged skill.
 - `docs/` — architecture decisions, progress audit, roadmap, external blockers and release notes.
 - `docs/ipd/` — IPD research repository, market/user/product/technology/business plans, stage gates, evaluation system and research templates.
@@ -53,6 +53,7 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 - FFmpeg and INSV Studio distribution licensing is not settled. A local run is not a commercial distribution licence.
 - A real VLM provider, two-person Gold Sets, 10-minute/1-hour footage, Premiere/Resolve host verification, GPU comparison and real user tests are external gates. Missing evidence stays `UNCHECKED`; do not turn a synthetic fixture into a real-quality claim.
 - A rendered MP4 or a generated UEP/NLE project is not editorial acceptance or NLE host verification.
+- `vidovo edit` routes assets from authoritative L0–L4 `ProjectionDescriptorV2` facts (`uep.projection`), never by aspect ratio alone: 2:1 flat cinema MP4s route to `planar`, verified equirectangular/raw 360 assets route to `spatial`, mixed batches route to `mixed` via Unified Director V2 narrative sequencing, and `CONFLICTED`/`UNDETERMINED` assets are never silently routed (`--routing-policy best_effort|strict|interactive`, `--projection auto|panoramic|planar`, `--pipeline spatial|planar|mixed`). UEP `validate_project` reads `Asset.projection_ref` and emits 4-state per-rule verdicts (`PASS|FAIL|UNCHECKED|NOT_APPLICABLE`); `DELIVERED`, `TECHNICALLY_VALIDATED`, and `ACCEPTED` remain strictly separate, and external Gold Set/host/GPU/long-footage gates stay `UNCHECKED`. See `docs/adr-dual-engine-v2.md`.
 - `job.json` is written through a same-directory temporary file, fsync and atomic replace; a failed write keeps the previous manifest. `runner.json` records PID, process start marker, instance token and lease owner, so a reused PID is not mistaken for the live owner.
 - Cross-process job control lives in `jobs.sqlite3` (WAL): revision, status, `cancel_requested` and an expiring runner lease. `get_job` always consults the store, so a CLI `vidovo cancel` reaches an MCP-owned render; `_update` reloads the latest manifest under a per-job file lock instead of overwriting external changes. A runner must acquire the store lease before executing.
 - Executor results must be `DELIVERED` or `PARTIAL`; `FAILED`, `UNKNOWN` or any other value becomes a failed job, never delivered. CLI exit codes: `DELIVERED=0`, `PARTIAL=2` (`--allow-partial` returns 0), `FAILED/BLOCKED=1`, `CANCELLED=3`.

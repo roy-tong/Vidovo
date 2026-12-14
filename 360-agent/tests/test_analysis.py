@@ -80,7 +80,7 @@ def test_edit_delegates_visual_analysis_to_segmented_fusion(monkeypatch, tmp_pat
     assert observed["asset_id"] == "asset_001"
     assert observed["sphere_sha256"] == sha256_file(sphere)
     assert observed["sphere_sha256"] != "a" * 64
-    assert observed["workspace"] == tmp_path / "workspace" / "spatial" / "assets" / "asset_001_001"
+    assert observed["workspace"] == tmp_path / "workspace" / "assets" / "asset_001_001"
     assert callable(observed["cancelled"])
 
 

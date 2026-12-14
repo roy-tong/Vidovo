@@ -31,6 +31,49 @@ def inspect_media(source_directory: str) -> list[dict]:
 
 
 @mcp.tool()
+def detect_media_projection(
+    media_path: str,
+    override_projection: Optional[str] = None,
+    override_reason: str = "",
+) -> dict[str, object]:
+    """Detect authoritative ProjectionDescriptorV2 (L0-L4 evidence, conflict detection, optional override)."""
+    from uep.projection import apply_projection_override, detect_projection
+
+    desc = detect_projection(Path(media_path))
+    if override_projection:
+        desc = apply_projection_override(
+            desc,
+            override_projection.strip().upper(),  # type: ignore[arg-type]
+            operator="mcp_user",
+            reason=override_reason or "MCP projection override",
+        )
+    return desc.model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
+def discover_planar_highlights(
+    media_path: str,
+    scene_profile: str = "default",
+    aspect_ratio: str = "16:9",
+    user_goal: str = "",
+) -> dict[str, object]:
+    """Run the independent six-layer Planar Highlight Engine (P1-P6) on a flat video."""
+    from agent360.planar.engine import PlanarHighlightEngine
+    from uep.projection import detect_projection
+
+    path = Path(media_path)
+    desc = detect_projection(path)
+    doc = PlanarHighlightEngine().run_document(
+        path,
+        desc,
+        scene_profile=scene_profile,
+        aspect_ratio=aspect_ratio,
+        user_goal=user_goal,
+    )
+    return doc.model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
 def submit_edit_job(
     source_directory: str,
     task: str,
