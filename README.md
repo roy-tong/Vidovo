@@ -2,12 +2,14 @@
 
 **Deterministic 360° spatial video & NLE timeline compiler (`UEP`: OTIO + Spatial Metadata Spec + NLE Compiler) — Open-Source Engineering Candidate.**
 
-> **30-Second Local Check (English Quickstart):**
+> **30-Second Local Tryout — No 360° Camera Needed (Zero Upload):**
 > ```bash
 > pip install vidovo
-> vidovo version
-> vidovo doctor          # checks FFmpeg/VideoToolbox, codecs, paths & environment (zero upload)
+> vidovo doctor                                          # checks FFmpeg/VideoToolbox & codecs locally
+> uep synthetic ./vidovo-demo --targets resolve,premiere # renders synthetic 360° MP4 + Resolve OTIO + Premiere XML
+> uep project convert ./vidovo-demo --target capcut --output ./capcut-draft --allow-bake --allow-partial
 > ```
+> Or from a source checkout, run `python3 examples/quickstart_30s.py --out /tmp/vidovo-demo` to build all 4 outputs (MP4, Resolve `.otio`, Premiere `.xml`, CapCut `draft_content.json`) in one step.
 > **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.13.0). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
 > **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML / Resolve `.drp` / Avid `.aaf` round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
 
