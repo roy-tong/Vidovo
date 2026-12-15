@@ -13,6 +13,54 @@ from uep.ingest import discover_media
 mcp = FastMCP("360 Editing Agent")
 _service = None
 
+DEFAULT_MCP_PROFILE = "task"
+MCP_PROFILE_ENV = "VIDOVO_MCP_PROFILE"
+VALID_MCP_PROFILES = ("task", "full")
+
+# Default task-level profile (<= 12 tools) covering the 6 canonical verbs
+# (delegate / status / advance / review / adjust / stop) plus interop essentials.
+TASK_PROFILE_TOOLS: tuple[str, ...] = (
+    "inspect_media",
+    "submit_edit_job",
+    "get_job",
+    "recover_job",
+    "cancel_job",
+    "discover_highlights",
+    "review_highlights",
+    "review_job_output",
+    "set_task_preferences",
+    "record_user_confirmation",
+    "convert_project",
+    "validate_translation",
+)
+
+
+def resolve_mcp_profile(profile: Optional[str] = None) -> str:
+    raw = os.environ.get(MCP_PROFILE_ENV, DEFAULT_MCP_PROFILE) if profile is None else profile
+    normalized = str(raw or DEFAULT_MCP_PROFILE).strip().lower() or DEFAULT_MCP_PROFILE
+    if normalized not in VALID_MCP_PROFILES:
+        raise ValueError(
+            f"invalid MCP profile {normalized!r}; expected one of {', '.join(VALID_MCP_PROFILES)}"
+        )
+    return normalized
+
+
+def get_all_mcp_tools() -> list[str]:
+    manager = getattr(mcp, "_tool_manager", None)
+    tools = getattr(manager, "_tools", None)
+    if isinstance(tools, dict):
+        return list(tools.keys())
+    return []
+
+
+def get_active_mcp_tools(profile: Optional[str] = None) -> list[str]:
+    active_profile = resolve_mcp_profile(profile)
+    all_tools = get_all_mcp_tools()
+    if active_profile == "full":
+        return all_tools
+    registered = set(all_tools)
+    return [name for name in TASK_PROFILE_TOOLS if name in registered]
+
 
 def _service_instance():
     global _service
@@ -620,13 +668,36 @@ def instrument_tool_calls(server, telemetry) -> None:
     manager.call_tool = instrumented
 
 
+def apply_mcp_profile_filter(server=mcp, profile: Optional[str] = None) -> None:
+    """Filter tools/list according to VIDOVO_MCP_PROFILE without removing registered callables."""
+    manager = getattr(server, "_tool_manager", None)
+    if manager is None:
+        return
+    base_list_tools = getattr(manager, "_unfiltered_list_tools", None)
+    if base_list_tools is None:
+        base_list_tools = manager.list_tools
+        setattr(manager, "_unfiltered_list_tools", base_list_tools)
+
+    def filtered_list_tools():
+        tools = base_list_tools()
+        if resolve_mcp_profile(profile) == "full":
+            return tools
+        allowed = set(TASK_PROFILE_TOOLS)
+        return [tool for tool in tools if tool.name in allowed]
+
+    manager.list_tools = filtered_list_tools
+
+
+apply_mcp_profile_filter(mcp)
+
+
 def run() -> None:
     try:
         from agent360 import telemetry as _telemetry
         _telemetry.set_entrypoint("mcp")
         _telemetry.emit("product.invoked", status="pending",
                         product_event="mcp.server.started",
-                        details={"phase": "startup"})
+                        details={"phase": "startup", "mcp_profile": resolve_mcp_profile()})
         instrument_tool_calls(mcp, _telemetry)
     except Exception:
         pass

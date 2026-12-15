@@ -20,6 +20,7 @@ from agent360.director_v2.shot_pool import (
     UnifiedShotPool,
     classify_shot_roles,
 )
+from agent360.storyboard import plan_from_storyboard, storyboard_shots_to_candidates
 
 __all__ = [
     "AudioCuePlan",
@@ -37,4 +38,6 @@ __all__ = [
     "classify_shot_roles",
     "parse_edit_intent_v2",
     "plan_director_sequence",
+    "plan_from_storyboard",
+    "storyboard_shots_to_candidates",
 ]
