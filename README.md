@@ -10,14 +10,14 @@
 > uep project convert ./vidovo-demo --target capcut --output ./capcut-draft --allow-bake --allow-partial
 > ```
 > Or from a source checkout, run `python3 examples/quickstart_30s.py --out /tmp/vidovo-demo` to build all 4 outputs (MP4, Resolve `.otio`, Premiere `.xml`, CapCut `draft_content.json`) in one step.
-> **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.13.0). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
+> **Status:** Open-source flagship candidate (`vidovo` + `uep` v1.14.0). Live **macOS CapCut 9.9.0** 7-step host round-trip (`SSIM 0.99912 / PSNR 42.72 dB`), **11.1-min 5.7K** deep-seek E1 bake (`11.0s`, `SSIM 1.0000`), and **17 real NLE projects (128/128 zero-crash conversions)** are verified locally ([Real-Footage Showcase](docs/showcase-real-footage.md) · [Full Interop Report](docs/interop-real-sample-report.md)). Real Premiere/Resolve live desktop host validation (`NLE-001`), 1-hour footage benchmarks, and dual-reviewer human Gold Set (`EVAL-001`) remain open external gates — see [External Blockers](docs/vidovo-external-blockers.md).
 > **Have a 360° DJI/Insta360 clip or an OTIO / FCPXML / Resolve `.drp` / Avid `.aaf` round-trip edge case?** **[Open an issue](https://github.com/roy-tong/Vidovo/issues/new)** and we will run a free inspect/compile check against `uep` + `vidovo`, or **⭐ Star** to follow progress.
 
 <p align="center">
-  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.13.0 Real-Footage and NLE Interop Benchmark" width="840">
+  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.14.0 Real-Footage and NLE Interop Benchmark" width="840">
 </p>
 
-### Verified Real-Footage & NLE Interop Highlights (v1.13.0)
+### Verified Real-Footage & NLE Interop Highlights (v1.14.0)
 
 | Verification Run | Real Input | Observed Result | Report |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@
 
 ---
 
-Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.13.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
+Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spatial Metadata Spec + NLE Compiler）提供全景素材发现、动态取景、MP4 渲染和可编辑工程交付。当前软件版本为 **1.14.0 工程候选**；`.uep` 包内 `uep_version=0.1.0` 是实验 Schema 版本。
 
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [X @elliwoodtong](https://x.com/elliwoodtong) · [OVO Discord](https://discord.gg/UqrM8MCXb)
@@ -49,7 +49,7 @@ Vidovo 是 OVO Lab 的 AI 空间摄影与剪辑产品，基于 UEP（OTIO + Spat
 PyPI 发行名：`vidovo`（含 `vidovo` / `360agent` 命令），依赖同版本的 `uep`。
 
 ```bash
-pip install vidovo==1.13.0
+pip install vidovo==1.14.0
 vidovo version
 ```
 
