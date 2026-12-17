@@ -45,225 +45,33 @@ from agent360.vlm_editorial import (
     yaw_pitch_deg_to_xyz,
 )
 from uep.audio import analyze_audio_file
+from uep.backends import ProcessCancelledError
 from uep.evaluation import temporal_iou
-from uep.ingest import SourceAsset
+from uep.ingest import SourceAsset, discover_single_source
 from uep.media import EquirectangularSphericalStream
 from uep.project import UEPProject, sha256_file
-from uep.raw_workflow import _render_gopro_sphere
+from uep.raw_workflow import _render_gopro_sphere, build_proxy_sphere
 from uep.validation import _path_from_uri
 from uep.vlm import CloudConsent, VLMTaskRouter
+from agent360.multi_angle_runtime import (
+    build_multi_angle_options_for_event,
+    preferred_viewpoint_for_intent,
+    preferred_viewpoint_from_shot_design,
+    render_multi_angle_previews,
+)
 
 
-def _asset_key(asset_id: str, index: int) -> str:
-    normalized = re.sub(r"[^a-z0-9_-]+", "_", asset_id.casefold()).strip("_")
-    return f"{normalized or 'asset'}_{index + 1:03d}"
-
-
-def _critic_reports(render_result: dict) -> list[dict]:
-    reports = []
-    for shot in render_result["shots"]:
-        plan_dict = shot.get("plan")
-        if plan_dict:
-            reports.append(
-                evaluate_post_render_shot_critic(
-                    ShotPlanV2.model_validate(plan_dict),
-                    shot.get("quality") or {},
-                )
-            )
-    return reports
-
-
-def _build_highlight_document(*, graph, pool: dict, intent):
-    goal_categories = [
-        category_for_event_type(event_type)
-        for event_type in intent.requested_events
-    ]
-    goal_categories = [item for item in goal_categories if item in HIGHLIGHT_CATEGORIES]
-    dimensions = pool.get("source_dimensions")
-    return build_highlight_document(
-        graph,
-        signals_from_pool(pool),
-        source_duration_ns=pool.get("source_duration_ns"),
-        source_dimensions=tuple(dimensions) if dimensions else None,
-        aspect_ratio=intent.aspect_ratio,
-        scene_profile=intent.scene,
-        goal_categories=tuple(goal_categories),
-        edit_goal=intent.edit_goal,
-        target_duration_ns=intent.target_duration_ns,
-    )
-
-
-def _select_from_highlight(pool: dict, document, *, min_iou: float = 0.30) -> dict:
-    """Select candidate-pool entries that match human/reviewed highlight events.
-
-    The highlight document selects events; the edit pipeline still owns the
-    deterministic ShotPlan/render path. This keeps one render source while
-    letting Discovery drive what is worth rendering.
-    """
-    events = {event.event_id: event for event in document.events}
-    selected: list[dict] = []
-    seen: set[str] = set()
-    unmatched: list[str] = []
-    for highlight in document.highlights:
-        if highlight.selection != "selected":
-            continue
-        event = events.get(highlight.event_id)
-        if event is None:
-            unmatched.append(highlight.highlight_id)
-            continue
-        best = None
-        best_iou = 0.0
-        for candidate in pool.get("candidates", []):
-            candidate_range = candidate.get("source_range_ns")
-            if not candidate_range or len(candidate_range) != 2:
-                continue
-            iou = temporal_iou(event.source_range_ns, tuple(candidate_range))
-            if iou > best_iou:
-                best_iou = iou
-                best = candidate
-        if best is None or best_iou < min_iou:
-            unmatched.append(highlight.highlight_id)
-            continue
-        candidate_id = str(best.get("candidate_id") or best.get("local_candidate_id") or "")
-        if candidate_id and candidate_id in seen:
-            continue
-        if candidate_id:
-            seen.add(candidate_id)
-        selected.append(best)
-    updated = deepcopy(pool)
-    updated["selected_highlights"] = selected
-    updated["selection_status"] = "INFERRED"
-    updated["selection_receipt"] = {
-        "source": "highlight_plan",
-        "document_id": document.document_id,
-        "selected": len(selected),
-        "selected_highlights": [item.highlight_id for item in document.highlights if item.selection == "selected"],
-        "rejected_highlights": [item.highlight_id for item in document.highlights if item.selection == "rejected"],
-        "unmatched_highlights": unmatched,
-        "minimum_time_iou": min_iou,
-    }
-    return updated
-
-
-def _highlight_writeback_receipt(document, pool: dict) -> dict:
-    """Record what a review document changed in the render selection.
-
-    The receipt is a writeback record, not a render or quality claim. A local
-    rerun still goes through the normal edit pipeline or ``repair-shots``.
-    """
-    receipt = dict(pool.get("selection_receipt") or {})
-    return {
-        "schema": "org.ovolab.vidovo.highlight-writeback/1",
-        "document_id": document.document_id,
-        "asset_id": document.asset_id,
-        "selected_highlights": list(receipt.get("selected_highlights") or []),
-        "rejected_highlights": list(receipt.get("rejected_highlights") or []),
-        "unmatched_highlights": list(receipt.get("unmatched_highlights") or []),
-        "applied_candidate_count": len(pool.get("selected_highlights") or []),
-        "render_required": True,
-        "note": "Selection writeback only; render and editorial acceptance are separate.",
-    }
-
-
-def _highlight_metrics(document) -> dict:
-    selected_highlights = [item for item in document.highlights if item.selection == "selected"]
-    selected_shots = [item for item in document.shots if item.status == "SELECTED"]
-    return {
-        "schema": "org.ovolab.vidovo.highlight-metrics/1",
-        "document_id": document.document_id,
-        "asset_id": document.asset_id,
-        "status": document.status,
-        "event_count": len(document.events),
-        "highlight_count": len(document.highlights),
-        "selected_highlight_count": len(selected_highlights),
-        "shot_count": len(document.shots),
-        "selected_shot_count": len(selected_shots),
-        "critic_status": document.critic.status,
-        "unresolved_shot_ids": list(document.critic.unresolved_shot_ids),
-        "evaluation": {
-            "event_recall_at_k": None,
-            "selected_precision_at_k": None,
-            "event_temporal_iou": None,
-            "mos": None,
-            "status": "UNVERIFIED",
-            "reason": "requires a real two-reviewer Gold Set and blind MOS",
-        },
-        "real_gold_set": "UNCHECKED",
-        "editorial_acceptance": "UNCHECKED",
-    }
-
-
-def _highlight_plan_artifact(*, graph, pool: dict, intent, workspace_asset: Path, key: str, project, document=None) -> ArtifactRef:
-    """Build the optional panoramic highlight plan and attach it to the edit job.
-
-    A planning-only failure must not fail the edit/render job; it is recorded as a
-    FAILED artifact with a visible reason and can be retried independently.
-    """
-    path = workspace_asset / "highlight_plan.json"
-    try:
-        if document is None:
-            document = _build_highlight_document(graph=graph, pool=pool, intent=intent)
-        path.write_text(document.model_dump_json(by_alias=True, indent=2) + "\n", encoding="utf-8")
-        project.save_extension(NAMESPACE, f"highlight_plan_{key}", document.model_dump(mode="json", by_alias=True))
-        return ArtifactRef(
-            artifact_id=f"{key}_highlight_plan",
-            kind="highlight_plan",
-            uri=str(path),
-            status="AVAILABLE",
-            metadata={
-                "status": document.status,
-                "events": str(len(document.events)),
-                "shots": str(len(document.shots)),
-            },
-        )
-    except Exception as exc:  # noqa: BLE001 - optional planning artifact must not fail edit
-        reason = f"{type(exc).__name__}: {exc}"[:300]
-        append_failure_receipt(
-            workspace_asset / "failure_receipts.jsonl",
-            stage="HIGHLIGHT_PLAN",
-            code="PLAN_FAILED",
-            message=reason,
-            refs=[key],
-        )
-        return ArtifactRef(
-            artifact_id=f"{key}_highlight_plan",
-            kind="highlight_plan",
-            status="FAILED",
-            metadata={"reason": reason},
-        )
-
-
-def _allowed_camera_action(intent, candidate: dict, editorial, target_subject: str) -> str:
-    if intent.camera_action_pinned:
-        return intent.camera_action
-    override = candidate.get("director_action_override")
-    action = override or (
-        preferred_motion(editorial["scene"], target_subject) if editorial else intent.camera_action
-    )
-    if action in intent.camera_action_exclusions:
-        action = next(
-            (value for value in CAMERA_ACTIONS if value not in intent.camera_action_exclusions),
-            "Static",
-        )
-    return action
-
-
-def _target_for_candidate(graph, candidate: dict) -> str:
-    start_ns, end_ns = candidate.get("planned_source_range_ns", candidate["source_range_ns"])
-    overlaps = []
-    editorial = candidate.get("editorial")
-    declared_subjects = editorial["subject_ids"] if editorial else []
-    for obj in graph.objects:
-        if declared_subjects and obj.object_id not in declared_subjects:
-            continue
-        count = sum(
-            start_ns <= observation.media_time_ns < end_ns
-            for track in obj.tracks
-            for observation in track.observations
-        )
-        if count:
-            overlaps.append((-count, obj.object_id))
-    return min(overlaps)[1] if overlaps else "scene_anchor"
+from agent360.edit_pipeline_highlight import (
+    _allowed_camera_action,
+    _asset_key,
+    _build_highlight_document,
+    _critic_reports,
+    _highlight_metrics,
+    _highlight_plan_artifact,
+    _highlight_writeback_receipt,
+    _select_from_highlight,
+    _target_for_candidate,
+)
 
 
 def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -> dict:
@@ -295,16 +103,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     receipts = []
     source = Path(job.source_directory).resolve()
     if source.is_file():
-        suffix = source.suffix.casefold()
-        if suffix not in (".mp4", ".mov", ".360"):
-            raise ValueError("a single-file edit input must be an equirectangular MP4, MOV, or GoPro .360")
-        assets = [SourceAsset(
-            asset_id=source.stem,
-            brand="gopro" if suffix == ".360" else "generic",
-            source_format=suffix[1:],
-            source_uris=[source.as_uri()],
-            size_bytes=source.stat().st_size,
-        )]
+        assets = [discover_single_source(source)]
     else:
         from agent360.pipeline_router import is_equirectangular_video
 
@@ -348,24 +147,58 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     checked_report("ANALYZE", 0.15)
     for index, asset in enumerate(assets):
         if cancelled():
-            return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
+            return {"status": "CANCELLED", "artifacts": artifacts, "receipt_refs": receipts}
         key = _asset_key(asset.asset_id, index)
         workspace_asset = workspace / "assets" / key
         workspace_asset.mkdir(parents=True, exist_ok=True)
-        if asset.brand == "gopro":
-            spherical = workspace_asset / f"{asset.asset_id}_erp.mp4"
-            _render_gopro_sphere(Path(asset.source_uris[0].removeprefix("file://")), spherical)
-        elif source.is_file() or asset.brand == "generic":
-            spherical = source if source.is_file() else _path_from_uri(asset.source_uris[0])
-        else:
-            raw_receipt = legacy_executor.process_raw_asset(
-                asset,
-                workspace_asset,
-                frame_count=None,
-                render_diagnostic=False,
-            )
-            receipts.append(str(workspace_asset / "workflow-receipt.json"))
-            spherical = Path(raw_receipt["sphere"])
+        proxy_first = str(job.preferences.get("proxy_first", "")).strip().lower() in ("1", "true", "yes")
+        try:
+            if asset.brand == "gopro":
+                spherical = workspace_asset / f"{asset.asset_id}_erp.mp4"
+                _render_gopro_sphere(
+                    Path(asset.source_uris[0].removeprefix("file://")),
+                    spherical,
+                    cancelled=cancelled,
+                )
+            elif asset.brand == "generic":
+                spherical = source if source.is_file() else _path_from_uri(asset.source_uris[0])
+            elif proxy_first:
+                proxy_receipt = build_proxy_sphere(
+                    asset,
+                    workspace_asset / "proxy",
+                    proxy_fps=float(job.preferences.get("proxy_fps", 2.0) or 2.0),
+                    width=int(job.preferences.get("proxy_width", 1440) or 1440),
+                    cancelled=cancelled,
+                )
+                receipt_path = workspace_asset / "proxy-receipt.json"
+                receipt_path.write_text(json.dumps(proxy_receipt, indent=2) + "\n", encoding="utf-8")
+                receipts.append(str(receipt_path))
+                spherical = Path(proxy_receipt["proxy_sphere"])
+            else:
+                import inspect as _inspect
+
+                _proc_fn = legacy_executor.process_raw_asset
+                _proc_kwargs: dict = {
+                    "frame_count": None,
+                    "render_diagnostic": False,
+                }
+                try:
+                    _sig = _inspect.signature(_proc_fn)
+                    if "cancelled" in _sig.parameters or any(
+                        p.kind == _inspect.Parameter.VAR_KEYWORD for p in _sig.parameters.values()
+                    ):
+                        _proc_kwargs["cancelled"] = cancelled
+                except (TypeError, ValueError):
+                    pass
+                raw_receipt = _proc_fn(
+                    asset,
+                    workspace_asset,
+                    **_proc_kwargs,
+                )
+                receipts.append(str(workspace_asset / "workflow-receipt.json"))
+                spherical = Path(raw_receipt["sphere"])
+        except ProcessCancelledError:
+            return {"status": "CANCELLED", "artifacts": artifacts, "receipt_refs": receipts}
         sphere_sha256 = sha256_file(spherical)
         asset_evidence = evidence_assets.get(asset.asset_id)
         if asset_evidence and asset_evidence.sphere_sha256 != sphere_sha256:
@@ -378,11 +211,11 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             cancelled=cancelled,
         )
         if analysis["status"] != "DELIVERED":
-            return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
+            return {"status": "CANCELLED" if cancelled() else "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
         checked_report("DISCOVER", 0.4)
         pool = analysis["pool"]
         motion = []
-        if not source.is_file() and asset.brand in ("dji", "insta360"):
+        if asset.brand in ("dji", "insta360"):
             sensors = legacy_executor._sensors_for_asset(asset, workspace_asset)
             motion = legacy_executor.motion_candidates(sensors)
             if horizon_lock and getattr(sensors, "status", None) == "AVAILABLE":
@@ -548,14 +381,45 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 update={"target_duration_ns": remaining_target_ns}
             )
             highlight_document = None
+            preferred_shots_map: dict[str, str] = {}
+            raw_pref_shots = job.preferences.get("preferred_shots")
+            if isinstance(raw_pref_shots, dict):
+                preferred_shots_map.update(
+                    {str(k): str(v) for k, v in raw_pref_shots.items() if k and v}
+                )
+            elif isinstance(raw_pref_shots, str) and raw_pref_shots.strip():
+                try:
+                    parsed_ps = json.loads(raw_pref_shots)
+                    if isinstance(parsed_ps, dict):
+                        preferred_shots_map.update(
+                            {str(k): str(v) for k, v in parsed_ps.items() if k and v}
+                        )
+                except json.JSONDecodeError:
+                    pass
             review_document_path = str(job.preferences.get("highlight_document", "") or "").strip()
             if review_document_path:
                 try:
+                    doc_path = Path(review_document_path)
                     candidate_document = HighlightDocument.model_validate_json(
-                        Path(review_document_path).read_text(encoding="utf-8")
+                        doc_path.read_text(encoding="utf-8")
                     )
                     if candidate_document.asset_id == asset.asset_id:
                         highlight_document = candidate_document
+                        # Also load sibling .review.json saved by Web UI / business_api for preferred_shots.
+                        sibling_candidates = [
+                            doc_path.with_suffix(".review.json"),
+                            doc_path.with_name(doc_path.name.replace(".reviewed.json", ".review.json")),
+                            doc_path.with_suffix(doc_path.suffix + ".review.json"),
+                        ]
+                        for sib in sibling_candidates:
+                            if sib.is_file() and sib != doc_path:
+                                try:
+                                    rev_data = json.loads(sib.read_text(encoding="utf-8"))
+                                    if isinstance(rev_data, dict) and isinstance(rev_data.get("preferred_shots"), dict):
+                                        for k, v in rev_data["preferred_shots"].items():
+                                            preferred_shots_map.setdefault(str(k), str(v))
+                                except (OSError, json.JSONDecodeError):
+                                    pass
                 except (OSError, ValueError) as exc:
                     reason = f"highlight_document_unreadable: {type(exc).__name__}: {exc}"[:300]
                     pool.setdefault("selection_warnings", []).append(reason)
@@ -572,7 +436,9 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 except Exception:
                     highlight_document = None
             if highlight_document is not None and highlight_document.highlights:
-                pool = _select_from_highlight(pool, highlight_document)
+                pool = _select_from_highlight(
+                    pool, highlight_document, preferred_shots=preferred_shots_map
+                )
             else:
                 pool = legacy_executor.select_highlights(pool, asset_intent, graph)
             highlight_documents_by_key[key] = highlight_document
@@ -649,6 +515,32 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 and item.plan.camera_action not in intent.camera_action_exclusions
                 and (item.plan.camera_action == camera_action or (editorial and not intent.camera_action_pinned))
             ), None)
+            effective_pv = candidate.get("preferred_viewpoint") or preferred_viewpoint_for_intent(
+                intent,
+                graph,
+                target_subject,
+                planned_range or tuple(candidate["source_range_ns"]),
+            )
+            if effective_pv is not None and chosen is None and generated:
+                chosen = generated[0]
+            if effective_pv is not None and chosen is not None:
+                from agent360.spatial.planning import compile_camera_trajectory
+
+                updated_plan = chosen.plan.model_copy(
+                    update={
+                        "preferred_viewpoint": effective_pv,
+                        "status": "HUMAN_VERIFIED" if candidate.get("preferred_viewpoint") else chosen.plan.status,
+                    }
+                )
+                compile_camera_trajectory(updated_plan, graph)
+                updated_chosen = chosen.model_copy(
+                    update={
+                        "plan": updated_plan,
+                        "constraint_status": updated_plan.constraint_status,
+                    }
+                )
+                generated = [updated_chosen if item is chosen else item for item in generated]
+                chosen = updated_chosen
             if chosen is None and exclusion_reason is None:
                 exclusion_reason = "NO_ELIGIBLE_SHOT_PLAN"
             aligned_duration_ns = None
@@ -758,17 +650,65 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 ),
             ]
         )
-        artifacts.append(
-            _highlight_plan_artifact(
-                graph=graph,
-                pool=pool,
-                intent=intent,
-                workspace_asset=workspace_asset,
-                key=key,
-                project=project,
-                document=highlight_documents_by_key.get(key),
-            )
+        hl_artifact = _highlight_plan_artifact(
+            graph=graph,
+            pool=pool,
+            intent=intent,
+            workspace_asset=workspace_asset,
+            key=key,
+            project=project,
+            document=highlight_documents_by_key.get(key),
         )
+        artifacts.append(hl_artifact)
+        # Generate multi-angle catalog (4 distinct viewpoints per highlight event) for interactive switching.
+        try:
+            hl_doc_for_angles = highlight_documents_by_key.get(key)
+            if hl_doc_for_angles is None and hl_artifact.status == "AVAILABLE" and hl_artifact.uri:
+                hl_doc_for_angles = HighlightDocument.model_validate_json(
+                    Path(hl_artifact.uri).read_text(encoding="utf-8")
+                )
+            if hl_doc_for_angles is not None and hl_doc_for_angles.events:
+                render_angle_previews = str(
+                    job.preferences.get("multi_angle_previews", "")
+                ).strip().lower() in ("1", "true", "yes")
+                angle_catalog: dict[str, list[dict]] = {}
+                for ev in hl_doc_for_angles.events:
+                    ev_shots = [s for s in hl_doc_for_angles.shots if s.event_id == ev.event_id]
+                    base_yaw = float(ev_shots[0].viewpoint.yaw_deg) if ev_shots else 0.0
+                    base_pitch = float(ev_shots[0].viewpoint.pitch_deg) if ev_shots else 0.0
+                    opts = build_multi_angle_options_for_event(
+                        event_id=ev.event_id,
+                        source_range_ns=ev.source_range_ns,
+                        base_yaw_deg=base_yaw,
+                        base_pitch_deg=base_pitch,
+                        existing_shots=ev_shots,
+                    )
+                    if render_angle_previews:
+                        opts = render_multi_angle_previews(
+                            spherical_path=spherical,
+                            asset_id=asset.asset_id,
+                            event_id=ev.event_id,
+                            source_range_ns=ev.source_range_ns,
+                            options=opts,
+                            output_dir=workspace_asset / "angle_previews" / ev.event_id,
+                            aspect_ratio=intent.aspect_ratio,
+                            cancelled=cancelled,
+                        )
+                    angle_catalog[ev.event_id] = opts
+                catalog_payload = {
+                    "asset_id": asset.asset_id,
+                    "spherical_source": str(spherical.resolve()),
+                    "aspect_ratio": intent.aspect_ratio,
+                    "events": angle_catalog,
+                }
+                catalog_path = workspace_asset / "multi_angle_options.json"
+                catalog_path.write_text(
+                    json.dumps(catalog_payload, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                job.stage_refs["multi_angle_options"] = str(catalog_path)
+        except Exception:
+            pass
         failure_path = workspace_asset / "failure_receipts.jsonl"
         if failure_path.is_file():
             artifacts.append(
@@ -852,6 +792,17 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             project.save_extension(NAMESPACE, document_id, document)
 
     save_plan_documents()
+    estimated_usable_ns = sum(
+        int(item["plan"]["source_range_ns"][1]) - int(item["plan"]["source_range_ns"][0])
+        for item in all_plan_candidates
+        if item.get("selected")
+    )
+    job.stage_refs["estimated_usable_duration_s"] = f"{estimated_usable_ns / 1_000_000_000:.2f}"
+    if intent.target_duration_ns is not None and estimated_usable_ns < intent.target_duration_ns:
+        job.stage_refs["duration_gap_warning"] = (
+            f"Estimated usable duration {estimated_usable_ns / 1e9:.2f}s is shorter than "
+            f"target {intent.target_duration_ns / 1e9:.2f}s; no shots will be repeated."
+        )
     job.stage_refs["sequence_plan"] = str(
         project.path / "extensions" / NAMESPACE / "sequence_plan.json"
     )
@@ -871,6 +822,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     critic_reports = _critic_reports(render_result)
     rework_receipts = []
     roll_receipts = []
+    previous_roll_by_shot: dict[str, tuple[float, float]] = {}
     quality_by_shot = {
         shot["shot_id"]: shot.get("quality") or {} for shot in render_result["shots"]
     }
@@ -891,14 +843,17 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             ).get("visual_horizon") or {}
             confidence = float(horizon.get("confidence") or 0.0)
             tilt = float(horizon.get("worst_tilt_deg") or 0.0)
-            if confidence >= 0.45 and abs(tilt) >= 7.0:
+            # Only apply automatic visual roll correction when confidence is strong and tilt is plausible (<= 55 deg).
+            if confidence >= 0.55 and 7.0 <= abs(tilt) <= 55.0:
                 current = float(failed["plan"].get("camera_roll_deg") or 0.0)
-                corrected = max(-90.0, min(90.0, current - tilt))
+                corrected = max(-45.0, min(45.0, current - tilt))
+                previous_roll_by_shot[failed_id] = (current, abs(tilt))
                 failed["plan"]["camera_roll_deg"] = corrected
                 roll_receipts.append(
                     {
                         "shot_id": failed_id,
                         "rework_route": "ROLL_CORRECTION",
+                        "before_tilt_deg": tilt,
                         "tilt_deg": tilt,
                         "confidence": confidence,
                         "camera_roll_deg": corrected,
@@ -963,6 +918,34 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             workspace / "renders",
             **render_kwargs,
         )
+        # Verify heuristic roll corrections actually improved tilt; revert any shot that did not improve.
+        if previous_roll_by_shot:
+            new_quality_by_shot = {
+                shot["shot_id"]: shot.get("quality") or {} for shot in render_result["shots"]
+            }
+            reverted_any = False
+            for receipt in roll_receipts:
+                sid = receipt["shot_id"]
+                if sid not in previous_roll_by_shot:
+                    continue
+                prev_roll, before_abs_tilt = previous_roll_by_shot[sid]
+                after_h = ((new_quality_by_shot.get(sid) or {}).get("perceptual") or {}).get("visual_horizon") or {}
+                after_abs_tilt = abs(float(after_h.get("worst_tilt_deg") or 0.0))
+                receipt["after_tilt_deg"] = float(after_h.get("worst_tilt_deg") or 0.0)
+                if after_abs_tilt >= before_abs_tilt - 2.0:
+                    planned_by_id[sid]["plan"]["camera_roll_deg"] = prev_roll
+                    receipt["reverted"] = True
+                    receipt["camera_roll_deg"] = prev_roll
+                    reverted_any = True
+                else:
+                    receipt["reverted"] = False
+            if reverted_any:
+                save_plan_documents()
+                render_result = render_selected_project_shots(
+                    project,
+                    workspace / "renders",
+                    **render_kwargs,
+                )
         critic_reports = _critic_reports(render_result)
     all_rework_receipts = [*roll_receipts, *rework_receipts]
     unresolved_shot_ids = [
@@ -1002,6 +985,22 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             uri=str(trace_path),
             status="AVAILABLE",
         )
+    )
+    from agent360.director_v2.production_bridge import audit_rendered_shots_with_director
+
+    director_audit = audit_rendered_shots_with_director(
+        render_result["shots"],
+        job=job,
+        renders_dir=workspace / "renders",
+    )
+    render_result["rhythm_sound_plan"] = director_audit["rhythm_sound_plan"]
+    render_result["film_critic"] = director_audit["film_critic"]
+    render_result["pixel_verification"] = director_audit["pixel_verification"]
+    render_result["color_match_plan"] = director_audit["color_match_plan"]
+    project.save_extension(
+        NAMESPACE,
+        "film_critic",
+        director_audit["film_critic"].model_dump(mode="json", by_alias=True),
     )
     result = legacy_executor.finalize_delivery(
         job,

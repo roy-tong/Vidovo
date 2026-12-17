@@ -145,6 +145,9 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
         )
 
     ranked = sorted(selected_pool["candidates"], key=rank)
+    has_exact_event_match = any(
+        bool((c.get("editorial") or {}).get("matches_requested_event")) for c in ranked
+    )
     highlights = []
     duration_exclusions = []
     selected_duration_ns = 0
@@ -163,8 +166,12 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
             if editorial["renderability"] == "UNUSABLE":
                 editorial_exclusions[candidate["candidate_id"]] = "UNUSABLE"
                 continue
+            require_event_match = bool(
+                intent.requested_events
+                and (editorial.get("source_kind") == "HUMAN" or has_exact_event_match)
+            )
             if not editorial["matches_requested_scene"] or (
-                intent.requested_events and not editorial["matches_requested_event"]
+                require_event_match and not editorial["matches_requested_event"]
             ):
                 editorial_exclusions[candidate["candidate_id"]] = "OUT_OF_SCOPE"
                 continue

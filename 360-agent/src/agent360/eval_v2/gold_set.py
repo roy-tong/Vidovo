@@ -134,6 +134,9 @@ def compute_inter_rater_agreement(
     used_b: set[int] = set()
     matched_pairs: list[dict[str, Any]] = []
     confusion = {"keep_keep": 0, "keep_reject": 0, "reject_keep": 0, "reject_reject": 0}
+    matched_confusion = {"keep_keep": 0, "keep_reject": 0, "reject_keep": 0, "reject_reject": 0}
+    start_deltas_ms: list[float] = []
+    end_deltas_ms: list[float] = []
     for iou, ia, ib in candidate_pairs:
         if ia in used_a or ib in used_b:
             continue
@@ -141,10 +144,17 @@ def compute_inter_rater_agreement(
         used_b.add(ib)
         sa, sb = segs_a[ia], segs_b[ib]
         confusion[f"{sa.decision}_{sb.decision}"] += 1
+        matched_confusion[f"{sa.decision}_{sb.decision}"] += 1
+        start_delta = round(abs(sa.start_ns - sb.start_ns) / 1_000_000.0, 2)
+        end_delta = round(abs(sa.end_ns - sb.end_ns) / 1_000_000.0, 2)
+        start_deltas_ms.append(start_delta)
+        end_deltas_ms.append(end_delta)
         matched_pairs.append({
             "a_segment_id": sa.segment_id,
             "b_segment_id": sb.segment_id,
             "temporal_iou": round(iou, 4),
+            "start_delta_ms": start_delta,
+            "end_delta_ms": end_delta,
             "decision_a": sa.decision,
             "decision_b": sb.decision,
             "decision_match": sa.decision == sb.decision,
@@ -155,31 +165,48 @@ def compute_inter_rater_agreement(
     confusion["keep_reject"] += sum(1 for seg in unmatched_a if seg.decision == "keep")
     confusion["reject_keep"] += sum(1 for seg in unmatched_b if seg.decision == "keep")
 
-    total = sum(confusion.values())
-    if total > 0:
-        p_o = (confusion["keep_keep"] + confusion["reject_reject"]) / total
-        a_keep = (confusion["keep_keep"] + confusion["keep_reject"]) / total
-        b_keep = (confusion["keep_keep"] + confusion["reject_keep"]) / total
-        p_e = a_keep * b_keep + (1.0 - a_keep) * (1.0 - b_keep)
-        kappa = (1.0 if abs(p_o - 1.0) < 1e-12 else 0.0) if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
-    else:
-        p_o, kappa = 0.0, 0.0
+    def _kappa_from(conf: dict[str, int]) -> tuple[float, float]:
+        tot = sum(conf.values())
+        if tot <= 0:
+            return 0.0, 0.0
+        po = (conf["keep_keep"] + conf["reject_reject"]) / tot
+        ak = (conf["keep_keep"] + conf["keep_reject"]) / tot
+        bk = (conf["keep_keep"] + conf["reject_keep"]) / tot
+        pe = ak * bk + (1.0 - ak) * (1.0 - bk)
+        kap = (1.0 if abs(po - 1.0) < 1e-12 else 0.0) if abs(1.0 - pe) < 1e-12 else (po - pe) / (1.0 - pe)
+        return po, max(-1.0, min(1.0, kap))
+
+    p_o, kappa = _kappa_from(confusion)
+    _, matched_only_kappa = _kappa_from(matched_confusion)
 
     denom = len(segs_a) + len(segs_b)
     temporal_f1 = (2.0 * len(matched_pairs) / denom) if denom > 0 else 0.0
     mean_iou = sum(m["temporal_iou"] for m in matched_pairs) / len(matched_pairs) if matched_pairs else 0.0
+    omission_rate_a = round(len(unmatched_b) / len(segs_b), 4) if segs_b else 0.0
+    omission_rate_b = round(len(unmatched_a) / len(segs_a), 4) if segs_a else 0.0
+    boundary_disagreement = {
+        "mean_start_delta_ms": round(sum(start_deltas_ms) / len(start_deltas_ms), 2) if start_deltas_ms else None,
+        "mean_end_delta_ms": round(sum(end_deltas_ms) / len(end_deltas_ms), 2) if end_deltas_ms else None,
+        "max_boundary_delta_ms": round(max(start_deltas_ms + end_deltas_ms), 2) if (start_deltas_ms or end_deltas_ms) else None,
+    }
     return {
         "iou_threshold": iou_threshold,
         "rater_a_count": len(segs_a),
         "rater_b_count": len(segs_b),
         "matched_count": len(matched_pairs),
+        "unmatched_a_count": len(unmatched_a),
+        "unmatched_b_count": len(unmatched_b),
+        "omission_rate_a": omission_rate_a,
+        "omission_rate_b": omission_rate_b,
         "matched_pairs": matched_pairs,
         "unmatched_a_ids": [seg.segment_id for seg in unmatched_a],
         "unmatched_b_ids": [seg.segment_id for seg in unmatched_b],
         "mean_temporal_iou": round(mean_iou, 4),
         "temporal_f1": round(temporal_f1, 4),
+        "boundary_disagreement": boundary_disagreement,
         "decision_agreement_rate": round(p_o, 4),
-        "cohens_kappa": round(max(-1.0, min(1.0, kappa)), 4),
+        "matched_only_kappa": round(matched_only_kappa, 4),
+        "cohens_kappa": round(kappa, 4),
         "confusion_matrix": confusion,
     }
 

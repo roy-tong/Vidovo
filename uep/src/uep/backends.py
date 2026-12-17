@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
+import threading
+import time
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional, Set
 
 import imageio_ffmpeg
 
@@ -13,6 +16,135 @@ from uep.project import sha256_file
 
 class BackendUnavailable(RuntimeError):
     pass
+
+
+class ProcessCancelledError(RuntimeError):
+    """Raised when an external backend or render subprocess is cancelled."""
+
+
+_ACTIVE_PROCESSES_LOCK = threading.Lock()
+_ACTIVE_PROCESSES: Set[subprocess.Popen] = set()
+
+
+def _terminate_process_group(proc: subprocess.Popen, grace_seconds: float = 1.5) -> None:
+    """Terminate a child process and its entire process group, ensuring it exits before returning."""
+    if proc.poll() is not None:
+        return
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGTERM)
+        else:
+            proc.terminate()
+    except ProcessLookupError:
+        pass
+    except OSError:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    deadline = time.monotonic() + grace_seconds
+    while proc.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if proc.poll() is None:
+        try:
+            if os.name == "posix":
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except ProcessLookupError:
+            pass
+        except OSError:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def terminate_active_backend_processes() -> int:
+    """Immediately terminate all currently tracked backend subprocess groups."""
+    with _ACTIVE_PROCESSES_LOCK:
+        procs = list(_ACTIVE_PROCESSES)
+    terminated = 0
+    for proc in procs:
+        if proc.poll() is None:
+            _terminate_process_group(proc)
+            terminated += 1
+    return terminated
+
+
+def run_cancellable(
+    command: List[str],
+    *,
+    timeout: Optional[float] = 300,
+    env: Optional[dict] = None,
+    cancelled: Optional[Callable[[], bool]] = None,
+    capture_output: bool = True,
+    check: bool = True,
+    poll_interval: float = 0.05,
+) -> subprocess.CompletedProcess:
+    """Run an external command in its own process group and terminate the group on cancel/timeout."""
+    if cancelled is not None and cancelled():
+        raise ProcessCancelledError(f"command cancelled before start: {' '.join(command)}")
+    popen_kwargs: dict = {
+        "env": env,
+        "text": True,
+        "start_new_session": (os.name == "posix"),
+    }
+    if capture_output:
+        popen_kwargs["stdout"] = subprocess.PIPE
+        popen_kwargs["stderr"] = subprocess.PIPE
+    proc = subprocess.Popen(command, **popen_kwargs)
+    with _ACTIVE_PROCESSES_LOCK:
+        _ACTIVE_PROCESSES.add(proc)
+    stdout_chunks: list[str] = []
+    stderr_chunks: list[str] = []
+
+    def _drain(stream, bucket: list[str]) -> None:
+        if stream is None:
+            return
+        try:
+            bucket.append(stream.read())
+        except Exception:
+            pass
+
+    readers: list[threading.Thread] = []
+    if capture_output:
+        for stream, bucket in ((proc.stdout, stdout_chunks), (proc.stderr, stderr_chunks)):
+            thread = threading.Thread(target=_drain, args=(stream, bucket), daemon=True)
+            thread.start()
+            readers.append(thread)
+
+    started = time.monotonic()
+    try:
+        while proc.poll() is None:
+            if cancelled is not None and cancelled():
+                _terminate_process_group(proc)
+                raise ProcessCancelledError(f"command cancelled: {' '.join(command)}")
+            if timeout is not None and (time.monotonic() - started) > timeout:
+                _terminate_process_group(proc)
+                raise subprocess.TimeoutExpired(command, timeout)
+            time.sleep(poll_interval)
+        returncode = proc.wait()
+    finally:
+        if proc.poll() is None:
+            _terminate_process_group(proc)
+        for thread in readers:
+            thread.join(timeout=2.0)
+        with _ACTIVE_PROCESSES_LOCK:
+            _ACTIVE_PROCESSES.discard(proc)
+
+    stdout = "".join(stdout_chunks)
+    stderr = "".join(stderr_chunks)
+    completed = subprocess.CompletedProcess(command, returncode, stdout=stdout, stderr=stderr)
+    if check and returncode != 0:
+        raise RuntimeError(
+            f"backend command failed ({returncode}): {' '.join(command)}\n{stderr.strip()}"
+        )
+    return completed
 
 
 def _workspace_root() -> Path:
@@ -77,14 +209,12 @@ def osvtool_executable() -> Path:
 
 
 def _run(
-    command: List[str], timeout: int = 300, env: Optional[dict] = None
+    command: List[str],
+    timeout: int = 300,
+    env: Optional[dict] = None,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> subprocess.CompletedProcess:
-    result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=env)
-    if result.returncode:
-        raise RuntimeError(
-            f"backend command failed ({result.returncode}): {' '.join(command)}\n{result.stderr.strip()}"
-        )
-    return result
+    return run_cancellable(command, timeout=timeout, env=env, cancelled=cancelled, capture_output=True, check=True)
 
 
 def _ffmpeg_environment() -> dict:
@@ -99,14 +229,22 @@ def _ffmpeg_environment() -> dict:
     return env
 
 
-def probe_insv_studio(source_path: Path, raw_meta: bool = False) -> dict:
+def probe_insv_studio(
+    source_path: Path,
+    raw_meta: bool = False,
+    cancelled: Optional[Callable[[], bool]] = None,
+) -> dict:
     source_path = source_path.resolve()
     executable = insv_studio_executable()
     command = [str(executable), "inspect"]
     if raw_meta:
         command.append("--raw-meta")
     command.append(str(source_path))
-    result = _run(command, timeout=180)
+    result = (
+        _run(command, timeout=180, cancelled=cancelled)
+        if cancelled is not None
+        else _run(command, timeout=180)
+    )
     return {
         "schema": "uep.raw-import-receipt/1",
         "backend": "insv-studio",
@@ -125,23 +263,25 @@ def render_insv_sphere_frame(
     output_path: Path,
     time_seconds: float,
     width: int,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> dict:
     executable = insv_studio_executable()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    result = _run(
-        [
-            str(executable),
-            "stitch",
-            str(source_path.resolve()),
-            "--time",
-            f"{time_seconds:.9f}",
-            "--width",
-            str(width),
-            "--out",
-            str(output_path),
-        ],
-        timeout=300,
-        env=_ffmpeg_environment(),
+    stitch_cmd = [
+        str(executable),
+        "stitch",
+        str(source_path.resolve()),
+        "--time",
+        f"{time_seconds:.9f}",
+        "--width",
+        str(width),
+        "--out",
+        str(output_path),
+    ]
+    result = (
+        _run(stitch_cmd, timeout=300, env=_ffmpeg_environment(), cancelled=cancelled)
+        if cancelled is not None
+        else _run(stitch_cmd, timeout=300, env=_ffmpeg_environment())
     )
     return {
         "backend": "insv-studio",
@@ -159,6 +299,7 @@ def render_insv_dynamic(
     end_seconds: float,
     width: int = 1080,
     horizon: str = "level",
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> dict:
     executable = insv_studio_executable()
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -181,6 +322,7 @@ def render_insv_dynamic(
             str(output_directory),
         ],
         timeout=1800,
+        cancelled=cancelled,
     )
     created = sorted(set(output_directory.glob("*.mp4")) - before)
     if not created:
@@ -216,13 +358,17 @@ def _openosv_environment() -> dict:
     return env
 
 
-def probe_openosv(source_path: Path) -> dict:
+def probe_openosv(
+    source_path: Path,
+    cancelled: Optional[Callable[[], bool]] = None,
+) -> dict:
     source_path = source_path.resolve()
     executable = osvtool_executable()
-    result = _run(
-        [str(executable), "probe", str(source_path), "--json", "-"],
-        timeout=180,
-        env=_openosv_environment(),
+    probe_cmd = [str(executable), "probe", str(source_path), "--json", "-"]
+    result = (
+        _run(probe_cmd, timeout=180, env=_openosv_environment(), cancelled=cancelled)
+        if cancelled is not None
+        else _run(probe_cmd, timeout=180, env=_openosv_environment())
     )
     try:
         report = json.loads(result.stdout)
@@ -241,13 +387,18 @@ def probe_openosv(source_path: Path) -> dict:
     }
 
 
-def extract_openosv_imu(source_path: Path, output_path: Path) -> dict:
+def extract_openosv_imu(
+    source_path: Path,
+    output_path: Path,
+    cancelled: Optional[Callable[[], bool]] = None,
+) -> dict:
     executable = osvtool_executable()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    result = _run(
-        [str(executable), "extract", str(source_path.resolve()), "--imu", str(output_path), "--dense"],
-        timeout=300,
-        env=_openosv_environment(),
+    imu_cmd = [str(executable), "extract", str(source_path.resolve()), "--imu", str(output_path), "--dense"]
+    result = (
+        _run(imu_cmd, timeout=300, env=_openosv_environment(), cancelled=cancelled)
+        if cancelled is not None
+        else _run(imu_cmd, timeout=300, env=_openosv_environment())
     )
     return {
         "backend": "openosv",
@@ -264,6 +415,7 @@ def render_openosv_sphere_frames(
     output_size: str,
     frame_count: int,
     device: str,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> dict:
     if frame_count <= 0:
         raise ValueError("frame count must be positive")
@@ -289,7 +441,11 @@ def render_openosv_sphere_frames(
         "--range",
         f"0-{frame_count - 1}",
     ]
-    result = _run(command, timeout=1800, env=_openosv_environment())
+    result = (
+        _run(command, timeout=1800, env=_openosv_environment(), cancelled=cancelled)
+        if cancelled is not None
+        else _run(command, timeout=1800, env=_openosv_environment())
+    )
     expected = [output_directory / f"{index:05d}.png" for index in range(frame_count)]
     created = sorted(output_directory.glob("*.png"))
     if created != expected:

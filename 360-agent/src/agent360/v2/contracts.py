@@ -79,6 +79,35 @@ ALL_SHOT_ROLES_V2: tuple[ShotRoleV2, ...] = (
     "CLOSURE",
 )
 
+# Section 3.2 (v1.22): 11 non-mutually-exclusive Editorial Candidate Roles
+EditorialCandidateRole = Literal[
+    "event_shot",
+    "hero_shot",
+    "establishing_shot",
+    "detail_shot",
+    "reaction_shot",
+    "interaction_shot",
+    "action_shot",
+    "b_roll",
+    "bridge_shot",
+    "atmosphere_shot",
+    "closing_shot",
+]
+
+ALL_EDITORIAL_CANDIDATE_ROLES: tuple[EditorialCandidateRole, ...] = (
+    "event_shot",
+    "hero_shot",
+    "establishing_shot",
+    "detail_shot",
+    "reaction_shot",
+    "interaction_shot",
+    "action_shot",
+    "b_roll",
+    "bridge_shot",
+    "atmosphere_shot",
+    "closing_shot",
+)
+
 RenderStateV2 = Literal["PLANNED", "PREVIEW_READY", "RENDERED", "FAILED"]
 ScoreGrade = Literal["S", "A", "B", "C"]
 
@@ -201,10 +230,14 @@ class CandidateShotV2(V2Model):
     source_range: TimeRangeV2
     handle_before_ns: int = Field(default=0, ge=0)
     handle_after_ns: int = Field(default=0, ge=0)
+    event_phases: list[EventPhaseV2] = Field(default_factory=list)
+    peak_time_ns: Optional[int] = Field(default=None, ge=0)
     event_value: float = Field(ge=0.0, le=100.0)
     shot_quality: float = Field(ge=0.0, le=100.0)
     calibrated_score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     score_calibration_version: str = "1.0"
+    score_provenance: Optional[str] = None
+    six_dim_value: Optional[dict[str, float]] = None
     event_value_detail: Optional[EventValueScore] = None
     shot_quality_detail: Optional[ShotQualityScore] = None
     sequence_value: Optional[SequenceValueScore] = None
@@ -223,6 +256,14 @@ class CandidateShotV2(V2Model):
     render_cost_estimate: float = Field(default=1.0, ge=0.0)
     has_dialogue: bool = False
     audio_peak_db: Optional[float] = None
+    # v1.22 SEL-01..04: Three-Span decoupling (Event / Usable / Edit) & 3 decoupled values + 11 editorial roles
+    event_span: Optional[TimeRangeV2] = None
+    usable_span: Optional[TimeRangeV2] = None
+    edit_span: Optional[TimeRangeV2] = None
+    narrative_value: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    editorial_roles: list[EditorialCandidateRole] = Field(default_factory=list)
+    information_complexity: float = Field(default=0.5, ge=0.0, le=1.0)
+    motion_energy: float = Field(default=0.35, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def enforce_engine_recipe_separation(self) -> "CandidateShotV2":
@@ -236,7 +277,109 @@ class CandidateShotV2(V2Model):
                 raise ValueError("PLANAR candidate shot must use CropRecipe, never ViewpointRecipe")
             if self.motion_recipe is not None and not isinstance(self.motion_recipe, TransformTrajectory):
                 raise ValueError("PLANAR candidate shot must use TransformTrajectory, never QuaternionTrajectory")
+        # Validate monotonic nesting when explicit spans are supplied: edit_span <= usable_span <= event_span
+        ev = self.event_span
+        us = self.usable_span
+        ed = self.edit_span
+        if ev is not None and us is not None:
+            if us.start_ns < ev.start_ns or us.end_ns > ev.end_ns:
+                raise ValueError("usable_span must lie within event_span")
+        if us is not None and ed is not None:
+            if ed.start_ns < us.start_ns or ed.end_ns > us.end_ns:
+                raise ValueError("edit_span must lie within usable_span")
+        elif ev is not None and ed is not None:
+            if ed.start_ns < ev.start_ns or ed.end_ns > ev.end_ns:
+                raise ValueError("edit_span must lie within event_span")
         return self
+
+
+def infer_editorial_roles(shot: CandidateShotV2) -> list[EditorialCandidateRole]:
+    """SEL-02: Derive non-mutually-exclusive 11 Editorial Candidate Roles from event, visual & role cues."""
+    roles: list[EditorialCandidateRole] = list(shot.editorial_roles)
+    cats = set(shot.categories)
+    s_roles = set(shot.shot_roles)
+    scale = shot.shot_scale.upper()
+
+    if shot.event_value >= 72.0 or "PEAK" in s_roles:
+        roles.append("event_shot")
+    if shot.shot_quality >= 82.0 and ("visual" in cats or "HOOK" in s_roles or scale in ("EWS", "WS")):
+        roles.append("hero_shot")
+    if "ESTABLISHING" in s_roles or (scale in ("EWS", "WS") and ("visual" in cats or "spatial" in cats)):
+        roles.append("establishing_shot")
+    if "DETAIL" in s_roles or scale in ("CU", "ECU", "DETAIL"):
+        roles.append("detail_shot")
+    if "REACTION" in s_roles or "emotion" in cats:
+        roles.append("reaction_shot")
+    if "interaction" in cats or len(shot.subject_ids) >= 2:
+        roles.append("interaction_shot")
+    if "ACTION" in s_roles or "action" in cats:
+        roles.append("action_shot")
+    if "B_ROLL" in s_roles or not shot.subject_ids:
+        roles.append("b_roll")
+    if "TRANSITION" in s_roles or (not shot.subject_ids and shot.motion_energy <= 0.45):
+        roles.append("bridge_shot")
+    if "BREATHING" in s_roles or "sensory" in cats or ("visual" in cats and not shot.subject_ids):
+        roles.append("atmosphere_shot")
+    if "CLOSURE" in s_roles or "memory" in cats:
+        roles.append("closing_shot")
+    if not roles:
+        roles.append("b_roll")
+    return list(dict.fromkeys(roles))
+
+
+def resolve_three_spans(
+    shot: CandidateShotV2,
+    *,
+    desired_edit_duration_ns: Optional[int] = None,
+    usable_trim_range_ns: Optional[tuple[int, int]] = None,
+) -> CandidateShotV2:
+    """SEL-04: Decouple Event Span, Usable Span, and Edit Span on a candidate shot.
+
+    - ``event_span``: full event window (defaults to ``source_range``).
+    - ``usable_span``: editorially clean window stripped of setup/hesitation pauses.
+    - ``edit_span``: actual slice allocated to this specific edit target duration.
+    """
+    ev_span = shot.event_span or shot.source_range
+    if usable_trim_range_ns is not None:
+        u0 = max(ev_span.start_ns, usable_trim_range_ns[0])
+        u1 = min(ev_span.end_ns, usable_trim_range_ns[1])
+        us_span = TimeRangeV2(start_ns=u0, end_ns=max(u0 + 1, u1))
+    elif shot.usable_span is not None:
+        us_span = shot.usable_span
+    else:
+        # Exclude setup/tail if phases exist, else full event_span
+        active_phases = [p for p in shot.event_phases if p.phase in ("build_up", "peak", "outcome", "reaction")]
+        if active_phases:
+            u0 = max(ev_span.start_ns, min(p.start_ns for p in active_phases))
+            u1 = min(ev_span.end_ns, max(p.end_ns for p in active_phases))
+            us_span = TimeRangeV2(start_ns=u0, end_ns=max(u0 + 1, u1))
+        else:
+            us_span = ev_span
+
+    if desired_edit_duration_ns is None or desired_edit_duration_ns >= us_span.duration_ns:
+        ed_span = us_span
+    else:
+        dur = max(1, int(desired_edit_duration_ns))
+        peak_ph = next((p for p in shot.event_phases if p.phase == "peak"), None)
+        if peak_ph is not None:
+            anchor = max(us_span.start_ns, min(us_span.end_ns, (peak_ph.start_ns + peak_ph.end_ns) // 2))
+        elif shot.peak_time_ns is not None and us_span.start_ns <= shot.peak_time_ns <= us_span.end_ns:
+            anchor = shot.peak_time_ns
+        else:
+            anchor = (us_span.start_ns + us_span.end_ns) // 2
+        e0 = max(us_span.start_ns, anchor - int(round(dur * 0.40)))
+        e1 = min(us_span.end_ns, e0 + dur)
+        e0 = max(us_span.start_ns, e1 - dur)
+        ed_span = TimeRangeV2(start_ns=e0, end_ns=max(e0 + 1, e1))
+
+    return shot.model_copy(
+        update={
+            "event_span": ev_span,
+            "usable_span": us_span,
+            "edit_span": ed_span,
+            "editorial_roles": infer_editorial_roles(shot),
+        }
+    )
 
 
 def grade_from_score(score: float) -> ScoreGrade:

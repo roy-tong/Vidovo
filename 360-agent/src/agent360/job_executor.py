@@ -196,8 +196,29 @@ def finalize_delivery(
         }
     target_ns = parse_editing_intent(job.task, job.preferences, job.output).target_duration_ns
     reel = None
+    sound_mix_receipt = None
     if job.output.highlight_reel:
         reel = assemble_reel(shots, workspace / "highlight_reel.mp4", target_ns)
+        rhythm_sound_plan = (render_result or {}).get("rhythm_sound_plan")
+        music_bed_pref = job.preferences.get("music_bed_path")
+        music_bed = Path(str(music_bed_pref)).expanduser() if music_bed_pref else None
+        if rhythm_sound_plan is not None or (music_bed is not None and music_bed.is_file()):
+            from dataclasses import replace as _dc_replace
+            from agent360.director_v2.audio_renderer import mux_six_layer_sound_into_reel
+
+            sound_mix_receipt = mux_six_layer_sound_into_reel(
+                reel.output_path,
+                shots,
+                rhythm_sound_plan=rhythm_sound_plan,
+                music_bed_path=music_bed,
+            )
+            if sound_mix_receipt.get("status") == "MIXED":
+                reel = _dc_replace(
+                    reel,
+                    duration_ns=sound_mix_receipt["video_duration_ns"],
+                    audio_duration_ns=sound_mix_receipt["audio_duration_ns"],
+                    av_duration_delta_ns=sound_mix_receipt["av_duration_delta_ns"],
+                )
         expected_content_duration_ns = sum(
             shot["recipe"]["source_range_ns"][1] - shot["recipe"]["source_range_ns"][0]
             if shot.get("recipe")
@@ -309,6 +330,14 @@ def finalize_delivery(
         consistency_receipt = consistency.get("receipt_path")
         if consistency_receipt and consistency_receipt not in receipts:
             receipts.append(consistency_receipt)
+    if sound_mix_receipt is not None:
+        receipt["sound_mix"] = sound_mix_receipt
+    if render_result and render_result.get("film_critic") is not None:
+        fc = render_result["film_critic"]
+        receipt["film_critic"] = fc.model_dump(mode="json", by_alias=True) if hasattr(fc, "model_dump") else fc
+    if render_result and render_result.get("pixel_verification") is not None:
+        pv = render_result["pixel_verification"]
+        receipt["pixel_verification"] = pv.model_dump(mode="json", by_alias=True) if hasattr(pv, "model_dump") else pv
     receipt_path = workspace / "delivery.json"
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     receipts.append(str(receipt_path))

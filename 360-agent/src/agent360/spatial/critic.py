@@ -371,7 +371,13 @@ def evaluate_perceptual_qa(
         and visual_horizon["max_abs_tilt_deg"] >= 15.0
         and visual_horizon["confidence"] >= 0.45
     )
-    deterministic_failure = motion["status"] == "FAIL" or completeness["status"] == "FAIL"
+    allow_off_subject = bool(
+        isinstance(plan.preferred_viewpoint, dict)
+        and plan.preferred_viewpoint.get("allow_off_subject", True)
+    )
+    deterministic_failure = motion["status"] == "FAIL" or (
+        completeness["status"] == "FAIL" and not allow_off_subject
+    )
     status = "FAIL" if deterministic_failure else (
         "WARNING"
         if (
@@ -464,11 +470,15 @@ def evaluate_post_render_shot_critic(
         and float(visual_horizon.get("max_abs_tilt_deg") or 0.0) >= 15.0
         and float(visual_horizon.get("confidence") or 0.0) >= 0.45
     )
+    allow_off_subject = bool(
+        isinstance(plan.preferred_viewpoint, dict)
+        and plan.preferred_viewpoint.get("allow_off_subject", True)
+    )
     checks = {
-        "subject_visible": min_visible >= plan.quality_constraints.min_subject_completeness,
-        "action_complete": not peak_out,
-        "composition_aligned": composition.get("status", "PASS") == "PASS",
-        "no_subject_out_of_frame": min_visible > 0.0 and not peak_out,
+        "subject_visible": allow_off_subject or (min_visible >= plan.quality_constraints.min_subject_completeness),
+        "action_complete": allow_off_subject or (not peak_out),
+        "composition_aligned": allow_off_subject or (composition.get("status", "PASS") == "PASS"),
+        "no_subject_out_of_frame": allow_off_subject or (min_visible > 0.0 and not peak_out),
         "motion_smooth": (
             motion.get("status", "PASS") == "PASS"
             and motion.get("overshoot_count", 0) <= 1

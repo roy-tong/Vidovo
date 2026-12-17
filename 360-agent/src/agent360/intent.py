@@ -34,6 +34,10 @@ class EditingIntent(BaseModel):
     interaction_mode: Literal["auto", "discovery", "pro"] = "auto"
     aspect_ratio: Literal["16:9", "9:16"] = "16:9"
     target_duration_ns: Optional[int] = Field(default=None, gt=0)
+    subject_focus: Optional[str] = None
+    viewpoint_preference: Optional[str] = None
+    framing_constraints: list[str] = Field(default_factory=list)
+    motion_guidance: Optional[str] = None
 
 
 _CHINESE_DIGITS = {
@@ -155,6 +159,11 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
     )
     if scene == "sports" and re.search(r"\b(?:ski(?:ing)?|snowboard(?:ing)?)\b|滑雪", normalized_task):
         scene = "ski"
+    elif scene == "sports" and re.search(
+        r"\b(?:cycling|motorcycle|motorbike|moto|biker|rider|riding|bike|bicycle|ride)\b|骑行|骑手|车手|摩托|机车|摩旅|单车|自行车",
+        normalized_task,
+    ):
+        scene = "cycling"
     elif scene == "family" and re.search(r"\blife\b|生活", normalized_task):
         scene = "life"
     requested_events = [
@@ -162,6 +171,58 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         for event, pattern in EVENT_TERMS
         if re.search(pattern, normalized_task)
     ]
+
+    # Structured cinematography task decomposition: subject, viewpoint, framing, motion constraints.
+    subject_focus = preferences.get("subject_focus")
+    if subject_focus is None:
+        if re.search(
+            r"只看前方道路|前方道路|看前方|道路视角|路面|第一人称道路|前方公路|\b(?:road\s+ahead|forward\s+road|only\s+road|road\s+pov|first[- ]person\s+road)\b",
+            normalized_task,
+        ):
+            subject_focus = "road_ahead"
+        elif re.search(r"环境|风景|景色|山景|景观|海岸线|山谷|第三人称环境|\b(?:environment|scenery|landscape)\b", normalized_task):
+            subject_focus = "environment"
+        elif re.search(r"骑手|车手|摩托|机车|骑行|\b(?:rider|biker|cyclist|motorcycle|bike|ride)\b", normalized_task):
+            subject_focus = "rider"
+        elif re.search(r"滑雪者|滑手|\b(?:skier|snowboarder)\b", normalized_task):
+            subject_focus = "skier"
+
+    viewpoint_preference = preferences.get("viewpoint_preference")
+    if viewpoint_preference is None:
+        if subject_focus == "road_ahead":
+            viewpoint_preference = "road_pov"
+        elif re.search(r"拉远|揭示|\b(?:pull[- ]?back|reveal)\b", normalized_task):
+            viewpoint_preference = "dynamic_reveal"
+        elif subject_focus == "environment" or re.search(r"第三人称|\bthird[- ]person\b", normalized_task):
+            viewpoint_preference = "third_person_env"
+        elif subject_focus in ("rider", "skier") or re.search(r"跟拍|跟随|\bfollow\b", normalized_task):
+            viewpoint_preference = "rider_follow"
+
+    framing_constraints: list[str] = list(preferences.get("framing_constraints") or [])
+    if subject_focus == "rider":
+        if "keep_rider_helmet_and_vehicle" not in framing_constraints:
+            framing_constraints.append("keep_rider_helmet_and_vehicle")
+        if "avoid_dashboard_occlusion" not in framing_constraints:
+            framing_constraints.append("avoid_dashboard_occlusion")
+    if subject_focus == "road_ahead" and "forward_horizon_clear" not in framing_constraints:
+        framing_constraints.append("forward_horizon_clear")
+    if re.search(r"避免遮挡|仪表盘|\b(?:avoid\s+occlusion|dashboard)\b", normalized_task):
+        if "avoid_dashboard_occlusion" not in framing_constraints:
+            framing_constraints.append("avoid_dashboard_occlusion")
+    if re.search(r"避免.*旋转|不要旋转|稳定|\b(?:no\s+spin|avoid\s+rotation|stable)\b", normalized_task):
+        if "avoid_meaningless_rotation" not in framing_constraints:
+            framing_constraints.append("avoid_meaningless_rotation")
+    if "keep_subject_in_frame" not in framing_constraints and subject_focus in ("rider", "skier"):
+        framing_constraints.append("keep_subject_in_frame")
+
+    motion_guidance = preferences.get("motion_guidance")
+    if motion_guidance is None:
+        if subject_focus == "road_ahead":
+            motion_guidance = "locked_forward_horizon"
+        elif viewpoint_preference == "dynamic_reveal":
+            motion_guidance = "smooth_pullback_reveal"
+        elif viewpoint_preference == "rider_follow":
+            motion_guidance = "stable_follow_avoid_spin"
     style = "cinematic" if "cinematic" in normalized_task or "电影感" in normalized_task else None
     preference_style = preferences.get("style") or preferences.get("camera_style")
     requested_action = preferences.get("camera_action") or preferences.get("learned_camera_action")
@@ -256,4 +317,8 @@ def parse_editing_intent(task: str, preferences: dict, output: OutputTarget) -> 
         interaction_mode=interaction_mode,
         aspect_ratio=aspect_ratio,
         target_duration_ns=target_duration_ns,
+        subject_focus=subject_focus,
+        viewpoint_preference=viewpoint_preference,
+        framing_constraints=framing_constraints,
+        motion_guidance=motion_guidance,
     )

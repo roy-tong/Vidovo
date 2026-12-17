@@ -465,16 +465,40 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
                     },
                 )
                 return
+            if segments == ["api", "workflow-modes"]:
+                from agent360.comparison_review import WORKFLOW_MODES
+
+                self._send_json(200, {"modes": WORKFLOW_MODES})
+                return
+            if segments == ["api", "editing-skills"]:
+                self._get_editing_skills()
+                return
             if segments[:2] != ["api", "jobs"]:
                 raise HttpError(404, "not found")
             if len(segments) == 3:
                 self._get_job(segments[2])
                 return
+            if len(segments) == 4 and segments[3] == "director":
+                self._get_director_overview(segments[2])
+                return
             if len(segments) == 4 and segments[3] == "candidates":
                 self._get_candidates(segments[2])
                 return
+            if len(segments) == 4 and segments[3] == "versions":
+                self._get_versions(segments[2])
+                return
+            if len(segments) == 4 and segments[3] == "proposals":
+                self._get_proposals(segments[2])
+                return
             if len(segments) == 4 and segments[3] == "highlight":
                 self._get_highlight(segments[2])
+                return
+            if (
+                len(segments) == 7
+                and segments[3] == "highlight"
+                and segments[4] == "preview-file"
+            ):
+                self._get_highlight_preview_file(segments[2], segments[5], segments[6])
                 return
             if len(segments) == 4 and segments[3] == "review-output":
                 self._get_review_output(segments[2])
@@ -527,6 +551,44 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
                 and segments[4] == "review"
             ):
                 self._review_highlight(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "highlight"
+                and segments[4] == "previews"
+            ):
+                self._generate_highlight_previews(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "highlight"
+                and segments[4] == "apply"
+            ):
+                self._apply_highlight_review(segments[2])
+                return
+            if len(segments) == 4 and segments[:2] == ["api", "jobs"] and segments[3] == "revise":
+                self._revise_job(segments[2])
+                return
+            if len(segments) == 4 and segments[:2] == ["api", "jobs"] and segments[3] == "freeview":
+                self._record_freeview(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "versions"
+                and segments[4] == "restore"
+            ):
+                self._restore_version(segments[2])
+                return
+            if (
+                len(segments) == 5
+                and segments[:2] == ["api", "jobs"]
+                and segments[3] == "proposals"
+                and segments[4] == "select"
+            ):
+                self._select_proposal(segments[2])
                 return
             raise HttpError(404, "not found")
 
@@ -797,6 +859,81 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
 
     def _serve_index(self) -> None:
         self._serve_html(_index_bytes())
+
+    def _get_versions(self, job_id: str) -> None:
+        from agent360.task_versions import TaskVersionStore
+
+        job = self._job(job_id)
+        store = TaskVersionStore(_job_workspace(self.service, job_id, job))
+        self._send_json(200, {"job_id": job_id, "versions": store.list_versions(), "current": store.current()})
+
+    def _restore_version(self, job_id: str) -> None:
+        from agent360.task_versions import TaskVersionStore
+
+        job = self._job(job_id)
+        payload = self._read_json()
+        store = TaskVersionStore(_job_workspace(self.service, job_id, job))
+        try:
+            if payload.get("undo"):
+                ver = store.undo()
+            elif payload.get("redo"):
+                ver = store.redo()
+            else:
+                ver = store.restore(str(payload.get("version_id") or ""))
+        except ValueError as err:
+            raise HttpError(400, str(err)) from err
+        self._send_json(200, {"job_id": job_id, "restored": ver})
+
+    def _get_proposals(self, job_id: str) -> None:
+        from agent360.comparison_review import ProposalComparisonStore
+
+        job = self._job(job_id)
+        store = ProposalComparisonStore(_job_workspace(self.service, job_id, job))
+        self._send_json(200, {"job_id": job_id, "comparison": store.load()})
+
+    def _select_proposal(self, job_id: str) -> None:
+        from agent360.comparison_review import ProposalComparisonStore
+
+        job = self._job(job_id)
+        payload = self._read_json()
+        store = ProposalComparisonStore(_job_workspace(self.service, job_id, job))
+        try:
+            updated = store.select_proposal(
+                str(payload.get("event_id") or ""),
+                str(payload.get("proposal_id") or ""),
+                reviewer=str(payload.get("reviewer") or "web_user"),
+            )
+        except ValueError as err:
+            raise HttpError(400, str(err)) from err
+        self._send_json(200, {"job_id": job_id, "event": updated})
+
+    def _revise_job(self, job_id: str) -> None:
+        from agent360.revision_engine import apply_semantic_revision
+        from agent360.task_versions import TaskVersionStore
+        from agent360.v2.contracts import CandidateShotV2
+
+        job = self._job(job_id)
+        payload = self._read_json()
+        instruction = str(payload.get("instruction") or "").strip()
+        if not instruction:
+            raise HttpError(400, "instruction must be a non-empty string")
+        workspace = _job_workspace(self.service, job_id, job)
+        raw_shots = payload.get("candidate_shots")
+        pool: list[CandidateShotV2] = []
+        if isinstance(raw_shots, list):
+            pool = [CandidateShotV2.model_validate(item) for item in raw_shots]
+        else:
+            cur = TaskVersionStore(workspace).current()
+            if cur and isinstance((cur.get("state") or {}).get("shots"), list):
+                pool = [CandidateShotV2.model_validate(item) for item in cur["state"]["shots"]]
+        receipt = apply_semantic_revision(
+            workspace=workspace,
+            instruction=instruction,
+            candidate_pool=pool,
+            base_output_config=payload.get("output_config") if isinstance(payload.get("output_config"), dict) else None,
+        )
+        receipt["job_id"] = job_id
+        self._send_json(200, receipt)
 
     def _send_json(
         self,

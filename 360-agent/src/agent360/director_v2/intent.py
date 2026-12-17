@@ -34,6 +34,8 @@ class EditIntentContractV2(BaseModel):
     exclude_subjects: list[str] = Field(default_factory=list)
     preserve_original_motion: bool = False
     deduplicate_strong: bool = False
+    opening_engine_hint: Optional[Literal["SPATIAL", "PLANAR"]] = None
+    closing_engine_hint: Optional[Literal["SPATIAL", "PLANAR"]] = None
     routing_policy: Literal["strict", "best_effort", "interactive"] = "best_effort"
     nle_targets: list[str] = Field(default_factory=list)
 
@@ -119,6 +121,17 @@ def parse_edit_intent_v2(
     policy_raw = str(prefs.get("routing_policy", "best_effort")).strip().lower()
     policy = policy_raw if policy_raw in ("strict", "best_effort", "interactive") else "best_effort"
 
+    opening_hint: Optional[Literal["SPATIAL", "PLANAR"]] = None
+    closing_hint: Optional[Literal["SPATIAL", "PLANAR"]] = None
+    if any(k in lower for k in ("手机开场", "平面开场", "航拍开场", "drone opening", "phone opening", "flat opening")):
+        opening_hint = "PLANAR"
+    elif any(k in lower for k in ("全景开场", "360开场", "360 opening", "panoramic opening")):
+        opening_hint = "SPATIAL"
+    if any(k in lower for k in ("手机结尾", "平面结尾", "航拍结尾", "phone ending", "flat ending")):
+        closing_hint = "PLANAR"
+    elif any(k in lower for k in ("全景结尾", "360结尾", "360 ending", "panoramic ending")):
+        closing_hint = "SPATIAL"
+
     return EditIntentContractV2(
         task_prompt=prompt,
         goal=goal,  # type: ignore[arg-type]
@@ -131,6 +144,8 @@ def parse_edit_intent_v2(
         exclude_subjects=list(prefs.get("exclude_subjects") or []),
         preserve_original_motion=preserve_motion,
         deduplicate_strong=dedup,
+        opening_engine_hint=opening_hint,
+        closing_engine_hint=closing_hint,
         routing_policy=policy,  # type: ignore[arg-type]
         nle_targets=nle_targets,
     )

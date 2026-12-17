@@ -406,8 +406,10 @@ def _infer_scene(
 ) -> SceneProfile:
     if explicit:
         return canonical_scene(explicit)
+    # Never guess a specific sport (such as "ski") purely from angular speed;
+    # fall back to the neutral "event" profile when high-speed action has no explicit sport evidence.
     if "action" in categories and max((item.peak_speed_rad_s for item in kinematics), default=0.0) >= 0.45:
-        return "ski"
+        return "event"
     if "interaction" in categories and len(kinematics) >= 2:
         return "group" if len(kinematics) >= 3 else "family"
     if "emotion" in categories:

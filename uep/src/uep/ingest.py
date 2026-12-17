@@ -28,6 +28,123 @@ def _asset_id(group_key: str) -> str:
     return f"asset_{digest}"
 
 
+def _pair_insv_siblings(primary: Path, directory_files: List[Path]) -> tuple[List[Path], Dict[str, str], List[str]]:
+    group_stem = re.sub(r"_\d{2}_(\d+)$", r"_XX_\1", primary.stem)
+    group_files = sorted(
+        path
+        for path in directory_files
+        if path.parent == primary.parent
+        and path.suffix.lower() == ".insv"
+        and re.sub(r"_\d{2}_(\d+)$", r"_XX_\1", path.stem) == group_stem
+    )
+    if not group_files:
+        group_files = [primary]
+    lead = group_files[0]
+    pb_files = {
+        path.name[: -len(".insv.pb")]: path
+        for path in directory_files
+        if path.parent == primary.parent and path.name.lower().endswith(".insv.pb")
+    }
+    lrv_files = {
+        path.stem: path
+        for path in directory_files
+        if path.parent == primary.parent and path.suffix.lower() == ".lrv"
+    }
+    calibration = pb_files.get(lead.stem) or pb_files.get(primary.stem)
+    lrv_proxy = lrv_files.get(lead.stem) or lrv_files.get(primary.stem)
+    if lrv_proxy is None:
+        norm_vid = re.sub(r"^VID_", "LRV_", lead.stem)
+        norm_suffix = re.sub(r"_\d{2}_(\d+)$", r"_\1", norm_vid)
+        for lrv_stem, lrv_path in lrv_files.items():
+            if lrv_stem == norm_vid or re.sub(r"_\d{2}_(\d+)$", r"_\1", lrv_stem) == norm_suffix:
+                lrv_proxy = lrv_path
+                break
+    companions: Dict[str, str] = {}
+    missing: List[str] = []
+    if calibration:
+        companions["calibration_pb"] = calibration.as_uri()
+    else:
+        missing.append("calibration_pb")
+    if lrv_proxy:
+        companions["proxy"] = lrv_proxy.as_uri()
+    # Flag missing primary _00_ lens partner if user explicitly selected a secondary _10_ lens file alone.
+    if len(group_files) == 1 and re.search(r"_10_\d+$", primary.stem):
+        missing.append("primary_lens_00_insv")
+    return group_files, companions, missing
+
+
+def discover_single_source(path: Path) -> SourceAsset:
+    """Discover a single source file using the same recognition & pairing logic as directory ingest.
+
+    Only pairs companions belonging to this exact recording in ``path.parent``; never imports
+    unrelated clips from the same folder.
+    """
+    resolved = Path(path).resolve()
+    if not resolved.is_file():
+        raise FileNotFoundError(resolved)
+    suffix = resolved.suffix.lower()
+    siblings = [
+        item
+        for item in sorted(resolved.parent.iterdir())
+        if item.is_file() and not item.name.startswith(".")
+    ]
+    if suffix == ".insv":
+        group_files, companions, missing = _pair_insv_siblings(resolved, siblings)
+        group_stem = re.sub(r"_\d{2}_(\d+)$", r"_XX_\1", resolved.stem)
+        group_key = f"{resolved.parent}:{group_stem}"
+        companion_size = sum(
+            Path(uri.removeprefix("file://")).stat().st_size
+            for uri in companions.values()
+            if uri.startswith("file://") and Path(uri.removeprefix("file://")).is_file()
+        )
+        return SourceAsset(
+            asset_id=_asset_id(f"insta360:{group_key}"),
+            brand="insta360",
+            source_format="insv",
+            source_uris=[item.as_uri() for item in group_files],
+            companion_uris=companions,
+            missing_companions=missing,
+            size_bytes=sum(item.stat().st_size for item in group_files) + companion_size,
+        )
+    if suffix == ".osv":
+        lrf = next(
+            (
+                item
+                for item in siblings
+                if item.suffix.lower() == ".lrf" and item.stem == resolved.stem
+            ),
+            None,
+        )
+        return SourceAsset(
+            asset_id=_asset_id(f"dji:{resolved.parent}:{resolved.stem}"),
+            brand="dji",
+            source_format="osv",
+            source_uris=[resolved.as_uri()],
+            companion_uris={"proxy": lrf.as_uri()} if lrf else {},
+            missing_companions=[] if lrf else ["proxy"],
+            size_bytes=resolved.stat().st_size + (lrf.stat().st_size if lrf else 0),
+        )
+    if suffix == ".360":
+        return SourceAsset(
+            asset_id=_asset_id(f"gopro:{resolved}"),
+            brand="gopro",
+            source_format="360",
+            source_uris=[resolved.as_uri()],
+            size_bytes=resolved.stat().st_size,
+        )
+    if suffix in (".mp4", ".mov"):
+        return SourceAsset(
+            asset_id=resolved.stem,
+            brand="generic",
+            source_format=suffix.lstrip("."),
+            source_uris=[resolved.as_uri()],
+            size_bytes=resolved.stat().st_size,
+        )
+    raise ValueError(
+        f"unsupported single-file panoramic input '{resolved.name}': expected .insv, .osv, .360, .mp4, or .mov"
+    )
+
+
 def discover_media(directory: Path) -> List[SourceAsset]:
     directory = directory.resolve()
     if not directory.is_dir():
@@ -39,6 +156,7 @@ def discover_media(directory: Path) -> List[SourceAsset]:
     ]
     osv_files = {path.stem: path for path in files if path.suffix.lower() == ".osv"}
     lrf_files = {path.stem: path for path in files if path.suffix.lower() == ".lrf"}
+    lrv_files = {path.stem: path for path in files if path.suffix.lower() == ".lrv"}
     insv_files = [path for path in files if path.suffix.lower() == ".insv"]
     pb_files = {
         path.name[: -len(".insv.pb")]: path
@@ -69,6 +187,23 @@ def discover_media(directory: Path) -> List[SourceAsset]:
     for group_key, group_files in sorted(insv_groups.items()):
         primary = sorted(group_files)[0]
         calibration = pb_files.get(primary.stem)
+        # Insta360 LRV proxy pairing: VID_YYYYMMDD_HHMMSS_00_001.insv <-> LRV_YYYYMMDD_HHMMSS_11_001.lrv
+        lrv_proxy = lrv_files.get(primary.stem)
+        if lrv_proxy is None:
+            norm_vid = re.sub(r"^VID_", "LRV_", primary.stem)
+            norm_suffix = re.sub(r"_\d{2}_(\d+)$", r"_\1", norm_vid)
+            for lrv_stem, lrv_path in lrv_files.items():
+                if lrv_stem == norm_vid or re.sub(r"_\d{2}_(\d+)$", r"_\1", lrv_stem) == norm_suffix:
+                    lrv_proxy = lrv_path
+                    break
+        companions: Dict[str, str] = {}
+        missing: List[str] = []
+        if calibration:
+            companions["calibration_pb"] = calibration.as_uri()
+        else:
+            missing.append("calibration_pb")
+        if lrv_proxy:
+            companions["proxy"] = lrv_proxy.as_uri()
         source_size = sum(path.stat().st_size for path in group_files)
         assets.append(
             SourceAsset(
@@ -76,9 +211,11 @@ def discover_media(directory: Path) -> List[SourceAsset]:
                 brand="insta360",
                 source_format="insv",
                 source_uris=[path.as_uri() for path in sorted(group_files)],
-                companion_uris={"calibration_pb": calibration.as_uri()} if calibration else {},
-                missing_companions=[] if calibration else ["calibration_pb"],
-                size_bytes=source_size + (calibration.stat().st_size if calibration else 0),
+                companion_uris=companions,
+                missing_companions=missing,
+                size_bytes=source_size
+                + (calibration.stat().st_size if calibration else 0)
+                + (lrv_proxy.stat().st_size if lrv_proxy else 0),
             )
         )
 
@@ -106,6 +243,89 @@ def discover_media(directory: Path) -> List[SourceAsset]:
             )
         )
     return assets
+
+
+def extract_camera_highlight_markers(source_path: Path) -> List[Dict[str, object]]:
+    """Extract camera-embedded or companion highlight markers as honest L1 prior candidates.
+
+    Supports:
+    1. Companion sidecar JSON (``<stem>.highlights.json`` or ``<stem>.markers.json``)
+    2. MP4/MOV/OSV/INSV container chapter or highlight tag metadata via PyAV (best-effort)
+    3. Binary tail JSON/text markers (e.g. Insta360/DJI highlight timestamp tags)
+    """
+    source_path = Path(source_path).resolve()
+    markers: List[Dict[str, object]] = []
+    seen_ns: set[int] = set()
+
+    def _add(time_ns: int, label: str, source: str, confidence: float = 0.85) -> None:
+        bucket = time_ns // 100_000_000  # deduplicate within 100ms
+        if time_ns < 0 or bucket in seen_ns:
+            return
+        seen_ns.add(bucket)
+        markers.append(
+            {
+                "media_time_ns": int(time_ns),
+                "label": label,
+                "source": source,
+                "confidence": round(float(confidence), 3),
+            }
+        )
+
+    # 1. Companion sidecar marker JSON
+    for suffix in (".highlights.json", ".markers.json"):
+        sidecar = source_path.with_name(source_path.stem + suffix)
+        if sidecar.is_file():
+            try:
+                raw = json.loads(sidecar.read_text(encoding="utf-8"))
+                items = raw.get("markers") if isinstance(raw, dict) else raw
+                if isinstance(items, list):
+                    for idx, item in enumerate(items):
+                        if isinstance(item, (int, float)):
+                            t_ns = int(item * 1_000_000_000) if item < 1_000_000 else int(item)
+                            _add(t_ns, f"camera_highlight_{idx + 1}", "sidecar_json", 0.90)
+                        elif isinstance(item, dict):
+                            if "media_time_ns" in item:
+                                t_ns = int(item["media_time_ns"])
+                            elif "time_s" in item:
+                                t_ns = int(round(float(item["time_s"]) * 1_000_000_000))
+                            elif "timestamp_ms" in item:
+                                t_ns = int(round(float(item["timestamp_ms"]) * 1_000_000))
+                            else:
+                                continue
+                            _add(
+                                t_ns,
+                                str(item.get("label") or f"camera_highlight_{idx + 1}"),
+                                "sidecar_json",
+                                float(item.get("confidence", 0.90)),
+                            )
+            except Exception:
+                pass
+
+    # 2. Container chapters / highlight tags via PyAV (best-effort)
+    if source_path.is_file():
+        try:
+            import av  # local optional import
+
+            with av.open(str(source_path)) as container:
+                for ch_idx, ch in enumerate(getattr(container, "chapters", ()) or ()):
+                    tb = getattr(ch, "time_base", None)
+                    start = getattr(ch, "start", None)
+                    if tb is not None and start is not None:
+                        t_ns = int(round(float(start) * float(tb) * 1_000_000_000))
+                        title = str((getattr(ch, "metadata", None) or {}).get("title") or f"chapter_{ch_idx + 1}")
+                        _add(t_ns, title, "container_chapter", 0.82)
+                meta = getattr(container, "metadata", None) or {}
+                for key, val in meta.items():
+                    if any(tok in str(key).lower() for tok in ("highlight", "hilite", "mark")):
+                        for m in re.findall(r"\d+(?:\.\d+)?", str(val)):
+                            sec = float(m)
+                            if 0.0 <= sec <= 86400.0:
+                                _add(int(round(sec * 1_000_000_000)), f"meta:{key}", "container_metadata", 0.80)
+        except Exception:
+            pass
+
+    markers.sort(key=lambda item: int(item["media_time_ns"]))
+    return markers
 
 
 def write_asset_registry(directory: Path, output_path: Optional[Path] = None) -> Path:

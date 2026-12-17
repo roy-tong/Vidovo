@@ -158,11 +158,29 @@ class DeterministicSaliencyDetector:
         ]
 
 
+def _default_detector() -> SubjectDetectorProvider:
+    try:
+        from agent360.understanding.detectors import DEFAULT_DETECTOR_REGISTRY
+
+        return DEFAULT_DETECTOR_REGISTRY.resolve("multi_region_saliency")
+    except Exception:
+        return DeterministicSaliencyDetector()
+
+
+def _default_asr() -> ASRProvider:
+    try:
+        from agent360.understanding.audio_intel import resolve_asr_provider
+
+        return resolve_asr_provider()
+    except Exception:
+        return NullASRProvider()
+
+
 @dataclass
 class SharedPerceptionBundle:
-    asr: ASRProvider = field(default_factory=NullASRProvider)
+    asr: ASRProvider = field(default_factory=_default_asr)
     ocr: OCRProvider = field(default_factory=NullOCRProvider)
-    detector: SubjectDetectorProvider = field(default_factory=DeterministicSaliencyDetector)
+    detector: SubjectDetectorProvider = field(default_factory=_default_detector)
 
 
 def sample_video_frames(

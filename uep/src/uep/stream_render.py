@@ -4,22 +4,170 @@ import json
 import subprocess
 from fractions import Fraction
 from pathlib import Path
-from typing import Optional
+from typing import Any, List, Optional, Sequence, Tuple
 
 import av
 import imageio_ffmpeg
 import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from uep.color import ColorDeliveryConfig, build_color_ffmpeg_args
 from uep.encoding import ffmpeg_identity, video_encoder_arguments
 from uep.media import SphericalStream
 from uep.project import RenderRecipe, model_sha256, sha256_file
 from uep.render import RenderResult, _ffmpeg_version
-from uep.reproject import estimate_effective_horizontal_samples, render_perspective
+from uep.reproject import estimate_effective_horizontal_samples, render_perspective, render_projection
 from uep.spatial import VirtualCamera
 from uep.temporal import TimeBase
 
 
 VISUAL_MAE_THRESHOLD = 20.0
+
+
+class SpeedRampPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_offset_ns: int = Field(ge=0)
+    speed: float = Field(gt=0.05, le=16.0)
+
+
+class SpeedCurve(BaseModel):
+    """Piecewise-linear speed ramp / native slow-motion curve over a rendered shot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    points: List[SpeedRampPoint] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_points(self) -> "SpeedCurve":
+        offsets = [p.source_offset_ns for p in self.points]
+        if offsets != sorted(offsets) or len(offsets) != len(set(offsets)):
+            raise ValueError("speed curve points must have strictly increasing source_offset_ns")
+        return self
+
+    @classmethod
+    def constant(cls, speed: float) -> "SpeedCurve":
+        return cls(points=[SpeedRampPoint(source_offset_ns=0, speed=speed)])
+
+    @property
+    def min_speed(self) -> float:
+        return min(p.speed for p in self.points)
+
+    def speed_at_source_offset(self, source_offset_ns: int) -> float:
+        if source_offset_ns <= self.points[0].source_offset_ns:
+            return self.points[0].speed
+        if source_offset_ns >= self.points[-1].source_offset_ns:
+            return self.points[-1].speed
+        for a, b in zip(self.points, self.points[1:]):
+            if a.source_offset_ns <= source_offset_ns <= b.source_offset_ns:
+                frac = (source_offset_ns - a.source_offset_ns) / max(1, b.source_offset_ns - a.source_offset_ns)
+                return a.speed + frac * (b.speed - a.speed)
+        return self.points[-1].speed
+
+    def sample_output_to_source_offsets(
+        self,
+        source_duration_ns: int,
+        frame_duration_ns: int,
+    ) -> List[int]:
+        """Integrate speed curve to produce source offset (ns) per output frame."""
+        if source_duration_ns <= 0 or frame_duration_ns <= 0:
+            raise ValueError("source_duration_ns and frame_duration_ns must be positive")
+        offsets: List[int] = []
+        src_cursor = 0.0
+        max_frames = max(1, int(source_duration_ns / max(1, frame_duration_ns) * 20) + 10)
+        while src_cursor < source_duration_ns - 1e-3 and len(offsets) < max_frames:
+            offsets.append(min(source_duration_ns - 1, int(round(src_cursor))))
+            v = self.speed_at_source_offset(int(round(src_cursor)))
+            # Midpoint RK2 step for smooth ramp accuracy
+            mid_pos = min(float(source_duration_ns), src_cursor + 0.5 * v * frame_duration_ns)
+            v_mid = self.speed_at_source_offset(int(round(mid_pos)))
+            src_cursor += v_mid * frame_duration_ns
+        return offsets or [0]
+
+
+def check_native_slowmo_support(
+    source_fps: float,
+    output_fps: float,
+    target_speed: float,
+) -> dict[str, Any]:
+    """Check whether target slow-motion speed is natively supported by high-FPS source (e.g. 120fps -> 30fps @ 0.25x)."""
+    if source_fps <= 0 or output_fps <= 0 or target_speed <= 0:
+        raise ValueError("fps and target_speed must be positive")
+    min_native_speed = round(output_fps / source_fps, 4)
+    effective_source_fps = source_fps * target_speed
+    native_supported = target_speed >= min_native_speed - 1e-4
+    return {
+        "source_fps": round(source_fps, 3),
+        "output_fps": round(output_fps, 3),
+        "target_speed": round(target_speed, 4),
+        "min_native_speed": min_native_speed,
+        "effective_frame_rate": round(effective_source_fps, 3),
+        "native_supported": native_supported,
+        "needs_optical_flow": not native_supported,
+        "recommendation": (
+            f"Native {target_speed}x slow-mo supported cleanly ({source_fps:.0f}fps -> {output_fps:.0f}fps)."
+            if native_supported
+            else f"Source {source_fps:.0f}fps is below required {output_fps / target_speed:.0f}fps; "
+            f"clamp speed to >= {min_native_speed}x or enable optical-flow frame interpolation."
+        ),
+    }
+
+
+def build_atempo_filter_chain(effective_speed: float) -> str:
+    """Build chained FFmpeg ``atempo`` stages (each within [0.5, 2.0]) to preserve retimed audio."""
+    spd = min(16.0, max(0.0625, float(effective_speed)))
+    stages: List[str] = []
+    while spd < 0.5 - 1e-6:
+        stages.append("atempo=0.5000")
+        spd /= 0.5
+    while spd > 2.0 + 1e-6:
+        stages.append("atempo=2.0000")
+        spd /= 2.0
+    stages.append(f"atempo={spd:.4f}")
+    return ",".join(stages)
+
+
+def _render_frame_with_motion_blur(
+    source_rgb: np.ndarray,
+    camera: VirtualCamera,
+    media_time_ns: int,
+    output_width: int,
+    output_height: int,
+    *,
+    frame_duration_ns: int,
+    motion_blur_samples: int = 1,
+    shutter_angle_deg: float = 180.0,
+) -> np.ndarray:
+    samples = max(1, int(motion_blur_samples))
+    if samples == 1:
+        pose = camera.at(media_time_ns)
+        return render_projection(
+            source_rgb,
+            output_width,
+            output_height,
+            pose.hfov_rad,
+            pose.quaternion_wxyz,
+            projection=camera.projection,
+            distortion=camera.distortion,
+        )
+    shutter_span_ns = int(round(frame_duration_ns * (min(360.0, max(10.0, shutter_angle_deg)) / 360.0)))
+    half_span = shutter_span_ns // 2
+    accum = np.zeros((output_height, output_width, 3), dtype=np.float64)
+    for i in range(samples):
+        frac = i / max(1, samples - 1) - 0.5
+        t_sample = max(0, media_time_ns + int(round(frac * 2.0 * half_span)))
+        pose = camera.at(t_sample)
+        sub = render_projection(
+            source_rgb,
+            output_width,
+            output_height,
+            pose.hfov_rad,
+            pose.quaternion_wxyz,
+            projection=camera.projection,
+            distortion=camera.distortion,
+        )
+        accum += sub.astype(np.float64)
+    return np.clip(np.rint(accum / samples), 0, 255).astype(np.uint8)
 
 
 def _cached_result(
@@ -56,6 +204,11 @@ def render_stream_shot(
     camera: VirtualCamera,
     recipe: RenderRecipe,
     output_path: Path,
+    *,
+    speed_curve: Optional[SpeedCurve] = None,
+    motion_blur_samples: int = 1,
+    shutter_angle_deg: float = 180.0,
+    color_config: Optional[ColorDeliveryConfig] = None,
 ) -> RenderResult:
     output_path = output_path.resolve()
     if stream.source_path == output_path:
@@ -67,8 +220,19 @@ def render_stream_shot(
     if recipe.output_width % 2 or recipe.output_height % 2:
         raise ValueError("yuv420p output requires even width and height")
     time_base = TimeBase(num=recipe.frame_rate_den, den=recipe.frame_rate_num)
-    frame_count = time_base.ns_to_frame_rounded(recipe.rendered_duration_ns)
-    cached = _cached_result(output_path, recipe, stream, camera, frame_count)
+    frame_duration_ns = int(round(float(time_base.frame_duration_ns)))
+    if speed_curve is not None:
+        source_offsets_ns = speed_curve.sample_output_to_source_offsets(
+            recipe.rendered_duration_ns, frame_duration_ns
+        )
+        frame_count = len(source_offsets_ns)
+    else:
+        frame_count = time_base.ns_to_frame_rounded(recipe.rendered_duration_ns)
+        source_offsets_ns = [time_base.frame_to_ns(i) for i in range(frame_count)]
+    use_default_pipeline = (
+        speed_curve is None and motion_blur_samples <= 1 and color_config is None
+    )
+    cached = _cached_result(output_path, recipe, stream, camera, frame_count) if use_default_pipeline else None
     if cached is not None:
         return cached
 
@@ -79,6 +243,9 @@ def render_stream_shot(
             f"render range ends at {end_ns} ns, beyond source duration {stream.duration_ns} ns"
         )
     rate = f"{recipe.frame_rate_num}/{recipe.frame_rate_den}"
+    color_args = build_color_ffmpeg_args(color_config) if color_config is not None else None
+    pixel_fmt = color_args["pixel_format"] if color_args is not None else recipe.pixel_format
+    output_duration_s = frame_count * recipe.frame_rate_den / recipe.frame_rate_num
     command = [
         imageio_ffmpeg.get_ffmpeg_exe(),
         "-hide_banner",
@@ -95,31 +262,93 @@ def render_stream_shot(
         rate,
         "-i",
         "-",
-        "-ss",
-        f"{start_ns / 1_000_000_000:.9f}",
-        "-i",
-        str(stream.source_path),
-        "-map",
-        "0:v:0",
-        "-map",
-        "1:a:0?",
-        "-frames:v",
-        str(frame_count),
-        "-t",
-        f"{(end_ns - start_ns) / 1_000_000_000:.9f}",
-        *video_encoder_arguments(recipe.codec),
-        "-pix_fmt",
-        recipe.pixel_format,
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-af",
-        "aresample=async=1:first_pts=0",
-        "-movflags",
-        "+faststart",
-        str(output_path),
     ]
+    src_duration_s = max(1e-3, (end_ns - start_ns) / 1_000_000_000.0)
+    preserve_speed_audio = speed_curve is not None and stream.has_audio
+    if speed_curve is None:
+        command.extend(
+            [
+                "-ss",
+                f"{start_ns / 1_000_000_000:.9f}",
+                "-i",
+                str(stream.source_path),
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0?",
+                "-frames:v",
+                str(frame_count),
+                "-t",
+                f"{src_duration_s:.9f}",
+            ]
+        )
+    elif preserve_speed_audio:
+        command.extend(
+            [
+                "-ss",
+                f"{start_ns / 1_000_000_000:.9f}",
+                "-t",
+                f"{src_duration_s:.9f}",
+                "-i",
+                str(stream.source_path),
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0?",
+                "-frames:v",
+                str(frame_count),
+                "-t",
+                f"{output_duration_s:.9f}",
+            ]
+        )
+    else:
+        command.extend(
+            [
+                "-map",
+                "0:v:0",
+                "-frames:v",
+                str(frame_count),
+                "-t",
+                f"{output_duration_s:.9f}",
+            ]
+        )
+    if color_args and color_args["vf_filters"]:
+        command.extend(["-vf", ",".join(color_args["vf_filters"])])
+    command.extend(
+        [
+            *video_encoder_arguments(recipe.codec),
+            "-pix_fmt",
+            pixel_fmt,
+        ]
+    )
+    if color_args and color_args["color_tags"]:
+        command.extend(color_args["color_tags"])
+    if speed_curve is None:
+        command.extend(
+            [
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-af",
+                "aresample=async=1:first_pts=0",
+            ]
+        )
+    elif preserve_speed_audio:
+        eff_speed = src_duration_s / max(1e-3, output_duration_s)
+        atempo_chain = build_atempo_filter_chain(eff_speed)
+        command.extend(
+            [
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-af",
+                f"{atempo_chain},afade=t=in:st=0:d=0.03,aresample=async=1:first_pts=0",
+            ]
+        )
+    command.extend(["-movflags", "+faststart", str(output_path)])
+
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     source_frames = stream.iter_frames(start_ns=start_ns, end_ns=end_ns)
     current = stream.read_frame(start_ns)
@@ -128,18 +357,20 @@ def render_stream_shot(
         current = following
         following = next(source_frames, None)
     try:
-        for frame_index in range(frame_count):
-            media_time_ns = start_ns + time_base.frame_to_ns(frame_index)
+        for offset_ns in source_offsets_ns:
+            media_time_ns = start_ns + offset_ns
             while following is not None and following.media_time_ns <= media_time_ns:
                 current = following
                 following = next(source_frames, None)
-            pose = camera.at(media_time_ns)
-            frame = render_perspective(
+            frame = _render_frame_with_motion_blur(
                 current.rgb,
+                camera,
+                media_time_ns,
                 recipe.output_width,
                 recipe.output_height,
-                pose.hfov_rad,
-                pose.quaternion_wxyz,
+                frame_duration_ns=frame_duration_ns,
+                motion_blur_samples=motion_blur_samples,
+                shutter_angle_deg=shutter_angle_deg,
             )
             process.stdin.write(frame.tobytes())
         process.stdin.close()
@@ -164,7 +395,14 @@ def render_stream_shot(
         "backend_version": recipe.backend_version,
         **ffmpeg_identity(),
         "source": "continuous_spherical_video",
-        "audio": "PRESERVED_AAC" if stream.has_audio else "NOT_PRESENT",
+        "projection": camera.projection,
+        "motion_blur_samples": max(1, int(motion_blur_samples)),
+        "speed_retimed": speed_curve is not None,
+        "audio": (
+            ("RETIMED_ATEMPO_AAC" if preserve_speed_audio else "NOT_PRESENT")
+            if speed_curve is not None
+            else ("PRESERVED_AAC" if stream.has_audio else "NOT_PRESENT")
+        ),
         "effective_horizontal_samples": estimate_effective_horizontal_samples(
             stream.width, camera.at(start_ns).hfov_rad
         ),

@@ -78,6 +78,7 @@ SCENE_STYLE_MATCH = {
     "family": 0.96,
     "group": 0.94,
     "animal": 0.90,
+    "event": 0.92,
 }
 
 

@@ -50,15 +50,18 @@ CAMERA_ACTION_TERMS: dict[str, tuple[str, ...]] = {
         r"(?<![a-z])pull[- ]?back(?![a-z])",
     ),
 }
-SCENE_ALIASES = {"ski": "sports", "life": "family"}
+SCENE_ALIASES = {"ski": "sports", "cycling": "sports", "riding": "sports", "motorcycle": "sports", "life": "family"}
 SCENE_TERMS = {
-    "sports": r"\b(?:ski(?:ing)?|snowboard(?:ing)?|sport(?:s)?|cycling|surf(?:ing)?)\b|滑雪|运动集锦|极限运动|运动记录|骑行|冲浪|滑板|跑步",
+    "sports": (
+        r"\b(?:ski(?:ing)?|snowboard(?:ing)?|sport(?:s)?|cycling|bike|bicycle|ride|motorcycle|motorbike|moto|biker|rider|riding|surf(?:ing)?)\b"
+        r"|滑雪|运动集锦|极限运动|运动记录|骑行|骑手|车手|摩托|机车|摩旅|单车|自行车|冲浪|滑板|跑步"
+    ),
     "family": r"\b(?:family|life|children)\b|家庭|亲子|生活",
     "travel": r"\b(?:travel|scenery|landscape)\b|旅拍|旅行|风景",
     "pets": r"\b(?:pets?|dogs?|cats?)\b|宠物",
     "social": r"\b(?:social|party|group)\b|社交|聚会",
     "performance": r"\b(?:performance|concert|competition)\b|表演|赛事|演出",
-    "pov": r"\b(?:pov|first.person|adventure)\b|第一视角|冒险",
+    "pov": r"\b(?:pov|first.person|adventure)\b|第一视角|第一人称|冒险",
 }
 EVENT_TAXONOMY = {
     "sports": ("jump", "turn", "landing", "overtake", "finish"),
@@ -117,10 +120,10 @@ EVENT_HANDLES_NS: dict[tuple[str, str | None], tuple[int, int]] = {
     ("pov", None): (1_500_000_000, 2_000_000_000),
 }
 EVENT_TERMS: tuple[tuple[str, str], ...] = (
-    ("jump", r"\bjump(?:s|ing)?\b|跳跃|腾空"),
-    ("turn", r"\bturn(?:s|ing)?\b|转弯|过弯|压弯"),
+    ("jump", r"\bjump(?:s|ing)?\b|跳跃|腾空|起跳"),
+    ("turn", r"\b(?:turn(?:s|ing)?|corner(?:s|ing)?|curve(?:s)?|bend(?:s)?|lean(?:ing)?)\b|转弯|过弯|压弯|弯道|入弯|出弯|拐弯|急弯"),
     ("landing", r"\blanding\b|落地"),
-    ("overtake", r"\bovertak(?:e|ing)\b|超越"),
+    ("overtake", r"\bovertak(?:e|ing)\b|超越|超车"),
     ("finish", r"\bfinish(?:ing)?\b|完赛|终点"),
     ("interaction", r"\binteraction(?:s)?\b|互动"),
     ("first_time", r"\bfirst time\b|第一次"),

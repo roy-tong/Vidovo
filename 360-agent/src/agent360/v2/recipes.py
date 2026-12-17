@@ -58,7 +58,8 @@ class ViewpointRecipe(RecipeModel):
     ifov_rad_per_px: Optional[float] = Field(default=None, gt=0.0)
     effective_sampling_ratio: float = Field(default=1.0, ge=0.0)
     aspect_ratio: str = "16:9"
-    projection_mode: Literal["rectilinear", "stereographic", "pannini"] = "rectilinear"
+    projection_mode: Literal["rectilinear", "stereographic", "pannini", "panini", "fisheye"] = "rectilinear"
+    distortion: float = Field(default=0.0, ge=0.0, le=1.0)
 
     @field_validator("direction_xyz")
     @classmethod
@@ -69,10 +70,14 @@ class ViewpointRecipe(RecipeModel):
         return (value[0] / norm, value[1] / norm, value[2] / norm)
 
 
+KeyframeEasing = Literal["linear", "ease_in_out", "ease_in", "ease_out", "cubic_bezier", "hold"]
+
+
 class QuaternionKeyframe(RecipeModel):
     media_time_ns: int = Field(ge=0)
     quaternion_wxyz: tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0)
     hfov_deg: float = Field(default=90.0, gt=15.0, lt=165.0)
+    easing: KeyframeEasing = "ease_in_out"
 
     @field_validator("quaternion_wxyz")
     @classmethod
@@ -90,7 +95,7 @@ class QuaternionTrajectory(RecipeModel):
     motion_kind: Literal["quaternion_trajectory"] = "quaternion_trajectory"
     motion_id: str
     motion_type: SpatialMotionType = "follow"
-    reference_frame: Literal["original_sphere", "stabilized_sphere", "horizon"] = "horizon"
+    reference_frame: Literal["original_sphere", "stabilized_sphere", "horizon", "direction_lock"] = "horizon"
     keyframes: list[QuaternionKeyframe] = Field(min_length=1)
     max_angular_speed_deg_s: float = Field(default=0.0, ge=0.0)
     horizon_locked: bool = True

@@ -687,6 +687,13 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         "visual_metrics": [shot["quality"]["visual"] for shot in shots],
         "visual_skipped_sources": [],
     }
+    from agent360.director_v2.production_bridge import audit_rendered_shots_with_director
+
+    director_audit = audit_rendered_shots_with_director(
+        shots,
+        job=job,
+        renders_dir=workspace / "renders",
+    )
     render_result = {
         "status": "DELIVERED",
         "shots": shots,
@@ -695,6 +702,10 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         "exports": exports,
         "receipt": str(receipt_path),
         "project_path": str(project.path),
+        "rhythm_sound_plan": director_audit["rhythm_sound_plan"],
+        "film_critic": director_audit["film_critic"],
+        "pixel_verification": director_audit["pixel_verification"],
+        "color_match_plan": director_audit["color_match_plan"],
     }
     result = finalize_delivery(
         job,

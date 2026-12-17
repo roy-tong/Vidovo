@@ -9,6 +9,92 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 QuaternionLike = Sequence[float]
 VectorLike = Sequence[float]
+EasingMode = Literal["linear", "ease_in_out", "ease_in", "ease_out", "cubic_bezier", "hold"]
+ProjectionMode = Literal["rectilinear", "panini", "fisheye", "stereographic"]
+
+
+def _cubic_bezier_eval(t: float, p1: float, p2: float) -> float:
+    u = 1.0 - t
+    return 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t
+
+
+def evaluate_easing(
+    fraction: float,
+    mode: EasingMode = "linear",
+    bezier_p1: Tuple[float, float] = (0.42, 0.0),
+    bezier_p2: Tuple[float, float] = (0.58, 1.0),
+) -> float:
+    """Map normalized segment time in [0, 1] through a deterministic easing curve."""
+    x = min(1.0, max(0.0, float(fraction)))
+    if mode == "linear":
+        return x
+    if mode == "hold":
+        return 1.0 if x >= 1.0 else 0.0
+    if mode == "ease_in_out":
+        # Smoothstep mountain velocity profile (zero acceleration at both endpoints)
+        return x * x * (3.0 - 2.0 * x)
+    if mode == "ease_in":
+        return x * x
+    if mode == "ease_out":
+        return 1.0 - (1.0 - x) * (1.0 - x)
+    if mode == "cubic_bezier":
+        x1, y1 = float(bezier_p1[0]), float(bezier_p1[1])
+        x2, y2 = float(bezier_p2[0]), float(bezier_p2[1])
+        lo, hi = 0.0, 1.0
+        for _ in range(28):
+            mid = 0.5 * (lo + hi)
+            if _cubic_bezier_eval(mid, x1, x2) < x:
+                lo = mid
+            else:
+                hi = mid
+        t = 0.5 * (lo + hi)
+        return min(1.0, max(0.0, _cubic_bezier_eval(t, y1, y2)))
+    raise ValueError(f"unsupported easing mode: {mode}")
+
+
+def compose_direction_lock_pose(
+    base_view_quaternion: QuaternionLike,
+    body_orientation_quaternion: QuaternionLike,
+) -> np.ndarray:
+    """Lock camera pitch/roll to horizon while following body/helmet yaw heading."""
+    body_forward = rotate_vector(body_orientation_quaternion, [0.0, 0.0, 1.0])
+    body_yaw = math.atan2(float(body_forward[0]), float(body_forward[2]))
+    view_forward = rotate_vector(base_view_quaternion, [0.0, 0.0, 1.0])
+    view_forward /= max(1e-12, float(np.linalg.norm(view_forward)))
+    view_yaw = math.atan2(float(view_forward[0]), float(view_forward[2]))
+    view_pitch = -math.asin(min(1.0, max(-1.0, float(view_forward[1]))))
+    return quaternion_from_euler(yaw_rad=body_yaw + view_yaw, pitch_rad=view_pitch, roll_rad=0.0)
+
+
+def insert_hold_anchors(
+    keyframes: Sequence["VirtualCameraKeyframe"],
+    *,
+    hold_start_ns: int = 400_000_000,
+    hold_end_ns: int = 400_000_000,
+    min_move_ns: int = 300_000_000,
+) -> List["VirtualCameraKeyframe"]:
+    """Insert static hold anchors before/after a camera move so moves start and settle cleanly."""
+    if len(keyframes) < 2:
+        return list(keyframes)
+    first = keyframes[0]
+    last = keyframes[-1]
+    total_ns = last.media_time_ns - first.media_time_ns
+    if total_ns < hold_start_ns + hold_end_ns + min_move_ns:
+        return list(keyframes)
+    result: List[VirtualCameraKeyframe] = []
+    start_anchor_t = first.media_time_ns + hold_start_ns
+    end_anchor_t = last.media_time_ns - hold_end_ns
+    if hold_start_ns > 0 and start_anchor_t < keyframes[1].media_time_ns:
+        result.append(first.model_copy(update={"easing": "hold"}))
+        result.append(first.model_copy(update={"media_time_ns": start_anchor_t}))
+    else:
+        result.append(first)
+    for kf in keyframes[1:-1]:
+        result.append(kf)
+    if hold_end_ns > 0 and end_anchor_t > result[-1].media_time_ns:
+        result.append(last.model_copy(update={"media_time_ns": end_anchor_t, "easing": "hold"}))
+    result.append(last)
+    return result
 
 
 def normalize_quaternion(quaternion: QuaternionLike) -> np.ndarray:
@@ -178,6 +264,9 @@ class VirtualCameraKeyframe(BaseModel):
     media_time_ns: int
     quaternion_wxyz: List[float]
     hfov_rad: float = Field(gt=0, lt=math.pi)
+    easing: EasingMode = "linear"
+    bezier_p1: Tuple[float, float] = (0.42, 0.0)
+    bezier_p2: Tuple[float, float] = (0.58, 1.0)
 
     @field_validator("quaternion_wxyz")
     @classmethod
@@ -191,12 +280,13 @@ class VirtualCamera(BaseModel):
     schema_: Literal["uep.virtual-camera/1"] = Field(default="uep.virtual-camera/1", alias="schema")
     camera_id: str
     reference_frame: str = "stabilized_sphere"
-    projection: Literal["rectilinear"] = "rectilinear"
+    projection: ProjectionMode = "rectilinear"
+    distortion: float = Field(default=0.0, ge=0.0, le=1.0)
     aspect_ratio: Tuple[int, int] = (16, 9)
     orientation_convention: Literal["parent_from_child"] = "parent_from_child"
     keyframes: List[VirtualCameraKeyframe]
     orientation_interpolation: Literal["slerp"] = "slerp"
-    fov_interpolation: Literal["linear"] = "linear"
+    fov_interpolation: Literal["linear", "eased"] = "linear"
     stabilization_ref: Optional[str] = None
 
     @model_validator(mode="after")
@@ -208,9 +298,26 @@ class VirtualCamera(BaseModel):
             raise ValueError("virtual camera keyframes must have strictly increasing times")
         return self
 
-    def _render_pose(self, quaternion: QuaternionLike, hfov_rad: float) -> "VirtualCameraPose":
+    def _render_pose(
+        self,
+        quaternion: QuaternionLike,
+        hfov_rad: float,
+        *,
+        body_orientation_wxyz: Optional[QuaternionLike] = None,
+    ) -> "VirtualCameraPose":
         quaternion = normalize_quaternion(quaternion)
-        if self.reference_frame == "horizon":
+        if self.reference_frame == "direction_lock":
+            if body_orientation_wxyz is not None:
+                quaternion = compose_direction_lock_pose(quaternion, body_orientation_wxyz)
+            else:
+                forward = rotate_vector(quaternion, [0, 0, 1])
+                forward /= np.linalg.norm(forward)
+                quaternion = quaternion_from_euler(
+                    yaw_rad=math.atan2(forward[0], forward[2]),
+                    pitch_rad=-math.asin(min(1.0, max(-1.0, forward[1]))),
+                    roll_rad=0.0,
+                )
+        elif self.reference_frame == "horizon":
             forward = rotate_vector(quaternion, [0, 0, 1])
             forward /= np.linalg.norm(forward)
             quaternion = quaternion_from_euler(
@@ -220,20 +327,44 @@ class VirtualCamera(BaseModel):
             )
         return VirtualCameraPose(np.array(quaternion), hfov_rad)
 
-    def at(self, media_time_ns: int) -> "VirtualCameraPose":
+    def at(
+        self,
+        media_time_ns: int,
+        *,
+        body_orientation_wxyz: Optional[QuaternionLike] = None,
+    ) -> "VirtualCameraPose":
         if media_time_ns <= self.keyframes[0].media_time_ns:
             keyframe = self.keyframes[0]
-            return self._render_pose(keyframe.quaternion_wxyz, keyframe.hfov_rad)
+            return self._render_pose(
+                keyframe.quaternion_wxyz,
+                keyframe.hfov_rad,
+                body_orientation_wxyz=body_orientation_wxyz,
+            )
         if media_time_ns >= self.keyframes[-1].media_time_ns:
             keyframe = self.keyframes[-1]
-            return self._render_pose(keyframe.quaternion_wxyz, keyframe.hfov_rad)
+            return self._render_pose(
+                keyframe.quaternion_wxyz,
+                keyframe.hfov_rad,
+                body_orientation_wxyz=body_orientation_wxyz,
+            )
         for start, end in zip(self.keyframes, self.keyframes[1:]):
             if start.media_time_ns <= media_time_ns <= end.media_time_ns:
                 interval = end.media_time_ns - start.media_time_ns
-                fraction = (media_time_ns - start.media_time_ns) / interval
-                quaternion = slerp(start.quaternion_wxyz, end.quaternion_wxyz, fraction)
-                hfov = start.hfov_rad + fraction * (end.hfov_rad - start.hfov_rad)
-                return self._render_pose(quaternion, hfov)
+                raw_fraction = (media_time_ns - start.media_time_ns) / interval
+                eased = evaluate_easing(
+                    raw_fraction,
+                    mode=start.easing,
+                    bezier_p1=start.bezier_p1,
+                    bezier_p2=start.bezier_p2,
+                )
+                quaternion = slerp(start.quaternion_wxyz, end.quaternion_wxyz, eased)
+                fov_t = eased if (self.fov_interpolation == "eased" or start.easing != "linear") else raw_fraction
+                hfov = start.hfov_rad + fov_t * (end.hfov_rad - start.hfov_rad)
+                return self._render_pose(
+                    quaternion,
+                    hfov,
+                    body_orientation_wxyz=body_orientation_wxyz,
+                )
         raise AssertionError("unreachable virtual camera interpolation state")
 
 

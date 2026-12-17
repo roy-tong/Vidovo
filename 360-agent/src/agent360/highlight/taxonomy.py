@@ -23,6 +23,7 @@ SceneProfile = Literal[
     "family",
     "group",
     "animal",
+    "event",
 ]
 CameraMove = Literal["static_lock", "follow_tracking", "reveal", "lead", "zoom"]
 AngleClass = Literal["front", "front_side", "side", "rear_side", "rear", "top", "bottom"]
@@ -419,6 +420,12 @@ def canonical_scene(value: Optional[str]) -> SceneProfile:
         "skiing": "ski",
         "bike": "cycling",
         "bicycle": "cycling",
+        "motorcycle": "cycling",
+        "motorbike": "cycling",
+        "moto": "cycling",
+        "riding": "cycling",
+        "rider": "cycling",
+        "biker": "cycling",
         "surf": "surfing",
         "dive": "diving",
         "landscape": "travel",

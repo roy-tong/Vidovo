@@ -5,65 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vidovo Highlight Review</title>
 <style>
-  :root { color-scheme: dark; --bg:#0f1216; --panel:#171c23; --panel2:#121820; --line:#2c3440; --text:#e8edf3; --muted:#93a0b0; --good:#48c78e; --bad:#f26d6d; --warn:#e6b450; --accent:#79b8ff; }
-  body { margin:0; padding:28px; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  :root { color-scheme: dark; --bg:#0f1216; --panel:#171c23; --panel2:#121820; --line:#2c3440; --text:#e8edf3; --muted:#93a0b0; --good:#48c78e; --bad:#f26d6d; --warn:#e6b450; --accent:#b8f58f; --blue:#79b8ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 28px; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif; max-width:1200px; margin-inline:auto; }
   h1 { margin:0 0 6px; font-size:24px; }
   h2 { margin:0 0 8px; font-size:16px; }
   h3 { margin:0; font-size:15px; }
   .muted { color:var(--muted); }
-  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:18px 0; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:14px 0; }
   input, button, select, textarea { font:inherit; }
-  input[type=text], input[type=number], select, textarea { background:#0b0e12; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 11px; }
+  input[type=text], input[type=number], select, textarea { background:#0b0e12; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 11px; }
   input[type=text] { min-width:210px; }
-  input[type=number] { width:92px; }
-  textarea { width:100%; min-height:64px; box-sizing:border-box; }
-  button { background:#1f6feb; color:white; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; }
-  button.secondary { background:#2c3440; }
+  input[type=number] { width:86px; }
+  textarea { width:100%; min-height:64px; }
+  button { background:#1f6feb; color:white; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.primary-green { background:var(--accent); color:#102212; font-weight:600; }
+  button.secondary { background:#2c3440; color:var(--text); }
   button.reject { background:#8b2f2f; }
-  button.small { padding:5px 9px; font-size:12px; }
+  button.small { padding:5px 10px; font-size:12px; }
   button:disabled { opacity:.55; cursor:default; }
+  .banner { background:rgba(230,180,80,.14); border:1px solid rgba(230,180,80,.45); color:#f3d285; border-radius:10px; padding:10px 14px; margin:10px 0; }
   .timeline { position:relative; height:44px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; margin:12px 0 20px; overflow:hidden; }
   .timeline .tick { position:absolute; top:0; bottom:0; width:2px; background:rgba(121,184,255,.55); cursor:pointer; }
   .timeline .tick.rejected { background:rgba(242,109,109,.75); }
   .timeline .tick span { position:absolute; top:45%; left:4px; font-size:10px; color:var(--muted); white-space:nowrap; }
-  .event { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin:14px 0; }
+  .event { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin:16px 0; }
   .event header { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; }
   .badge { border-radius:999px; padding:3px 9px; font-size:12px; font-weight:600; }
   .badge.selected { background:rgba(72,199,142,.16); color:var(--good); }
   .badge.rejected { background:rgba(242,109,109,.16); color:var(--bad); }
-  .badge.score { background:rgba(121,184,255,.14); color:var(--accent); }
+  .badge.score { background:rgba(121,184,255,.14); color:var(--blue); }
   .badge.warn { background:rgba(230,180,80,.16); color:var(--warn); }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-  .chip { background:#0b0e12; border:1px solid var(--line); border-radius:999px; padding:2px 8px; font-size:12px; color:var(--muted); }
+  .chip { background:#0b0e12; border:1px solid var(--line); border-radius:999px; padding:2px 8px; font-size:12px; color:var(--muted); text-decoration:none; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
   .row input[type=text] { flex:1; min-width:180px; }
   .viewpoints { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  .angle-strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-top:10px; }
+  .angle-strip.solo { grid-template-columns:minmax(0, 340px); justify-content:center; }
+  .angle-strip.solo .angle-card:not(.chosen) { display:none; }
+  .angle-card { background:var(--panel2); border:2px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; transition:border-color .15s, background .15s; }
+  .angle-card:hover { border-color:#5b6778; }
+  .angle-card.chosen { border-color:var(--accent); background:#172419; }
+  .angle-card .media-box { position:relative; background:#090c0e; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .angle-card .media-box.portrait { aspect-ratio:9/16; max-height:320px; margin-inline:auto; }
+  .angle-card video { width:100%; height:100%; object-fit:cover; display:block; }
+  .angle-card .tag { position:absolute; top:8px; left:8px; background:rgba(15,18,22,.82); padding:2px 7px; border-radius:5px; font-size:11px; color:#fff; }
+  .angle-card .body { padding:10px 12px; }
+  .angle-card .title-row { display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:600; }
+  .angle-card .radio-dot { width:14px; height:14px; border-radius:50%; border:1.5px solid #879192; flex-shrink:0; }
+  .angle-card.chosen .radio-dot { background:var(--accent); border-color:var(--accent); box-shadow:inset 0 0 0 3px #172419; }
+  .sync-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; padding:8px 10px; background:#0b0e12; border:1px solid var(--line); border-radius:8px; }
+  .sync-bar input[type=range] { flex:1; min-width:140px; accent-color:var(--accent); }
   .shot { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; }
-  .shot.chosen { border-color:var(--accent); box-shadow:0 0 0 1px rgba(121,184,255,.35) inset; }
+  .shot.chosen { border-color:var(--accent); box-shadow:0 0 0 1px rgba(184,245,143,.35) inset; }
   .shot header { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; }
   .kv { color:var(--muted); font-size:12px; margin-top:4px; }
-  .safe-frame { position:relative; height:104px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#0b0e12; background-image:linear-gradient(to right, transparent calc(33.33% - 1px), var(--line) calc(33.33% - 1px), var(--line) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.66% - 1px), var(--line) calc(66.66% - 1px), var(--line) calc(66.66% + 1px), transparent calc(66.66% + 1px)), linear-gradient(to bottom, transparent calc(33.33% - 1px), var(--line) calc(33.33% - 1px), var(--line) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.66% - 1px), var(--line) calc(66.66% - 1px), var(--line) calc(66.66% + 1px), transparent calc(66.66% + 1px)); }
-  .safe-frame .safe-box { position:absolute; inset:5%; border:1px dashed rgba(230,180,80,.75); border-radius:6px; }
-  .safe-frame .safe-label { position:absolute; right:6px; bottom:4px; font-size:10px; color:var(--warn); }
   pre { white-space:pre-wrap; background:#0b0e12; border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; max-height:360px; }
   .output { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:26px; }
-  .split { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
   .hidden { display:none; }
 </style>
 </head>
 <body>
 <h1>Vidovo Highlight Review</h1>
-<p class="muted">读取 job 的 highlight plan，筛选候选、比较机位、记录接受/拒绝与理由。页面只记录人工决定，不触发渲染，也不代表编辑验收。</p>
+<p class="muted">拍一次，拥有多个摄影机位。同步预览同一精彩瞬间的多个机位，点击切换你想要的画面，再一键只重渲修改过的镜头。</p>
 
 <div class="bar">
   <input id="job" type="text" placeholder="job id，例如 job_..." />
   <input id="reviewer" type="text" placeholder="reviewer 名称" />
   <button id="load">Load</button>
+  <button id="gen-all-previews" class="secondary">生成全部多机位预览</button>
   <button id="save" class="secondary">Save review</button>
+  <button id="apply-render" class="primary-green">保存并仅重渲修改镜头</button>
   <button id="refresh" class="secondary">Refresh job</button>
 </div>
 <p id="job-status" class="muted">Job status: not loaded</p>
 <p id="status" class="muted"></p>
+<div id="duration-banner" class="banner hidden"></div>
 
 <div class="bar">
   <input id="filter-q" type="text" placeholder="搜索事件、描述、主体" />
@@ -99,6 +117,16 @@
   <pre id="output-json" class="hidden"></pre>
 </section>
 
+<section class="output">
+  <h2>AI 导演多风格方案 · 五级审美审查 (MOS9 / E01–E16) · FreeView</h2>
+  <p class="muted">查看同素材 5 种创作意图方案、镜头组与五维节奏规划、像素级实测审查与 31 项专业剪辑技能。</p>
+  <div class="bar">
+    <button id="load-director" class="secondary">加载 AI 导演与 MOS9 审查</button>
+    <button id="load-skills" class="secondary">浏览 31 项 Editing Skills</button>
+  </div>
+  <pre id="director-json" class="hidden"></pre>
+</section>
+
 <pre id="output" class="hidden"></pre>
 
 <script>
@@ -107,9 +135,13 @@ const state = {
   decisions: {},
   reasons: {},
   preferredShots: {},
+  multiAngleOptions: {},
   previewArtifacts: [],
+  estimatedUsableDurationS: null,
+  durationGapWarning: null,
   jobStatus: null,
   outputReview: null,
+  soloByEvent: {},
   filter: { q: "", category: "", decision: "" },
 };
 
@@ -145,12 +177,32 @@ function decisionFor(highlightId) {
   return highlight ? highlight.selection : "unknown";
 }
 
+function previewArtifactForEvent(event) {
+  if (!state.previewArtifacts.length) return null;
+  const assetId = event.asset_id || (state.document && state.document.asset_id) || "";
+  const exact = state.previewArtifacts.find(item => !item.is_reel && assetId && item.artifact_id.includes(assetId));
+  if (exact) return exact;
+  const nonReel = state.previewArtifacts.find(item => !item.is_reel);
+  return nonReel || state.previewArtifacts[0];
+}
+
 function refreshSummary() {
   const highlights = state.document ? state.document.highlights || [] : [];
   const selected = highlights.filter(item => decisionFor(item.highlight_id) === "selected").length;
   const rejected = highlights.filter(item => decisionFor(item.highlight_id) === "rejected").length;
+  const pickedAngles = Object.keys(state.preferredShots).length;
   document.getElementById("summary").textContent =
-    highlights.length + " highlights · accepted " + selected + " · rejected " + rejected;
+    highlights.length + " highlights · accepted " + selected + " · rejected " + rejected + " · picked angles " + pickedAngles;
+  const banner = document.getElementById("duration-banner");
+  if (state.durationGapWarning) {
+    banner.textContent = "时长提示：" + state.durationGapWarning;
+    banner.classList.remove("hidden");
+  } else if (state.estimatedUsableDurationS) {
+    banner.textContent = "预计可用有效时长：" + state.estimatedUsableDurationS + "s";
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
 }
 
 function renderTimeline() {
@@ -190,11 +242,123 @@ async function applyCorrection(correction) {
   });
   const payload = await response.json();
   if (!response.ok) { setStatus("Correction failed: " + response.status + " " + (payload.error || "")); return; }
-  setStatus(payload.status === "APPLIED" ? "Correction applied; render again to see it" : "Correction rejected");
+  setStatus(payload.status === "APPLIED" ? "Correction applied; click '保存并仅重渲修改镜头' to render" : "Correction rejected");
   const out = document.getElementById("output");
-  out.hidden = false;
+  out.classList.remove("hidden");
   out.textContent = JSON.stringify(payload.correction || payload, null, 2);
   if (payload.document) render(payload.document);
+}
+
+async function generatePreviews(eventId = null) {
+  const job = document.getElementById("job").value.trim();
+  if (!job) { setStatus("请输入 job id"); return; }
+  setStatus(eventId ? ("正在生成 " + eventId + " 的多机位同步预览…") : "正在生成全部事件的多机位同步预览…");
+  const response = await fetch("/api/jobs/" + encodeURIComponent(job) + "/highlight/previews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(eventId ? { event_id: eventId } : {}),
+  });
+  const payload = await response.json();
+  if (!response.ok) { setStatus("生成预览失败: " + response.status + " " + (payload.error || "")); return; }
+  state.multiAngleOptions = payload.multi_angle_options || state.multiAngleOptions;
+  setStatus("多机位同步预览已就绪，点击任意机位卡片即可切换。");
+  if (state.document) render(state.document);
+}
+
+function renderMultiAngleSection(eventId, shots) {
+  const options = state.multiAngleOptions[eventId] || [];
+  const section = el("div", { class: "viewpoints" });
+  const topRow = el("div", { class: "row" });
+  topRow.appendChild(el("h2", {}, "多视角候选 · 多机位同步对照"));
+  const genBtn = el("button", { class: "small secondary" }, "生成本段多机位同步预览");
+  genBtn.onclick = () => generatePreviews(eventId).catch(err => setStatus(String(err)));
+  topRow.appendChild(genBtn);
+  const isSolo = Boolean(state.soloByEvent[eventId]);
+  const soloBtn = el("button", { class: "small secondary" }, isSolo ? "返回多机位对照" : "单看所选机位");
+  soloBtn.onclick = () => {
+    state.soloByEvent[eventId] = !state.soloByEvent[eventId];
+    render(state.document);
+  };
+  topRow.appendChild(soloBtn);
+  section.appendChild(topRow);
+
+  if (options.length) {
+    const strip = el("div", { class: "angle-strip" + (isSolo ? " solo" : "") });
+    const videos = [];
+    const chosenId = state.preferredShots[eventId] || options[0].shot_id;
+    const isPortrait = state.jobStatus && state.jobStatus.output && state.jobStatus.output.aspect_ratio === "9:16";
+    for (const opt of options) {
+      const selected = chosenId === opt.shot_id;
+      const card = el("div", { class: "angle-card" + (selected ? " chosen" : ""), "data-shot-id": opt.shot_id });
+      const mediaBox = el("div", { class: "media-box" + (isPortrait ? " portrait" : "") });
+      mediaBox.appendChild(el("span", { class: "tag" }, opt.angle_key || opt.scheme || "angle"));
+      if (opt.preview_url) {
+        const video = el("video", { src: opt.preview_url, muted: "", loop: "", playsinline: "", preload: "metadata" });
+        video.muted = true;
+        mediaBox.appendChild(video);
+        videos.push(video);
+      } else {
+        mediaBox.appendChild(el("span", { class: "muted" }, "点击上方生成同步预览"));
+      }
+      card.appendChild(mediaBox);
+      const body = el("div", { class: "body" });
+      const titleRow = el("div", { class: "title-row" });
+      titleRow.appendChild(el("span", {}, opt.label || opt.shot_id));
+      titleRow.appendChild(el("span", { class: "radio-dot" }));
+      body.appendChild(titleRow);
+      body.appendChild(el("div", { class: "kv" },
+        "yaw " + Number(opt.yaw_deg || 0).toFixed(0) + "° · pitch " + Number(opt.pitch_deg || 0).toFixed(0) +
+        "° · HFOV " + Number(opt.hfov_deg || 80).toFixed(0) + "°"
+      ));
+      if (opt.description) body.appendChild(el("div", { class: "kv" }, opt.description));
+      card.appendChild(body);
+      card.onclick = () => {
+        state.preferredShots[eventId] = opt.shot_id;
+        render(state.document);
+      };
+      strip.appendChild(card);
+    }
+    section.appendChild(strip);
+
+    if (videos.length) {
+      const syncBar = el("div", { class: "sync-bar" });
+      const playBtn = el("button", { class: "small" }, "同步播放");
+      const seek = el("input", { type: "range", min: "0", max: "4", step: "0.02", value: "0" });
+      const timeOut = el("span", { class: "kv" }, "0.00s");
+      const master = videos[0];
+      master.onloadedmetadata = () => {
+        if (master.duration && isFinite(master.duration)) seek.max = master.duration.toFixed(2);
+      };
+      master.ontimeupdate = () => {
+        seek.value = master.currentTime.toFixed(2);
+        timeOut.textContent = master.currentTime.toFixed(2) + " / " + (master.duration ? master.duration.toFixed(2) : "0.00") + "s";
+      };
+      playBtn.onclick = () => {
+        if (master.paused) {
+          for (const v of videos) { v.currentTime = master.currentTime; v.play().catch(() => {}); }
+          playBtn.textContent = "暂停";
+        } else {
+          for (const v of videos) v.pause();
+          playBtn.textContent = "同步播放";
+        }
+      };
+      seek.oninput = () => {
+        const t = Number(seek.value);
+        for (const v of videos) { v.pause(); v.currentTime = t; }
+        playBtn.textContent = "同步播放";
+      };
+      syncBar.append(playBtn, seek, timeOut);
+      section.appendChild(syncBar);
+    }
+  }
+
+  if (shots.length) {
+    const details = el("details", { style: "margin-top:10px" });
+    details.appendChild(el("summary", { class: "muted", style: "cursor:pointer" }, "展开精细视角参数调整（yaw / pitch / HFOV）"));
+    for (const shot of shots) details.appendChild(renderShot(eventId, shot));
+    section.appendChild(details);
+  }
+  return section;
 }
 
 function renderShot(eventId, shot) {
@@ -234,11 +398,10 @@ function renderShot(eventId, shot) {
     pitch_deg: Number(pitch.value),
     hfov_deg: Number(hfov.value),
   }).catch(error => setStatus(String(error)));
-  editRow.append(yaw, pitch, hfov, applyView);
-  node.appendChild(editRow);
   const use = el("button", { class: "small secondary" }, state.preferredShots[eventId] === shot.shot_id ? "Chosen" : "Use viewpoint");
   use.onclick = () => { state.preferredShots[eventId] = shot.shot_id; render(state.document); };
-  node.appendChild(use);
+  editRow.append(yaw, pitch, hfov, applyView, use);
+  node.appendChild(editRow);
   return node;
 }
 
@@ -254,8 +417,7 @@ function highlightCard(highlight) {
   const selection = decisionFor(highlight.highlight_id);
   right.appendChild(badge(selection));
   if (highlight.event_value) right.appendChild(el("span", { class: "badge score" }, "value " + Number(highlight.event_value.score || 0).toFixed(2) + " · " + (highlight.event_value.grade || "")));
-  const eventBadge = el("span", { class: "badge warn" }, event.event_id || "event");
-  right.appendChild(eventBadge);
+  right.appendChild(el("span", { class: "badge warn" }, event.event_id || "event"));
   header.appendChild(right);
   card.appendChild(header);
 
@@ -287,13 +449,14 @@ function highlightCard(highlight) {
     const exclude = el("button", { class: "small reject" }, "Exclude event");
     exclude.onclick = () => applyCorrection({ kind: "exclude_event", event_id: event.event_id }).catch(error => setStatus(String(error)));
     rangeRow.append(start, end, applyRange, exclude);
-    if (state.previewArtifacts.length) {
+    const matchedPreview = previewArtifactForEvent(event);
+    if (matchedPreview) {
       const preview = el("a", {
         class: "chip",
-        href: state.previewArtifacts[0].url + "#t=" + (event.source_range_ns[0] / 1e9).toFixed(2),
+        href: matchedPreview.url + "#t=" + (event.source_range_ns[0] / 1e9).toFixed(2),
         target: "_blank",
         rel: "noopener",
-      }, "Open preview @ " + seconds(event.source_range_ns[0]));
+      }, "Open preview (" + matchedPreview.artifact_id + ") @ " + seconds(event.source_range_ns[0]));
       rangeRow.appendChild(preview);
     }
     card.appendChild(rangeRow);
@@ -311,12 +474,8 @@ function highlightCard(highlight) {
   card.appendChild(row);
 
   const shots = shotsFor(highlight.event_id);
-  if (shots.length) {
-    const section = el("div", { class: "viewpoints" });
-    section.appendChild(el("h2", {}, "多视角候选"));
-    section.appendChild(el("p", { class: "muted" }, "同一事件的不同计划机位。选择只记录偏好，不会在本页重新渲染。"));
-    for (const shot of shots) section.appendChild(renderShot(highlight.event_id, shot));
-    card.appendChild(section);
+  if (shots.length || (state.multiAngleOptions[highlight.event_id] || []).length) {
+    card.appendChild(renderMultiAngleSection(highlight.event_id, shots));
   }
   return card;
 }
@@ -336,19 +495,19 @@ function matchesFilter(highlight) {
   return true;
 }
 
-function render(document) {
-  state.document = document;
+function render(plan) {
+  state.document = plan;
   const root = document.getElementById("events");
   root.innerHTML = "";
   const categories = new Set();
-  for (const event of document.events || []) for (const category of event.categories || []) categories.add(category);
+  for (const event of plan.events || []) for (const category of event.categories || []) categories.add(category);
   const select = document.getElementById("filter-category");
   const current = select.value;
   select.innerHTML = "";
   select.appendChild(el("option", { value: "" }, "全部类别"));
   for (const category of Array.from(categories).sort()) select.appendChild(el("option", { value: category }, category));
   select.value = current;
-  for (const highlight of document.highlights || []) if (matchesFilter(highlight)) root.appendChild(highlightCard(highlight));
+  for (const highlight of plan.highlights || []) if (matchesFilter(highlight)) root.appendChild(highlightCard(highlight));
   if (!root.children.length) root.appendChild(el("p", { class: "muted" }, "当前筛选没有候选。"));
   renderTimeline();
   refreshSummary();
@@ -376,7 +535,10 @@ async function load() {
   state.decisions = {};
   state.reasons = {};
   state.preferredShots = {};
+  state.multiAngleOptions = payload.multi_angle_options || {};
   state.previewArtifacts = payload.preview_artifacts || [];
+  state.estimatedUsableDurationS = payload.estimated_usable_duration_s || null;
+  state.durationGapWarning = payload.duration_gap_warning || null;
   const review = payload.review || {};
   for (const item of review.decisions || []) state.decisions[item.highlight_id] = item.decision;
   for (const item of review.decisions || []) if (item.reason) state.reasons[item.highlight_id] = item.reason;
@@ -389,10 +551,10 @@ async function load() {
 async function save() {
   const job = document.getElementById("job").value.trim();
   const reviewer = document.getElementById("reviewer").value.trim() || "unknown";
-  if (!job) { setStatus("请输入 job id"); return; }
+  if (!job) { setStatus("请输入 job id"); return false; }
   if (!Object.keys(state.decisions).length && !Object.keys(state.preferredShots).length) {
     setStatus("还没有决定");
-    return;
+    return false;
   }
   setStatus("Saving…");
   const response = await fetch("/api/jobs/" + encodeURIComponent(job) + "/highlight/review", {
@@ -408,10 +570,40 @@ async function save() {
   });
   const payload = await response.json();
   const output = document.getElementById("output");
-  output.hidden = false;
+  output.classList.remove("hidden");
   output.textContent = JSON.stringify(payload, null, 2);
   setStatus(response.ok ? "Saved review" : "Save failed: " + response.status);
   if (response.ok && payload.document) render(payload.document);
+  return response.ok;
+}
+
+async function applyAndRerender() {
+  const job = document.getElementById("job").value.trim();
+  if (!job) { setStatus("请输入 job id"); return; }
+  if (Object.keys(state.decisions).length || Object.keys(state.preferredShots).length) {
+    const ok = await save();
+    if (!ok) return;
+  }
+  setStatus("正在局部重渲修改的机位（未修改镜头直接复用）…");
+  const response = await fetch("/api/jobs/" + encodeURIComponent(job) + "/highlight/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      decisions: state.decisions,
+      preferred_shots: state.preferredShots,
+    }),
+  });
+  const payload = await response.json();
+  const output = document.getElementById("output");
+  output.classList.remove("hidden");
+  output.textContent = JSON.stringify(payload, null, 2);
+  if (!response.ok) {
+    setStatus("局部重渲失败: " + response.status + " " + (payload.error || ""));
+    return;
+  }
+  const reused = (payload.reused_shot_ids || []).length;
+  const rerendered = (payload.rerendered_shot_ids || []).length;
+  setStatus("已生成新版本 " + (payload.version || "") + "：重渲 " + rerendered + " 个镜头，复用 " + reused + " 个未修改镜头。");
 }
 
 async function loadOutputReview() {
@@ -430,7 +622,7 @@ async function loadOutputReview() {
     " · user_review=" + (payload.user_review ? payload.user_review.decision : "none");
   document.getElementById("output-actions").classList.remove("hidden");
   const out = document.getElementById("output-json");
-  out.hidden = false;
+  out.classList.remove("hidden");
   out.textContent = JSON.stringify(payload, null, 2);
   if (payload.user_review && payload.user_review.reviewer) {
     document.getElementById("output-reviewer").value = payload.user_review.reviewer;
@@ -450,7 +642,7 @@ async function saveOutputReview(decision) {
   });
   const payload = await response.json();
   const out = document.getElementById("output-json");
-  out.hidden = false;
+  out.classList.remove("hidden");
   out.textContent = JSON.stringify(payload, null, 2);
   setStatus(response.ok ? "Output review saved: " + decision : "Output review failed: " + response.status);
   if (response.ok) {
@@ -463,9 +655,27 @@ async function saveOutputReview(decision) {
 }
 
 document.getElementById("load").onclick = () => load().catch(error => setStatus(String(error)));
+document.getElementById("gen-all-previews").onclick = () => generatePreviews().catch(error => setStatus(String(error)));
 document.getElementById("save").onclick = () => save().catch(error => setStatus(String(error)));
+document.getElementById("apply-render").onclick = () => applyAndRerender().catch(error => setStatus(String(error)));
 document.getElementById("refresh").onclick = () => refreshJob().catch(error => { document.getElementById("job-status").textContent = String(error); });
 document.getElementById("load-output").onclick = () => loadOutputReview().catch(error => setStatus(String(error)));
+document.getElementById("load-director").onclick = async () => {
+  const job = document.getElementById("job").value.trim();
+  if (!job) { setStatus("请输入 job id"); return; }
+  const resp = await fetch("/api/jobs/" + encodeURIComponent(job) + "/director");
+  const data = await resp.json();
+  const out = document.getElementById("director-json");
+  out.classList.remove("hidden");
+  out.textContent = JSON.stringify(data, null, 2);
+};
+document.getElementById("load-skills").onclick = async () => {
+  const resp = await fetch("/api/editing-skills");
+  const data = await resp.json();
+  const out = document.getElementById("director-json");
+  out.classList.remove("hidden");
+  out.textContent = JSON.stringify(data, null, 2);
+};
 document.getElementById("accept-output").onclick = () => saveOutputReview("accepted").catch(error => setStatus(String(error)));
 document.getElementById("reject-output").onclick = () => saveOutputReview("rejected").catch(error => setStatus(String(error)));
 document.getElementById("filter-q").oninput = event => { state.filter.q = event.target.value; if (state.document) render(state.document); };

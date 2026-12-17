@@ -442,7 +442,7 @@ class JobService:
                         allowed_statuses = (
                             RESULT_STATUSES | {"BLOCKED", "CANCELLED"}
                             if job.mode == "interop"
-                            else RESULT_STATUSES
+                            else RESULT_STATUSES | {"CANCELLED"}
                         )
                         if result_status not in allowed_statuses:
                             raise ValueError(
@@ -509,6 +509,8 @@ class JobService:
         return job
 
     def cancel_job(self, job_id: str) -> JobManifest:
+        from uep.backends import terminate_active_backend_processes
+
         directory = self._job_directory(job_id)
         with job_lock(directory):
             job = self._read_manifest(job_id)
@@ -527,6 +529,9 @@ class JobService:
             with self._lock:
                 self._jobs[job.job_id] = job
                 self._revisions[job.job_id] = int(updated_row["revision"])
+        # Immediately terminate any active external backend process groups spawned in this runner
+        # so stitching/encoding halts and stops writing frames right away.
+        terminate_active_backend_processes()
         if job.status == "CANCELLED":
             ovo_telemetry.emit(
                 "job.failed", task_id=job.job_id, run_id=job.job_id, status="cancelled",

@@ -801,6 +801,8 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
                 is_static_event=("visual" in ev2.categories and "action" not in ev2.categories),
             )
             ev_score = ev2.event_value.score if ev2.event_value else 70.0
+            peak_phase = next((p for p in ev2.phases if p.phase == "peak"), None)
+            peak_t = (peak_phase.start_ns + peak_phase.end_ns) // 2 if peak_phase else (ev.source_range_ns[0] + ev.source_range_ns[1]) // 2
             for vp_idx, vp in enumerate(vps):
                 shot_id = f"spshot_{ev.event_id}_{vp.viewpoint_type}_{vp_idx + 1}"
                 traj = plan_spatial_camera_trajectory(
@@ -817,8 +819,11 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
                     engine="SPATIAL",
                     event_id=ev.event_id,
                     source_range=TimeRangeV2(start_ns=ev.source_range_ns[0], end_ns=ev.source_range_ns[1]),
+                    event_phases=list(ev2.phases),
+                    peak_time_ns=peak_t,
                     event_value=round(ev_score, 2),
                     shot_quality=80.0,
+                    score_provenance=f"spatial_highlight_v2:{ev.event_id}",
                     event_value_detail=ev2.event_value,
                     shot_roles=(
                         ["ESTABLISHING"]
@@ -868,11 +873,7 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
         return events_v2, highlights_v2, candidates_v2
 
     def repair_shot(
-        self,
-        shot: CandidateShotV2,
-        action: str,
-        *,
-        context: Optional[dict[str, Any]] = None,
+        self, shot: CandidateShotV2, action: str, *, context: Optional[dict[str, Any]] = None
     ) -> CandidateShotV2:
         """Apply targeted spatial repair (WIDEN_FOV, ADJUST_VIEWPOINT, SMOOTH_MOTION, CHANGE_PROJECTION, CHANGE_BOUNDARY)."""
         if shot.engine != "SPATIAL" or not isinstance(shot.framing_recipe, ViewpointRecipe) or not isinstance(
@@ -880,10 +881,7 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
         ):
             raise ValueError("SpatialHighlightEngineV2.repair_shot requires SPATIAL shot and recipes")
         ctx = context or {}
-        vp = shot.framing_recipe
-        traj = shot.motion_recipe
-        new_range = shot.source_range
-
+        vp, traj, new_range = shot.framing_recipe, shot.motion_recipe, shot.source_range
         if action == "WIDEN_FOV":
             new_hfov = min(115.0, vp.hfov_deg + 12.0)
             vp = vp.model_copy(
@@ -896,8 +894,7 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
                 update={"keyframes": [kf.model_copy(update={"hfov_deg": round(new_hfov, 2)}) for kf in traj.keyframes]}
             )
         elif action == "ADJUST_VIEWPOINT":
-            new_pitch = max(-45.0, min(45.0, vp.pitch_deg * 0.5))
-            vp = vp.model_copy(update={"pitch_deg": round(new_pitch, 2)})
+            vp = vp.model_copy(update={"pitch_deg": round(max(-45.0, min(45.0, vp.pitch_deg * 0.5)), 2)})
         elif action == "SMOOTH_MOTION":
             traj = traj.model_copy(
                 update={
@@ -909,22 +906,9 @@ class SpatialHighlightEngineV2(BaseHighlightEngine):
             vp = vp.model_copy(update={"projection_mode": "pannini"})
         elif action == "CHANGE_BOUNDARY":
             pad = int(ctx.get("pad_ns", 500_000_000))
-            new_start = max(0, new_range.start_ns - pad)
-            new_end = new_range.end_ns + pad
-            new_range = TimeRangeV2(start_ns=new_start, end_ns=new_end)
-
+            new_range = TimeRangeV2(start_ns=max(0, new_range.start_ns - pad), end_ns=new_range.end_ns + pad)
         repaired = shot.model_copy(
-            update={
-                "source_range": new_range,
-                "framing_recipe": vp,
-                "motion_recipe": traj,
-                "render_state": "PLANNED",
-            }
+            update={"source_range": new_range, "framing_recipe": vp, "motion_recipe": traj, "render_state": "PLANNED"}
         )
         critic = evaluate_spatial_critic_v2(repaired)
-        return repaired.model_copy(
-            update={
-                "shot_quality": critic.quality.score,
-                "shot_quality_detail": critic.quality,
-            }
-        )
+        return repaired.model_copy(update={"shot_quality": critic.quality.score, "shot_quality_detail": critic.quality})

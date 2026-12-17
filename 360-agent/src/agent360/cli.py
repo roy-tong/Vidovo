@@ -384,6 +384,59 @@ def camera_profile_command(
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+@app.command("learn-edit")
+def learn_edit_command(
+    reference_video: Path = typer.Argument(..., help="Local reference video to deconstruct."),
+    save_name: Optional[str] = typer.Option(
+        None, "--save", help="Persist the learned EditRhythmProfile under this name."
+    ),
+    cut_threshold: float = typer.Option(0.24, "--cut-threshold", help="Frame MAD cut-detection threshold."),
+    sample_fps: float = typer.Option(5.0, "--sample-fps", help="Sampling rate for cut & motion analysis."),
+) -> None:
+    from agent360.cinematography.learn_edit import deconstruct_reference_video, save_edit_profile
+    from agent360.runtime import default_runtime_root
+
+    try:
+        profile = deconstruct_reference_video(
+            reference_video,
+            profile_name=save_name or reference_video.stem,
+            cut_threshold=cut_threshold,
+            sample_fps=sample_fps,
+        )
+        payload = profile.model_dump(mode="json")
+        if save_name:
+            store_dir = default_runtime_root() / "edit_profiles"
+            saved = save_edit_profile(profile, store_dir)
+            payload["saved_profile"] = profile.profile_name
+            payload["saved_path"] = str(saved)
+    except (ValueError, OSError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+@app.command("edit-profiles")
+def edit_profiles_command() -> None:
+    from agent360.cinematography.learn_edit import list_edit_profiles
+    from agent360.runtime import default_runtime_root
+
+    names = list_edit_profiles(default_runtime_root() / "edit_profiles")
+    typer.echo(json.dumps({"profiles": names, "count": len(names)}, ensure_ascii=False, indent=2))
+
+
+@app.command("edit-profile")
+def edit_profile_command(
+    name: str = typer.Argument(...),
+) -> None:
+    from agent360.cinematography.learn_edit import load_edit_profile
+    from agent360.runtime import default_runtime_root
+
+    try:
+        profile = load_edit_profile(name, store_dir=default_runtime_root() / "edit_profiles")
+    except (ValueError, OSError) as exc:
+        raise typer.BadParameter(str(exc))
+    typer.echo(json.dumps(profile.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+
 @app.command("mcp")
 def mcp_command() -> None:
     from agent360.mcp_server import run
@@ -884,60 +937,6 @@ def benchmark_command(
         raise typer.Exit(code=1)
 
 
-@app.command("detect-projection")
-def detect_projection_cli(
-    path: Path = typer.Argument(..., exists=True),
-    override: str = typer.Option("", "--override", help="Optional override projection type."),
-    reason: str = typer.Option("", "--reason", help="Audit reason for override."),
-) -> None:
-    """Detect authoritative ProjectionDescriptorV2 for a media file."""
-    from uep.projection import apply_projection_override, detect_projection
+from agent360.cli_director import register_director_cli_commands
 
-    desc = detect_projection(path)
-    if override.strip():
-        desc = apply_projection_override(
-            desc,
-            override.strip().upper(),  # type: ignore[arg-type]
-            operator="vidovo_cli",
-            reason=reason or "CLI projection override",
-        )
-    typer.echo(desc.model_dump_json(indent=2, by_alias=True))
-
-
-@app.command("planar-highlight")
-def planar_highlight_cli(
-    source: Path = typer.Argument(..., exists=True, dir_okay=False),
-    scene: str = typer.Option("default", "--scene"),
-    aspect_ratio: str = typer.Option("16:9", "--aspect-ratio"),
-    goal: str = typer.Option("", "--goal"),
-    output: Optional[Path] = typer.Option(None, "--output", dir_okay=False),
-) -> None:
-    """Run the independent six-layer Planar Highlight Engine (P1-P6) on a flat video."""
-    from agent360.planar.engine import PlanarHighlightEngine
-    from uep.projection import detect_projection
-
-    desc = detect_projection(source)
-    engine = PlanarHighlightEngine()
-    doc = engine.run_document(
-        source,
-        desc,
-        scene_profile=scene,
-        aspect_ratio=aspect_ratio,
-        user_goal=goal,
-    )
-    rendered = doc.model_dump_json(indent=2, by_alias=True)
-    if output is not None:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(rendered + "\n", encoding="utf-8")
-    typer.echo(rendered)
-
-
-@app.command("benchmark-readiness")
-def benchmark_readiness_cli() -> None:
-    """Print V2.0 Spatial/Planar/Mixed benchmark readiness report (external gates stay UNCHECKED)."""
-    from agent360.eval_v2.benchmarks import build_default_benchmark_manifests
-    from agent360.eval_v2.metrics import evaluate_release_readiness
-
-    manifests = build_default_benchmark_manifests()
-    report = evaluate_release_readiness(manifests, projection_gate_passed=True)
-    typer.echo(report.model_dump_json(indent=2, by_alias=True))
+register_director_cli_commands(app)

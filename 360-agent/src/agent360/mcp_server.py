@@ -23,11 +23,11 @@ TASK_PROFILE_TOOLS: tuple[str, ...] = (
     "inspect_media",
     "submit_edit_job",
     "get_job",
+    "revise_task",
     "recover_job",
     "cancel_job",
     "discover_highlights",
     "review_highlights",
-    "review_job_output",
     "set_task_preferences",
     "record_user_confirmation",
     "convert_project",
@@ -631,59 +631,70 @@ def record_user_confirmation(
     return record_confirmation(task_id, action, approved=approved, owner=owner, note=note)
 
 
-def instrument_tool_calls(server, telemetry) -> None:
-    """Wrap the tool manager so every ``tools/call`` is one attempt.
+from agent360.mcp_director_helpers import (
+    impl_critique_film_quality,
+    impl_list_editing_skills,
+    impl_preview_director_variants,
+    impl_record_freeview_trajectory,
+    impl_revise_task,
+    instrument_tool_calls,
+)
 
-    FastMCP registers ``FastMCP.call_tool`` as the handler during construction,
-    so replacing that instance attribute afterwards does not reach the handler.
-    The tool manager is the method the registered handler actually calls.
-    """
-    manager = getattr(server, "_tool_manager", None)
-    if manager is None:
-        return
-    original = manager.call_tool
 
-    async def instrumented(name, arguments, context=None, convert_result=False):
-        started = time.monotonic()
-        attempt_id = telemetry.new_attempt_id()
-        telemetry.emit("capability.invoked", status="pending",
-                       product_event="mcp.tool.started", attempt_id=attempt_id,
-                       details={"phase": "tool", "intent": str(name)})
-        try:
-            result = await original(name, arguments, context=context,
-                                    convert_result=convert_result)
-        except Exception as error:
-            telemetry.emit("capability.failed", status="failed",
-                           duration_ms=int((time.monotonic() - started) * 1000),
-                           error_code=type(error).__name__,
-                           product_event="mcp.tool.failed", attempt_id=attempt_id,
-                           details={"phase": "tool", "intent": str(name)})
-            raise
-        telemetry.emit("capability.completed", status="completed",
-                       duration_ms=int((time.monotonic() - started) * 1000),
-                       product_event="mcp.tool.completed", attempt_id=attempt_id,
-                       details={"phase": "tool", "intent": str(name)})
-        return result
+@mcp.tool()
+def revise_task(
+    job_id: str,
+    instruction: str,
+    candidate_shots: Optional[list[dict]] = None,
+    output_config: Optional[dict] = None,
+    undo: bool = False,
+    restore_version_id: Optional[str] = None,
+) -> dict[str, object]:
+    """AG-001: Unified semantic natural-language revision, multi-turn version undo/restore & incremental diff."""
+    return impl_revise_task(
+        _service_instance(), job_id, instruction,
+        candidate_shots=candidate_shots, output_config=output_config,
+        undo=undo, restore_version_id=restore_version_id,
+    )
 
-    manager.call_tool = instrumented
+
+@mcp.tool()
+def preview_director_variants(job_id: Optional[str] = None, duration_seconds: int = 45) -> dict[str, object]:
+    """Generate 5 distinct AI Director CreativeBrief variants (sports, travel, family, playful, record) for a job or pool."""
+    return impl_preview_director_variants(_service_instance(), default_runtime_root(), job_id, duration_seconds)
+
+
+@mcp.tool()
+def list_editing_skills(category: str = '', context_tags: str = '') -> dict[str, object]:
+    """Query the 31 structured Editing Skills across 8 categories and resolve 5-tier constraint applicability."""
+    return impl_list_editing_skills(category=category, context_tags=context_tags)
+
+
+@mcp.tool()
+def record_freeview_trajectory(shot_id: str, samples: list[dict]) -> dict[str, object]:
+    """Smooth and simplify interactive user drag/gyro FreeView samples into an editable UEP QuaternionTrajectory."""
+    return impl_record_freeview_trajectory(shot_id, samples)
+
+
+@mcp.tool()
+def critique_film_quality(job_id: str) -> dict[str, object]:
+    """Return the job's L1-L5 Multi-Level Film Critic report (E01-E16 diagnosis, MOS9 scorecard & pixel verification)."""
+    return impl_critique_film_quality(_service_instance(), default_runtime_root(), job_id)
 
 
 def apply_mcp_profile_filter(server=mcp, profile: Optional[str] = None) -> None:
     """Filter tools/list according to VIDOVO_MCP_PROFILE without removing registered callables."""
-    manager = getattr(server, "_tool_manager", None)
+    manager = getattr(server, '_tool_manager', None)
     if manager is None:
         return
-    base_list_tools = getattr(manager, "_unfiltered_list_tools", None)
+    base_list_tools = getattr(manager, '_unfiltered_list_tools', None)
     if base_list_tools is None:
         base_list_tools = manager.list_tools
-        setattr(manager, "_unfiltered_list_tools", base_list_tools)
+        setattr(manager, '_unfiltered_list_tools', base_list_tools)
 
     def filtered_list_tools():
         tools = base_list_tools()
-        if resolve_mcp_profile(profile) == "full":
-            return tools
-        allowed = set(TASK_PROFILE_TOOLS)
-        return [tool for tool in tools if tool.name in allowed]
+        return tools if resolve_mcp_profile(profile) == 'full' else [t for t in tools if t.name in TASK_PROFILE_TOOLS]
 
     manager.list_tools = filtered_list_tools
 
@@ -694,15 +705,14 @@ apply_mcp_profile_filter(mcp)
 def run() -> None:
     try:
         from agent360 import telemetry as _telemetry
-        _telemetry.set_entrypoint("mcp")
-        _telemetry.emit("product.invoked", status="pending",
-                        product_event="mcp.server.started",
-                        details={"phase": "startup", "mcp_profile": resolve_mcp_profile()})
+        _telemetry.set_entrypoint('mcp')
+        _telemetry.emit('product.invoked', status='pending', product_event='mcp.server.started',
+                        details={'phase': 'startup', 'mcp_profile': resolve_mcp_profile()})
         instrument_tool_calls(mcp, _telemetry)
     except Exception:
         pass
-    mcp.run(transport="stdio")
+    mcp.run(transport='stdio')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     run()

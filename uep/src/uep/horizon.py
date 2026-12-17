@@ -192,6 +192,12 @@ def _sky_boundary_tilt(rgb: np.ndarray) -> tuple[float, float] | None:
     sky_frac = float(np.mean(is_sky))
     if not (0.08 <= sky_frac <= 0.85):
         return None
+    # A real sky-to-ground horizon must have materially more sky in the upper half than the lower half;
+    # otherwise vertical bright objects (sunlit road, helmet, wall) on the left/right side mimic a ~70 deg tilt.
+    top_sky_frac = float(np.mean(is_sky[: max(1, h // 2), :]))
+    bottom_sky_frac = float(np.mean(is_sky[max(1, h // 2) :, :]))
+    if top_sky_frac <= bottom_sky_frac + 0.08:
+        return None
     # Measure sky-to-ground boundary orientation from the spatial gradient of the smoothed sky mask.
     sf = is_sky.astype(np.float64)
     # Box-blur 5x5 for clean boundary normal.
@@ -207,7 +213,6 @@ def _sky_boundary_tilt(rgb: np.ndarray) -> tuple[float, float] | None:
     if int(np.sum(boundary)) < max(18, w // 4):
         return None
     # Boundary normal points away from sky (approx downward when level: gx=0, gy<0 -> tilt=0).
-    # Average weighted normal vector (2x angle doubling avoids ±180 ambiguity, or direct normal since sky is one side).
     nx = float(np.sum(gx[boundary]))
     ny = float(np.sum(gy[boundary]))
     norm = math.hypot(nx, ny)
@@ -218,11 +223,14 @@ def _sky_boundary_tilt(rgb: np.ndarray) -> tuple[float, float] | None:
     # When level with sky on top, sf drops downward -> gy < 0, gx ~ 0 -> normal = (0, -1).
     # Angle of normal from (0, -1): atan2(nx, -ny).
     tilt_deg = math.degrees(math.atan2(nx, -ny))
-    # Wrap to [-90, 90] for horizon tilt magnitude (or keep signed up to ±90).
+    # Wrap to [-90, 90] for horizon tilt magnitude.
     if tilt_deg > 90.0:
         tilt_deg -= 180.0
     elif tilt_deg < -90.0:
         tilt_deg += 180.0
+    # Steep near-vertical boundaries (> 55 deg) are vertical foreground edges, not a camera horizon.
+    if abs(tilt_deg) > 55.0:
+        return None
     return tilt_deg, min(1.0, coherence)
 
 

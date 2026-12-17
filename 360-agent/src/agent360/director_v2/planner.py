@@ -115,6 +115,67 @@ def _narrative_fit(shot: CandidateShotV2, target_role: ShotRoleV2) -> float:
     return 0.25
 
 
+def compute_phase_aware_trim_window(
+    shot: CandidateShotV2,
+    desired_dur: int,
+    *,
+    motion_samples: Sequence[tuple[int, float]] = (),
+) -> tuple[int, int]:
+    """FIX-007 + v1.19: Trim a shot around its real peak phase & active action, cutting dead setup/tail pauses.
+
+    Preserves the full ``peak`` phase (plus ``build_up`` lead-in and ``outcome``/``reaction`` tail
+    when budget allows), strips pre/post-action dead pauses when motion samples are supplied,
+    and falls back to midpoint only when no peak/phase evidence exists.
+    """
+    src_start = shot.source_range.start_ns
+    src_end = shot.source_range.end_ns
+    if motion_samples:
+        from agent360.understanding.shot_selection import trim_dead_pauses_and_hesitation
+
+        trimmed = trim_dead_pauses_and_hesitation(motion_samples, src_start, src_end)
+        src_start = trimmed["trimmed_start_ns"]
+        src_end = trimmed["trimmed_end_ns"]
+    src_dur = src_end - src_start
+    if desired_dur >= src_dur:
+        return src_start, src_end
+
+    # 1. Check explicit peak phase in event_phases
+    peak_phase = next((p for p in shot.event_phases if p.phase == "peak"), None)
+    if peak_phase is not None:
+        pk_start = max(src_start, peak_phase.start_ns)
+        pk_end = min(src_end, peak_phase.end_ns)
+        pk_dur = max(1, pk_end - pk_start)
+        if desired_dur >= pk_dur:
+            # Allocate ~35% of slack to build_up lead-in and ~65% to reaction/outcome follow-through
+            slack = desired_dur - pk_dur
+            lead = int(round(slack * 0.35))
+            p_start = max(src_start, pk_start - lead)
+            p_end = p_start + desired_dur
+            if p_end > src_end:
+                p_end = src_end
+                p_start = max(src_start, p_end - desired_dur)
+            return p_start, p_end
+        # Even when tighter than full peak phase, center on peak phase center
+        anchor = (pk_start + pk_end) // 2
+    elif shot.peak_time_ns is not None and src_start <= shot.peak_time_ns <= src_end:
+        # Place anchor at ~40% into the trimmed window so approach + climax + follow-through stay intact
+        p_start = max(src_start, shot.peak_time_ns - int(round(desired_dur * 0.40)))
+        p_end = p_start + desired_dur
+        if p_end > src_end:
+            p_end = src_end
+            p_start = max(src_start, p_end - desired_dur)
+        return p_start, p_end
+    else:
+        anchor = (src_start + src_end) // 2
+
+    p_start = max(src_start, anchor - desired_dur // 2)
+    p_end = p_start + desired_dur
+    if p_end > src_end:
+        p_end = src_end
+        p_start = max(src_start, p_end - desired_dur)
+    return p_start, p_end
+
+
 def _plan_audio_for_sequence(
     shots: Sequence[tuple[CandidateShotV2, ShotRoleV2, int, int]],
     *,
@@ -180,7 +241,8 @@ def plan_director_sequence(
 
     # Determine slot count from target duration & max_shots
     if target_ns is not None:
-        avg_slot_ns = int(((min_s + max_s) / 2.0) * 1_000_000_000)
+        ideal_s = (min_s + min(max_s, min_s + 1.5)) / 2.0
+        avg_slot_ns = int(ideal_s * 1_000_000_000)
         desired_slots = max(1, min(intent.max_shots, max(1, round(target_ns / max(avg_slot_ns, 1)))))
     else:
         desired_slots = min(intent.max_shots, len(candidates))
@@ -207,7 +269,7 @@ def plan_director_sequence(
     remaining_ns = target_ns
     total_objective = 0.0
 
-    for role in slot_roles:
+    for slot_idx, role in enumerate(slot_roles):
         if remaining_ns is not None and remaining_ns < 800_000_000:
             break
         best_choice: Optional[tuple[float, CandidateShotV2, SequenceValueScore]] = None
@@ -223,6 +285,11 @@ def plan_director_sequence(
             e_norm = shot.event_value / 100.0
             q_norm = shot.shot_quality / 100.0
             n_fit = _narrative_fit(shot, role)
+            # Honor explicit user opening/closing modality instruction when stated in prompt
+            if slot_idx == 0 and intent.opening_engine_hint is not None:
+                n_fit = min(1.0, n_fit + 0.35) if shot.engine == intent.opening_engine_hint else max(0.0, n_fit - 0.35)
+            elif slot_idx == len(slot_roles) - 1 and intent.closing_engine_hint is not None and len(slot_roles) >= 3:
+                n_fit = min(1.0, n_fit + 0.35) if shot.engine == intent.closing_engine_hint else max(0.0, n_fit - 0.35)
 
             # Diversity gain: reward varied shot scale, fresh asset, varied visual rhythm (not fixed ratio!)
             scale_div = 1.0 if (not used_scales or shot.shot_scale != used_scales[-1]) else 0.35
@@ -279,10 +346,12 @@ def plan_director_sequence(
         used_engines.append(chosen.engine)
         total_objective += obj
 
-        # Track remaining duration budget conservatively
+        # Track remaining duration budget using planned fair-share duration (not full max_shot_ns)
         if remaining_ns is not None:
-            est_dur = min(chosen.source_range.duration_ns, max_shot_ns)
-            remaining_ns -= min(remaining_ns, max(min_shot_ns, est_dur))
+            slots_remaining = max(1, len(slot_roles) - slot_idx)
+            slot_budget = max(min_shot_ns, remaining_ns // slots_remaining)
+            est_dur = min(chosen.source_range.duration_ns, slot_budget)
+            remaining_ns = max(0, remaining_ns - max(800_000_000, est_dur))
 
     # DIR-507: Pacing & Duration Optimization (preserve dialogue/peak boundaries)
     timed_shots: list[tuple[CandidateShotV2, ShotRoleV2, int, int, SequenceValueScore]] = []
@@ -303,11 +372,9 @@ def plan_director_sequence(
                 fair_share = max(800_000_000, remaining_budget // slots_left)
                 desired_dur = min(src_dur, max(800_000_000, min(role_cap, fair_share)))
 
-        # Center trim around event midpoint so peak stays inside the cut
+        # FIX-007: Phase-aware trim preserving real event peak/climax instead of blind midpoint
         if desired_dur < src_dur:
-            mid = (src_start + src_end) // 2
-            p_start = max(src_start, mid - desired_dur // 2)
-            p_end = min(src_end, p_start + desired_dur)
+            p_start, p_end = compute_phase_aware_trim_window(shot, desired_dur)
         else:
             p_start, p_end = src_start, src_end
 

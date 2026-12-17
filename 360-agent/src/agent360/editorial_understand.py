@@ -350,9 +350,16 @@ def _infer_scene(intent_scene: Optional[str], subjects: list[SceneSubjectSummary
     return "pov"
 
 
-def _infer_event_type(scene: Scene, peak_speed: float, has_interaction: bool, has_cheer: bool) -> str:
+def _infer_event_type(
+    scene: Scene,
+    peak_speed: float,
+    has_interaction: bool,
+    has_cheer: bool,
+    *,
+    direction_change_deg: float = 0.0,
+) -> str:
     if scene == "sports":
-        return "other"
+        return "turn" if direction_change_deg >= 12.0 else "other"
     if scene == "family":
         return "interaction" if has_interaction else "reaction"
     if scene == "travel":
@@ -363,7 +370,7 @@ def _infer_event_type(scene: Scene, peak_speed: float, has_interaction: bool, ha
         return "celebration" if has_cheer else "interaction"
     if scene == "performance":
         return "applause" if has_cheer else "climax"
-    return "turn" if peak_speed >= 0.6 else "scenery_reveal"
+    return "turn" if (peak_speed >= 0.6 or direction_change_deg >= 12.0) else "scenery_reveal"
 
 
 def discover_editorial_understanding(
@@ -424,9 +431,10 @@ def discover_editorial_understanding(
         items = window["items"]
         event_id = f"auto_{idx + 1:03d}"
 
-        # L2: find overlapping subjects, compute trajectory peak time & spherical safety.
+        # L2: find overlapping subjects, compute trajectory peak time, heading change & spherical safety.
         active_subjects: list[str] = []
         peak_speed = 0.0
+        max_direction_change_deg = 0.0
         peak_time_ns = (start_ns + end_ns) // 2
         start_dir: Optional[tuple[float, float, float]] = None
         end_dir: Optional[tuple[float, float, float]] = None
@@ -443,6 +451,13 @@ def discover_editorial_understanding(
             if start_dir is None:
                 start_dir = obs[0].direction_xyz
                 end_dir = obs[-1].direction_xyz
+            if len(obs) >= 2:
+                d_start = np.asarray(obs[0].direction_xyz, dtype=np.float64)
+                d_end = np.asarray(obs[-1].direction_xyz, dtype=np.float64)
+                n0, n1 = float(np.linalg.norm(d_start)), float(np.linalg.norm(d_end))
+                if n0 > 1e-9 and n1 > 1e-9:
+                    cos_ang = max(-1.0, min(1.0, float(np.dot(d_start / n0, d_end / n1))))
+                    max_direction_change_deg = max(max_direction_change_deg, math.degrees(math.acos(cos_ang)))
             for o_idx, item in enumerate(obs):
                 safety = assess_spherical_hazards(item.direction_xyz, item.angular_radius_rad)["spherical_safety_score"]
                 min_safety = min(min_safety, safety)
@@ -451,7 +466,9 @@ def discover_editorial_understanding(
                     if dt > 1e-6:
                         v0 = np.asarray(obs[o_idx - 1].direction_xyz, dtype=np.float64)
                         v1 = np.asarray(item.direction_xyz, dtype=np.float64)
-                        sp = math.acos(max(-1.0, min(1.0, float(np.dot(v0, v1))))) / dt
+                        ang_rad = math.acos(max(-1.0, min(1.0, float(np.dot(v0, v1)))))
+                        max_direction_change_deg = max(max_direction_change_deg, math.degrees(ang_rad))
+                        sp = ang_rad / dt
                         if sp > peak_speed:
                             peak_speed = sp
                             peak_time_ns = item.media_time_ns
@@ -472,7 +489,13 @@ def discover_editorial_understanding(
             for r in relations
         )
         has_cheer = any(c in ("cheer_or_applause", "speech_or_voice") for c in matching_cues)
-        event_type = _infer_event_type(scene, peak_speed, has_interaction, has_cheer)
+        event_type = _infer_event_type(
+            scene,
+            peak_speed,
+            has_interaction,
+            has_cheer,
+            direction_change_deg=max_direction_change_deg,
+        )
 
         # L3: optional VLM semantic refinement strictly bounded by router budget and consent.
         vlm_verified = False

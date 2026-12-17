@@ -7,18 +7,22 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
+from typing import Callable, Optional
 
 import av
 import imageio_ffmpeg
 
 from uep.backends import (
+    ProcessCancelledError,
     extract_openosv_imu,
     probe_insv_studio,
     probe_openosv,
     render_insv_sphere_frame,
     render_openosv_sphere_frames,
+    run_cancellable,
 )
 from uep.diagnostics import _camera, _recipe
 from uep.encoding import default_video_codec, ffmpeg_identity, video_encoder_arguments
@@ -72,6 +76,7 @@ def _render_insv_sphere(
     source_sha256: str,
     backend_version: str,
     codec: str | None = None,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> None:
     version_identity = re.sub(r"[^A-Za-z0-9_.-]+", "_", backend_version)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -84,53 +89,106 @@ def _render_insv_sphere(
             dir=output.parent,
         )
     )
+    cancel_event = threading.Event()
+
+    def is_cancelled() -> bool:
+        if cancel_event.is_set():
+            return True
+        if cancelled is not None and cancelled():
+            cancel_event.set()
+            return True
+        return False
 
     def render(index: int) -> int:
-        render_insv_sphere_frame(source, frames / f"{index:04d}.jpg", index / frame_rate, 1440)
+        if is_cancelled():
+            raise ProcessCancelledError("INSV frame stitch cancelled")
+        if cancelled is not None:
+            render_insv_sphere_frame(
+                source,
+                frames / f"{index:04d}.jpg",
+                index / frame_rate,
+                1440,
+                cancelled=is_cancelled,
+            )
+        else:
+            render_insv_sphere_frame(
+                source,
+                frames / f"{index:04d}.jpg",
+                index / frame_rate,
+                1440,
+            )
         return index
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(render, range(frame_count)))
-    expected_frames = [frames / f"{index:04d}.jpg" for index in range(frame_count)]
-    missing_frames = [path.name for path in expected_frames if not path.is_file()]
-    if missing_frames:
-        raise RuntimeError(
-            "INSV stitch is missing expected frames: " + ", ".join(missing_frames[:10])
-        )
-    command = [
-        imageio_ffmpeg.get_ffmpeg_exe(),
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-framerate",
-        f"{frame_rate:.6f}".rstrip("0").rstrip("."),
-        "-i",
-        str(frames / "%04d.jpg"),
-        "-i",
-        str(source),
-        "-frames:v",
-        str(frame_count),
-        "-t",
-        f"{frame_count / frame_rate:.9f}",
-        "-map",
-        "0:v:0",
-        "-map",
-        "1:a:0?",
-        *video_encoder_arguments(codec or default_video_codec()),
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-movflags",
-        "+faststart",
-        str(output),
-    ]
-    subprocess.run(command, check=True)
-    _assert_encoded_frame_count(output, frame_count)
-    shutil.rmtree(frames, ignore_errors=True)
+    try:
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+        futures = []
+        try:
+            for idx in range(frame_count):
+                if is_cancelled():
+                    raise ProcessCancelledError("INSV sphere stitch cancelled")
+                futures.append(pool.submit(render, idx))
+            for future in concurrent.futures.as_completed(futures):
+                if is_cancelled():
+                    for pending in futures:
+                        pending.cancel()
+                    raise ProcessCancelledError("INSV sphere stitch cancelled")
+                future.result()
+        except Exception:
+            cancel_event.set()
+            for pending in futures:
+                pending.cancel()
+            raise
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
+
+        if is_cancelled():
+            raise ProcessCancelledError("INSV sphere encode cancelled")
+        expected_frames = [frames / f"{index:04d}.jpg" for index in range(frame_count)]
+        missing_frames = [path.name for path in expected_frames if not path.is_file()]
+        if missing_frames:
+            raise RuntimeError(
+                "INSV stitch is missing expected frames: " + ", ".join(missing_frames[:10])
+            )
+        command = [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-framerate",
+            f"{frame_rate:.6f}".rstrip("0").rstrip("."),
+            "-i",
+            str(frames / "%04d.jpg"),
+            "-i",
+            str(source),
+            "-frames:v",
+            str(frame_count),
+            "-t",
+            f"{frame_count / frame_rate:.9f}",
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0?",
+            *video_encoder_arguments(codec or default_video_codec()),
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            str(output),
+        ]
+        if cancelled is not None:
+            run_cancellable(command, timeout=1800, cancelled=is_cancelled)
+        else:
+            subprocess.run(command, check=True)
+        _assert_encoded_frame_count(output, frame_count)
+        shutil.rmtree(frames, ignore_errors=True)
+    except ProcessCancelledError:
+        shutil.rmtree(frames, ignore_errors=True)
+        raise
 
 
 def _assert_encoded_frame_count(output: Path, expected: int) -> None:
@@ -148,11 +206,18 @@ def _render_openosv_sphere(
     frame_count: int,
     frame_rate: float,
     codec: str | None = None,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".openosv-frames-", dir=output.parent) as temporary:
         frames = Path(temporary)
-        report = render_openosv_sphere_frames(source, frames, "1440x720", frame_count, "auto")
+        report = (
+            render_openosv_sphere_frames(
+                source, frames, "1440x720", frame_count, "auto", cancelled=cancelled
+            )
+            if cancelled is not None
+            else render_openosv_sphere_frames(source, frames, "1440x720", frame_count, "auto")
+        )
         if report["frame_count"] != frame_count:
             raise RuntimeError(
                 f"OpenOSV frame count mismatch: expected {frame_count}, "
@@ -189,7 +254,10 @@ def _render_openosv_sphere(
             "+faststart",
             str(output),
         ]
-        subprocess.run(command, check=True, capture_output=True, text=True)
+        if cancelled is not None:
+            run_cancellable(command, timeout=1800, cancelled=cancelled)
+        else:
+            subprocess.run(command, check=True, capture_output=True, text=True)
         _assert_encoded_frame_count(output, frame_count)
 
 
@@ -258,25 +326,28 @@ def process_raw_asset(
     output_directory: Path,
     frame_count: int | None = 50,
     render_diagnostic: bool = True,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> dict:
     if asset.brand not in ("dji", "insta360"):
         raise ValueError(f"RAW workflow does not support brand {asset.brand}")
     if frame_count is not None and frame_count <= 0:
         raise ValueError("frame count must be positive")
+    if cancelled is not None and cancelled():
+        raise ProcessCancelledError("RAW asset processing cancelled")
     source = _path_from_uri(asset.source_uris[0]).resolve()
     source_sha256 = sha256_file(source)
     output_directory.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter_ns()
     if asset.brand == "insta360":
         backend = "insv-studio"
-        probe = probe_insv_studio(source)
+        probe = probe_insv_studio(source, cancelled=cancelled) if cancelled is not None else probe_insv_studio(source)
         render_frame_count = (
             _insv_frame_count(probe["report_text"]) if frame_count is None else frame_count
         )
         frame_rate = _insv_frame_rate(probe["report_text"])
     else:
         backend = "openosv"
-        probe = probe_openosv(source)
+        probe = probe_openosv(source, cancelled=cancelled) if cancelled is not None else probe_openosv(source)
         frame_rate = _openosv_frame_rate(probe)
         render_frame_count = (
             _openosv_frame_count(probe) if frame_count is None else frame_count
@@ -305,23 +376,38 @@ def process_raw_asset(
         temporary_sphere = sphere.with_name(f".{sphere.stem}.tmp{sphere.suffix}")
         try:
             if asset.brand == "insta360":
+                insv_kwargs = {
+                    "source_sha256": source_sha256,
+                    "backend_version": probe["backend_version"],
+                    "codec": codec,
+                }
+                if cancelled is not None:
+                    insv_kwargs["cancelled"] = cancelled
                 _render_insv_sphere(
                     source,
                     temporary_sphere,
                     render_frame_count,
                     frame_rate,
-                    source_sha256=source_sha256,
-                    backend_version=probe["backend_version"],
-                    codec=codec,
+                    **insv_kwargs,
                 )
             else:
-                _render_openosv_sphere(
-                    source,
-                    temporary_sphere,
-                    render_frame_count,
-                    frame_rate,
-                    codec,
-                )
+                if cancelled is not None:
+                    _render_openosv_sphere(
+                        source,
+                        temporary_sphere,
+                        render_frame_count,
+                        frame_rate,
+                        codec,
+                        cancelled=cancelled,
+                    )
+                else:
+                    _render_openosv_sphere(
+                        source,
+                        temporary_sphere,
+                        render_frame_count,
+                        frame_rate,
+                        codec,
+                    )
             descriptor["sphere_sha256"] = sha256_file(temporary_sphere)
             os.replace(temporary_sphere, sphere)
             _write_sphere_sidecar(sphere, descriptor, backend)
@@ -342,7 +428,10 @@ def process_raw_asset(
     else:
         imu_path = output_directory / "imu-dense.csv"
         if not imu_path.exists():
-            extract_openosv_imu(source, imu_path)
+            if cancelled is not None:
+                extract_openosv_imu(source, imu_path, cancelled=cancelled)
+            else:
+                extract_openosv_imu(source, imu_path)
         sensors = OpenOSVSensorStream.from_csv(imu_path)
         sensor_summary = {
             "status": sensors.status,
@@ -431,6 +520,7 @@ def _render_gopro_sphere(
     duration_seconds: float | None = None,
     fps: float | None = None,
     codec: str | None = None,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> None:
     """Convert GoPro MAX .360 (EAC projection) into standard 2:1 equirectangular MP4 via FFmpeg."""
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -471,7 +561,7 @@ def _render_gopro_sphere(
             str(output),
         ]
     )
-    subprocess.run(command, check=True)
+    run_cancellable(command, timeout=1800, cancelled=cancelled)
 
 
 def build_proxy_sphere(
@@ -481,10 +571,13 @@ def build_proxy_sphere(
     proxy_fps: float = 2.0,
     width: int = 1440,
     codec: str | None = None,
+    cancelled: Optional[Callable[[], bool]] = None,
 ) -> dict:
     """Stage-1 two-stage proxy stitching: low-fps equirectangular proxy for fast full-source understanding."""
     if proxy_fps <= 0 or width <= 0 or width % 4 != 0:
         raise ValueError("proxy_fps must be positive and width must be a positive multiple of 4")
+    if cancelled is not None and cancelled():
+        raise ProcessCancelledError("proxy sphere build cancelled")
     source = _path_from_uri(asset.source_uris[0])
     source_sha256 = sha256_file(source)
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -504,15 +597,46 @@ def build_proxy_sphere(
 
     if asset.brand == "insta360":
         frames_dir = Path(tempfile.mkdtemp(prefix="proxy_insv_", dir=output_directory))
+        cancel_event = threading.Event()
+
+        def is_cancelled() -> bool:
+            if cancel_event.is_set():
+                return True
+            if cancelled is not None and cancelled():
+                cancel_event.set()
+                return True
+            return False
+
         try:
             def _stitch(idx: int) -> int:
+                if is_cancelled():
+                    raise ProcessCancelledError("proxy stitch cancelled")
                 t_s = min(max(0.0, source_duration_s - 1e-3), idx / proxy_fps)
-                render_insv_sphere_frame(source, frames_dir / f"{idx:04d}.jpg", t_s, width)
+                render_insv_sphere_frame(source, frames_dir / f"{idx:04d}.jpg", t_s, width, cancelled=is_cancelled)
                 return idx
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-                list(pool.map(_stitch, range(frame_count)))
-            subprocess.run(
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+            futures = []
+            try:
+                for idx in range(frame_count):
+                    if is_cancelled():
+                        raise ProcessCancelledError("proxy stitch cancelled")
+                    futures.append(pool.submit(_stitch, idx))
+                for future in concurrent.futures.as_completed(futures):
+                    if is_cancelled():
+                        for pending in futures:
+                            pending.cancel()
+                        raise ProcessCancelledError("proxy stitch cancelled")
+                    future.result()
+            except Exception:
+                cancel_event.set()
+                for pending in futures:
+                    pending.cancel()
+                raise
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+
+            run_cancellable(
                 [
                     imageio_ffmpeg.get_ffmpeg_exe(),
                     "-hide_banner", "-loglevel", "error", "-y",
@@ -525,17 +649,50 @@ def build_proxy_sphere(
                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                     "-movflags", "+faststart", str(proxy_path),
                 ],
-                check=True,
+                timeout=1800,
+                cancelled=is_cancelled,
             )
         finally:
             shutil.rmtree(frames_dir, ignore_errors=True)
         backend = "insv-studio-proxy"
     elif asset.brand == "gopro":
-        _render_gopro_sphere(source, proxy_path, width=width, fps=proxy_fps, codec=codec)
+        _render_gopro_sphere(source, proxy_path, width=width, fps=proxy_fps, codec=codec, cancelled=cancelled)
         backend = "ffmpeg-v360-proxy"
+    elif asset.brand == "dji":
+        # OpenOSV supports fast equirect render; downscale to requested proxy fps/resolution.
+        with tempfile.TemporaryDirectory(prefix=".openosv-proxy-", dir=output_directory) as temp_dir:
+            probe = probe_openosv(source, cancelled=cancelled)
+            total_frames = _openosv_frame_count(probe)
+            src_fps = _openosv_frame_rate(probe)
+            preview_frames = min(total_frames, max(1, int(round(min(source_duration_s, 15.0) * src_fps))))
+            frames_dir = Path(temp_dir)
+            render_openosv_sphere_frames(
+                source,
+                frames_dir,
+                f"{width}x{width // 2}",
+                preview_frames,
+                "auto",
+                cancelled=cancelled,
+            )
+            run_cancellable(
+                [
+                    imageio_ffmpeg.get_ffmpeg_exe(),
+                    "-hide_banner", "-loglevel", "error", "-y",
+                    "-framerate", f"{src_fps:.6f}".rstrip("0").rstrip("."),
+                    "-i", str(frames_dir / "%05d.png"),
+                    "-i", str(source),
+                    "-vf", f"fps={proxy_fps:.6f}",
+                    "-map", "0:v:0", "-map", "1:a:0?",
+                    *video_encoder_arguments(codec or default_video_codec()),
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                    "-movflags", "+faststart", str(proxy_path),
+                ],
+                timeout=1800,
+                cancelled=cancelled,
+            )
+        backend = "openosv-proxy"
     else:
-        # Generic stitched MP4/MOV or fallback downscale proxy.
-        subprocess.run(
+        run_cancellable(
             [
                 imageio_ffmpeg.get_ffmpeg_exe(),
                 "-hide_banner", "-loglevel", "error", "-y",
@@ -546,7 +703,8 @@ def build_proxy_sphere(
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                 "-movflags", "+faststart", str(proxy_path),
             ],
-            check=True,
+            timeout=1800,
+            cancelled=cancelled,
         )
         backend = "ffmpeg-scale-proxy"
 
@@ -566,91 +724,4 @@ def build_proxy_sphere(
     }
 
 
-def render_highres_sphere_segment(
-    asset: SourceAsset,
-    output_directory: Path,
-    *,
-    start_ns: int,
-    end_ns: int,
-    width: int = 3840,
-    frame_rate: float = 25.0,
-    codec: str | None = None,
-) -> dict:
-    """Stage-2 targeted high-res stitching: stitch ONLY the selected shot range at 4K+ ERP."""
-    if start_ns < 0 or end_ns <= start_ns:
-        raise ValueError("high-res segment range must be non-empty")
-    if width <= 0 or width % 4 != 0:
-        raise ValueError("width must be a positive multiple of 4")
-    source = _path_from_uri(asset.source_uris[0])
-    source_sha256 = sha256_file(source)
-    output_directory.mkdir(parents=True, exist_ok=True)
-    seg_path = output_directory / f"highres_{start_ns}_{end_ns}_{width}x{width // 2}.mp4"
-    start_s = start_ns / 1_000_000_000
-    duration_s = (end_ns - start_ns) / 1_000_000_000
-    frame_count = max(1, int(round(duration_s * frame_rate)))
-    started = time.perf_counter_ns()
-
-    if asset.brand == "insta360":
-        frames_dir = Path(tempfile.mkdtemp(prefix="highres_insv_", dir=output_directory))
-        try:
-            def _stitch(idx: int) -> int:
-                render_insv_sphere_frame(source, frames_dir / f"{idx:04d}.jpg", start_s + idx / frame_rate, width)
-                return idx
-
-            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-                list(pool.map(_stitch, range(frame_count)))
-            subprocess.run(
-                [
-                    imageio_ffmpeg.get_ffmpeg_exe(),
-                    "-hide_banner", "-loglevel", "error", "-y",
-                    "-framerate", f"{frame_rate:.6f}".rstrip("0").rstrip("."),
-                    "-i", str(frames_dir / "%04d.jpg"),
-                    "-ss", f"{start_s:.6f}", "-t", f"{duration_s:.6f}",
-                    "-i", str(source),
-                    "-frames:v", str(frame_count),
-                    "-map", "0:v:0", "-map", "1:a:0?",
-                    *video_encoder_arguments(codec or default_video_codec()),
-                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-                    "-movflags", "+faststart", str(seg_path),
-                ],
-                check=True,
-            )
-        finally:
-            shutil.rmtree(frames_dir, ignore_errors=True)
-        backend = "insv-studio-targeted-highres"
-    elif asset.brand == "gopro":
-        _render_gopro_sphere(
-            source, seg_path, width=width, start_seconds=start_s, duration_seconds=duration_s, codec=codec
-        )
-        backend = "ffmpeg-v360-targeted-highres"
-    else:
-        subprocess.run(
-            [
-                imageio_ffmpeg.get_ffmpeg_exe(),
-                "-hide_banner", "-loglevel", "error", "-y",
-                "-ss", f"{start_s:.6f}", "-t", f"{duration_s:.6f}",
-                "-i", str(source),
-                "-vf", f"scale={width}:{width // 2}",
-                "-map", "0:v:0", "-map", "0:a:0?",
-                *video_encoder_arguments(codec or default_video_codec()),
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
-                "-movflags", "+faststart", str(seg_path),
-            ],
-            check=True,
-        )
-        backend = "ffmpeg-targeted-highres"
-
-    return {
-        "schema": "uep.highres-segment-receipt/1",
-        "brand": asset.brand,
-        "backend": backend,
-        "source": str(source),
-        "source_sha256": source_sha256,
-        "segment_sphere": str(seg_path),
-        "segment_sha256": sha256_file(seg_path),
-        "source_range_ns": [start_ns, end_ns],
-        "dimensions": [width, width // 2],
-        "frame_count": frame_count,
-        "wall_time_ns": time.perf_counter_ns() - started,
-        "status": "PASS",
-    }
+from uep.raw_segment import render_highres_sphere_segment  # noqa: E402,F401

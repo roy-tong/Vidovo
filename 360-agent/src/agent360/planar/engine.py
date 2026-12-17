@@ -160,6 +160,8 @@ class PlanarHighlightEngine(BaseHighlightEngine):
             shot_scale = ev_raw.shot_scale if ev_raw else "MS"
             roles = _infer_planar_roles(ev, shot_scale, ev_idx, len(events))
             ev_val_score = ev.event_value.score if ev.event_value else 60.0
+            peak_phase = next((p for p in ev.phases if p.phase == "peak"), None)
+            peak_t = (peak_phase.start_ns + peak_phase.end_ns) // 2 if peak_phase else (ev.source_range.start_ns + ev.source_range.end_ns) // 2
 
             for cand_idx, crop_recipe in enumerate(framing_pool):
                 shot_id = f"plshot_{ev.event_id}_{cand_idx + 1:02d}"
@@ -186,8 +188,11 @@ class PlanarHighlightEngine(BaseHighlightEngine):
                     engine="PLANAR",
                     event_id=ev.event_id,
                     source_range=ev.source_range,
+                    event_phases=list(ev.phases),
+                    peak_time_ns=peak_t,
                     event_value=round(ev_val_score, 2),
                     shot_quality=75.0,
+                    score_provenance=f"planar_highlight_v2:{ev.event_id}",
                     event_value_detail=ev.event_value,
                     shot_roles=roles,
                     categories=list(ev.categories),
