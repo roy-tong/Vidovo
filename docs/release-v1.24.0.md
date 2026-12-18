@@ -18,7 +18,7 @@ V3 creative-state, evidence-driven cinematography and production-reliability rel
 - Invalid shot ordinals are rejected instead of clamped; locked shots cannot be changed by local revision, global resequencing or automatic Director audits.
 - “看看海” and road-only prompts require observed directions instead of fixed-angle guesses or silent rider-camera fallback.
 - GoPro `.360` probing reports actual CUBEMAP/EAC facts and `UNSTITCHED` status instead of assuming 2:1 equirectangular input.
-- Rational frame rates rounded to integer nanoseconds now work in OTIO assembly, reference rendering and visual validation while exact mathematical conversion remains available.
+- Rational frame rates rounded to integer nanoseconds now work in OTIO assembly, reference rendering and visual validation while exact mathematical conversion remains available. Technical MP4 QC uses a bounded relative FPS tolerance for equivalent container rationals and still rejects real rate mismatches.
 - Long-footage spherical analysis sequentially decodes each segment once and shares a decoder-scaled analysis proxy across observation and subject detection; source-hash-partitioned JPEGs also serve contact sheets and visual fingerprints. Final rendering still uses the original source.
 - Planar Director audits retain original CandidateShotV2 objects; all three production pipelines persist the shared creative-state projection.
 

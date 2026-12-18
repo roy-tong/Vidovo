@@ -35,8 +35,17 @@
   },
   "final_v4": {
     "analysis_recipe": "spherical-analysis-v4 with JPEG contact-sheet and fingerprint cache",
-    "status": "RUNNING",
-    "full_source_completion": "NOT_MEASURED"
+    "status": "ANALYSIS_COMPLETE_RENDER_RUNNING",
+    "completed_segment_count": 23,
+    "observation_count": 3337,
+    "candidate_count": 117,
+    "candidate_evidence_ref_count": 117,
+    "analysis_checkpoint_elapsed_seconds": 488.953037,
+    "analysis_and_evidence_elapsed_seconds": 495.874959,
+    "cached_frame_count": 3337,
+    "cached_frame_bytes": 159785209,
+    "full_source_analysis": "MEASURED",
+    "full_source_delivery": "NOT_COMPLETED"
   },
   "real_10_minute_run": {
     "status": "NOT_COMPLETED",

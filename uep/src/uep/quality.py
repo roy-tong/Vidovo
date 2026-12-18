@@ -9,6 +9,15 @@ import av
 import numpy as np
 
 
+FPS_RELATIVE_TOLERANCE = 1e-6
+
+
+def _fps_matches(actual: Fraction, expected: Fraction) -> bool:
+    if expected <= 0:
+        raise ValueError("expected fps must be positive")
+    return float(abs(actual - expected) / expected) <= FPS_RELATIVE_TOLERANCE
+
+
 def validate_mp4_output(
     output_path: Path,
     expected_width: int,
@@ -29,7 +38,8 @@ def validate_mp4_output(
         if video.width != expected_width or video.height != expected_height:
             reasons.append(f"resolution mismatch: {video.width}x{video.height}")
         fps = Fraction(video.average_rate)
-        if fps != expected_fps:
+        fps_relative_delta = float(abs(fps - expected_fps) / expected_fps)
+        if not _fps_matches(fps, expected_fps):
             reasons.append(f"fps mismatch: {fps} != {expected_fps}")
         has_audio = bool(container.streams.audio)
         if has_audio != expected_has_audio:
@@ -72,6 +82,9 @@ def validate_mp4_output(
         "width": expected_width,
         "height": expected_height,
         "fps": str(expected_fps),
+        "actual_fps": str(fps),
+        "fps_relative_delta": fps_relative_delta,
+        "fps_relative_tolerance": FPS_RELATIVE_TOLERANCE,
         "unexpected_black_frames": black_frames,
         "video_duration_ns": video_duration_ns,
         "audio_duration_ns": audio_duration_ns,
