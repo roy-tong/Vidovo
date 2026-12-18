@@ -1,0 +1,50 @@
+{
+  "schema": "uep.media-probe/1",
+  "verified_at": "2026-12-18T08:21:10Z",
+  "status": "PARTIAL",
+  "source": "samples/camera_raw/gopro/max/GS010350.360",
+  "source_access": "AUTHORIZED_LOCAL_SAMPLE_NOT_COMMITTED",
+  "sha256": "85973fcb722643df7d7ec897f3ab1c86ed0d46b6bdb8320d7e8d38a675c9fd31",
+  "projection": "CUBEMAP",
+  "projection_status": "CONFIRMED",
+  "processing_state": "UNSTITCHED",
+  "reference_frame": "frame_001",
+  "sensor_status": "AVAILABLE",
+  "video": {
+    "codec": "hevc",
+    "pixel_format": "yuvj420p",
+    "width": 4096,
+    "height": 1344,
+    "frame_rate": "30000/1001",
+    "frame_count": null,
+    "duration_ns": 86453033333,
+    "first_pts_ticks": null,
+    "time_base": null,
+    "color_space": "1",
+    "color_range": null,
+    "color_primaries": null,
+    "color_transfer": null
+  },
+  "audio": {
+    "present": true,
+    "sample_rate": null,
+    "channels": null
+  },
+  "capabilities": {
+    "can_decode": true,
+    "can_reproject": true,
+    "has_imu": true,
+    "has_calibration": false,
+    "has_audio": true,
+    "needs_stitching": true,
+    "needs_undistort": false
+  },
+  "capture_origin": {
+    "device": "GoPro H.265 encoder",
+    "brand": "gopro",
+    "capture_mode": "360_eac",
+    "original_asset_id": null,
+    "companion_files": {}
+  },
+  "verification_scope": "Real container probe and projection routing only; stitching, rendered editorial quality and Gold acceptance remain UNCHECKED."
+}

@@ -649,12 +649,23 @@ def revise_task(
     output_config: Optional[dict] = None,
     undo: bool = False,
     restore_version_id: Optional[str] = None,
+    target_shot_id: Optional[str] = None,
+    base_version_id: Optional[str] = None,
+    dry_run: bool = False,
+    spatial_evidence: Optional[dict] = None,
+    lock: bool = False,
+    unlock: bool = False,
+    lock_owner: str = "user",
+    lock_fields: Optional[list[str]] = None,
 ) -> dict[str, object]:
     """AG-001: Unified semantic natural-language revision, multi-turn version undo/restore & incremental diff."""
     return impl_revise_task(
         _service_instance(), job_id, instruction,
         candidate_shots=candidate_shots, output_config=output_config,
         undo=undo, restore_version_id=restore_version_id,
+        target_shot_id=target_shot_id, base_version_id=base_version_id, dry_run=dry_run,
+        spatial_evidence=spatial_evidence,
+        lock=lock, unlock=unlock, lock_owner=lock_owner, lock_fields=lock_fields,
     )
 
 

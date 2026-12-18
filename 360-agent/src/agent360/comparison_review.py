@@ -1,6 +1,6 @@
 """AG-005: Four-Mode Workflow Contract & Proposal-Comparison Review Service.
 
-Implements the four AI-Native interaction modes (Delegate / Discover / Direct / Export)
+Implements the four creative task paths (Discover / Reframe / Story / Direct)
 and side-by-side cinematography proposal comparison so users choose creative directions
 without turning Vidovo into a traditional frame-by-frame NLE clone.
 """
@@ -16,36 +16,40 @@ from typing import Any, Literal, Optional, Sequence
 from agent360.cinematography.candidate_selector import evaluate_and_rank_proposals
 from agent360.cinematography.multi_angle import plan_multi_expression_proposals
 
-WorkflowMode = Literal["delegate", "discover", "direct", "export"]
+WorkflowMode = Literal["discover", "reframe", "story", "direct"]
 
 WORKFLOW_MODES: list[dict[str, Any]] = [
     {
-        "mode": "delegate",
-        "title": "Delegate — 委托模式",
-        "summary": "一句话提出需求，Agent 自主完成理解、摄影决策、剪辑与交付。",
-        "primary_actions": ["submit_edit_job", "get_job"],
-        "requires_manual_timeline": False,
-    },
-    {
         "mode": "discover",
-        "title": "Discover — 探索模式",
-        "summary": "主动发现高光、隐藏事件、人物合集与最佳观看角度，无需进入剪辑流程。",
+        "title": "Discover — 精彩发现",
+        "summary": "从素材中发现事件并导出选中片段，无需创建完整成片。",
         "primary_actions": ["discover_highlights", "discovery_v2"],
         "requires_manual_timeline": False,
+        "legacy_aliases": [],
+    },
+    {
+        "mode": "reframe",
+        "title": "Reframe — 智能摄影",
+        "summary": "围绕事件比较多个有证据支持的 Take，导出所选镜头或工程。",
+        "primary_actions": ["compare_proposals", "record_freeview_trajectory"],
+        "requires_manual_timeline": False,
+        "legacy_aliases": ["export"],
+    },
+    {
+        "mode": "story",
+        "title": "Story — 故事成片",
+        "summary": "根据素材或已批准分镜组织有证据支持的完整作品。",
+        "primary_actions": ["submit_edit_job", "plan_from_storyboard"],
+        "requires_manual_timeline": False,
+        "legacy_aliases": ["delegate"],
     },
     {
         "mode": "direct",
-        "title": "Direct — 导演模式",
-        "summary": "通过自然语言语义修改、多方案对比选片与版本撤销/恢复进行创作。",
+        "title": "Direct — 导演式修改",
+        "summary": "通过稳定镜头 ID、dry-run、版本、锁定和局部渲染持续修改作品。",
         "primary_actions": ["revise_task", "compare_proposals", "restore_version"],
         "requires_manual_timeline": False,
-    },
-    {
-        "mode": "export",
-        "title": "Export — 专业交付模式",
-        "summary": "输出 MP4 或 UEP / CapCut / Premiere / Resolve 工程交由专业工具继续精剪。",
-        "primary_actions": ["convert_project", "validate_translation"],
-        "requires_manual_timeline": False,
+        "legacy_aliases": [],
     },
 ]
 
@@ -91,6 +95,10 @@ class ProposalComparisonStore:
             proposals = plan_multi_expression_proposals(
                 ev_id,
                 primary_dir,  # type: ignore[arg-type]
+                secondary_direction_xyz=tuple(ev["secondary_direction_xyz"]) if ev.get("secondary_direction_xyz") else None,
+                environment_direction_xyz=tuple(ev["environment_direction_xyz"]) if ev.get("environment_direction_xyz") else None,
+                pov_direction_xyz=tuple(ev["pov_direction_xyz"]) if ev.get("pov_direction_xyz") else None,
+                reveal_direction_xyz=tuple(ev["reveal_direction_xyz"]) if ev.get("reveal_direction_xyz") else None,
                 scene_profile=scene_profile,
                 aspect_ratio=aspect_ratio,
             )

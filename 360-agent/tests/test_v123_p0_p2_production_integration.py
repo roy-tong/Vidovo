@@ -296,12 +296,16 @@ def test_p0_1_virtual_camera_fidelity_and_mixed_pipeline_director_integration(tm
         "color_match_plan.json",
     ):
         assert (ws / "renders" / expected_json).is_file(), f"Missing {expected_json}"
+    assert (ws / "creative_project.json").is_file()
+    assert (ws / "creative_project.json").read_text(encoding="utf-8")
 
 
 def test_p1_5_conversational_local_director_revise_task(tmp_path: Path) -> None:
     p1 = parse_revision_instruction("第2个镜头不要跟着我，转过去看看海")
     assert p1.target_shot_ordinal == 2
-    assert p1.yaw_delta_deg == 75.0
+    assert p1.yaw_delta_deg is None
+    assert p1.environment_query == "sea"
+    assert p1.requires_spatial_evidence is True
     assert p1.viewpoint_role == "environment_view"
 
     p2 = parse_revision_instruction("这个运镜很好，但是转得太快，多停一会儿，延长2秒")
@@ -330,6 +334,11 @@ def test_p1_5_conversational_local_director_revise_task(tmp_path: Path) -> None:
         candidate_pool=pool,
         prior_render_nodes=prior_nodes,
         base_output_config=cfg,
+        spatial_evidence={
+            pool[1].event_id: {
+                "sea": {"yaw_deg": pool[1].framing_recipe.yaw_deg + 75.0, "evidence_refs": ["observed_sea"]}
+            }
+        },
     )
     assert rev_out["rework_outcome"] == "SURGICAL_LOCAL_APPLIED"
     assert pool[1].shot_id in rev_out["dirty_shot_ids"]

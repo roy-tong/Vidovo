@@ -487,6 +487,9 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
             if len(segments) == 4 and segments[3] == "versions":
                 self._get_versions(segments[2])
                 return
+            if len(segments) == 4 and segments[3] == "creative":
+                self._get_creative_project(segments[2])
+                return
             if len(segments) == 4 and segments[3] == "proposals":
                 self._get_proposals(segments[2])
                 return
@@ -867,6 +870,16 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
         store = TaskVersionStore(_job_workspace(self.service, job_id, job))
         self._send_json(200, {"job_id": job_id, "versions": store.list_versions(), "current": store.current()})
 
+    def _get_creative_project(self, job_id: str) -> None:
+        from agent360.creative import CreativeProjectStore
+
+        job = self._job(job_id)
+        store = CreativeProjectStore(_job_workspace(self.service, job_id, job))
+        self._send_json(
+            200,
+            {"job_id": job_id, "creative_project": store.load().model_dump(mode="json", by_alias=True)},
+        )
+
     def _restore_version(self, job_id: str) -> None:
         from agent360.task_versions import TaskVersionStore
 
@@ -908,7 +921,13 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
         self._send_json(200, {"job_id": job_id, "event": updated})
 
     def _revise_job(self, job_id: str) -> None:
-        from agent360.revision_engine import RevisionTargetError, apply_semantic_revision
+        from agent360.revision_engine import (
+            RevisionConflictError,
+            RevisionEvidenceError,
+            RevisionLockError,
+            RevisionTargetError,
+            apply_semantic_revision,
+        )
         from agent360.task_versions import TaskVersionStore
         from agent360.v2.contracts import CandidateShotV2
 
@@ -926,15 +945,55 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
             cur = TaskVersionStore(workspace).current()
             if cur and isinstance((cur.get("state") or {}).get("shots"), list):
                 pool = [CandidateShotV2.model_validate(item) for item in cur["state"]["shots"]]
+        lock_requested = bool(payload.get("lock") or payload.get("unlock"))
+        if lock_requested:
+            from agent360.creative import CreativeLock, CreativeProjectStore
+            target_shot_id = str(payload.get("target_shot_id") or "").strip()
+            if not target_shot_id:
+                raise HttpError(400, "target_shot_id is required for lock operations")
+            creative_store = CreativeProjectStore(workspace)
+            try:
+                if payload.get("unlock"):
+                    changed = creative_store.unlock(target_type="shot", target_id=target_shot_id)
+                    action = "unlocked" if changed else "lock_not_found"
+                else:
+                    owner = str(payload.get("lock_owner") or "").strip()
+                    if not owner:
+                        raise HttpError(400, "lock_owner is required")
+                    fields = payload.get("lock_fields") if isinstance(payload.get("lock_fields"), list) else ["*"]
+                    creative_store.lock(
+                        CreativeLock(target_type="shot", target_id=target_shot_id, fields=fields, owner=owner)
+                    )
+                    action = "locked"
+            except ValueError as err:
+                raise HttpError(409, str(err)) from err
+            self._send_json(
+                200,
+                {
+                    "job_id": job_id,
+                    "action": action,
+                    "target_shot_id": target_shot_id,
+                    "creative_project_revision": creative_store.load().revision,
+                },
+            )
+            return
         try:
             receipt = apply_semantic_revision(
                 workspace=workspace,
                 instruction=instruction,
                 candidate_pool=pool,
                 base_output_config=payload.get("output_config") if isinstance(payload.get("output_config"), dict) else None,
+                target_shot_id=str(payload["target_shot_id"]) if payload.get("target_shot_id") else None,
+                base_version_id=str(payload["base_version_id"]) if payload.get("base_version_id") else None,
+                dry_run=bool(payload.get("dry_run")),
+                spatial_evidence=payload.get("spatial_evidence") if isinstance(payload.get("spatial_evidence"), dict) else None,
             )
         except RevisionTargetError as err:
             raise HttpError(400, str(err)) from err
+        except RevisionEvidenceError as err:
+            raise HttpError(422, str(err)) from err
+        except (RevisionConflictError, RevisionLockError) as err:
+            raise HttpError(409, str(err)) from err
         receipt["job_id"] = job_id
         self._send_json(200, receipt)
 

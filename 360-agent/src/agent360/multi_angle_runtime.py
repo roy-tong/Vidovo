@@ -99,19 +99,34 @@ def preferred_viewpoint_for_intent(
                 base_yaw, base_pitch = yaw_pitch_deg(mid.direction_xyz)
 
     if focus == "road_ahead" or pref == "road_pov":
-        road_yaw = _wrap_deg(base_yaw + 180.0)
+        road_obj = next(
+            (item for item in graph.objects if item.object_id in ("road_ahead", "road", "path_ahead") and item.tracks),
+            None,
+        )
+        road_observations = [
+            observation
+            for track in (road_obj.tracks if road_obj is not None else [])
+            for observation in track.observations
+            if start_ns <= observation.media_time_ns <= end_ns
+        ]
+        if not road_observations:
+            return None
+        road_obs = road_observations[len(road_observations) // 2]
+        road_yaw, road_pitch = yaw_pitch_deg(road_obs.direction_xyz)
         return {
             "shot_id": f"intent_road_pov_{target_subject}",
             "scheme": "road_pov",
             "label": "第一人称道路",
             "yaw_deg": round(road_yaw, 2),
-            "pitch_deg": -4.0,
+            "pitch_deg": round(road_pitch, 2),
             "roll_deg": 0.0,
             "hfov_deg": 94.0,
             "allow_off_subject": True,
+            "evidence_status": "OBSERVED",
+            "evidence_refs": [road_obs.observation_id],
         }
     if pref == "third_person_env" or focus == "environment":
-        env_yaw = _wrap_deg(base_yaw + 48.0)
+        env_yaw = base_yaw
         return {
             "shot_id": f"intent_third_person_env_{target_subject}",
             "scheme": "third_person_env",
@@ -129,7 +144,7 @@ def preferred_viewpoint_for_intent(
             "label": "动态拉远揭示",
             "yaw_deg": round(base_yaw, 2),
             "pitch_deg": max(-12.0, min(12.0, round(base_pitch, 2))),
-            "end_yaw_deg": round(_wrap_deg(base_yaw + 28.0), 2),
+            "end_yaw_deg": round(base_yaw, 2),
             "end_pitch_deg": max(-10.0, min(15.0, round(base_pitch + 3.0, 2))),
             "roll_deg": 0.0,
             "hfov_deg": 68.0,
@@ -139,20 +154,19 @@ def preferred_viewpoint_for_intent(
     return None
 
 
-def build_multi_angle_options_for_event(
+def build_multi_angle_option_report(
     *,
     event_id: str,
     source_range_ns: tuple[int, int],
     base_yaw_deg: float,
     base_pitch_deg: float,
     existing_shots: Sequence[ShotDesign] = (),
-) -> list[dict[str, Any]]:
-    """Build 4 distinct, watchable camera angle presets for a highlight event.
-
-    Preserves existing HighlightDocument shot IDs where available and adds distinct
-    cinematography angles (Rider Follow, Road POV, 3rd-Person Environment, Dynamic Pull-Back Reveal).
-    """
+    spatial_evidence: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Build evidence-supported camera options and explicit rejection reasons."""
     existing_by_scheme = {shot.scheme: shot for shot in existing_shots}
+    evidence = spatial_evidence or {}
+    rejected: list[dict[str, str]] = []
     start_ns, end_ns = source_range_ns
 
     def _kf_pair(
@@ -215,30 +229,38 @@ def build_multi_angle_options_for_event(
             }
         )
 
-    # 2. First-Person Forward Road POV (opposite hemisphere ~+180 deg)
-    road_yaw = _wrap_deg(base_yaw_deg + 180.0)
+    # 2. Road POV requires an observed road direction or an existing natural view.
     natural = existing_by_scheme.get("natural")
-    road_shot_id = natural.shot_id if natural is not None else f"{event_id}_road_pov"
-    options.append(
-        {
-            "shot_id": road_shot_id,
-            "event_id": event_id,
-            "angle_key": "road_pov",
-            "scheme": "road_pov",
-            "label": "第一人称道路",
-            "description": "面向前方道路与弯道走势，地平线水平锁定。",
-            "yaw_deg": round(road_yaw, 2),
-            "pitch_deg": -4.0,
-            "roll_deg": 0.0,
-            "hfov_deg": 94.0,
-            "allow_off_subject": True,
-            "keyframes": _kf_pair(road_yaw, -4.0, 94.0),
-        }
-    )
+    road_evidence = evidence.get("road") if isinstance(evidence.get("road"), dict) else {}
+    if natural is not None or road_evidence.get("yaw_deg") is not None:
+        road_yaw = float(road_evidence.get("yaw_deg", natural.viewpoint.yaw_deg if natural is not None else base_yaw_deg))
+        road_pitch = float(road_evidence.get("pitch_deg", natural.viewpoint.pitch_deg if natural is not None else -4.0))
+        road_shot_id = natural.shot_id if natural is not None else f"{event_id}_road_pov"
+        options.append(
+            {
+                "shot_id": road_shot_id,
+                "event_id": event_id,
+                "angle_key": "road_pov",
+                "scheme": "road_pov",
+                "label": "第一人称道路",
+                "description": "面向已观测道路与弯道走势，地平线水平锁定。",
+                "yaw_deg": round(_wrap_deg(road_yaw), 2),
+                "pitch_deg": round(road_pitch, 2),
+                "roll_deg": 0.0,
+                "hfov_deg": float(road_evidence.get("hfov_deg", 94.0)),
+                "allow_off_subject": True,
+                "evidence_status": "OBSERVED",
+                "evidence_refs": list(road_evidence.get("evidence_refs") or ([natural.shot_id] if natural else [])),
+                "keyframes": _kf_pair(road_yaw, road_pitch, float(road_evidence.get("hfov_deg", 94.0))),
+            }
+        )
+    else:
+        rejected.append({"angle_key": "road_pov", "reason": "road_direction_evidence_missing"})
 
-    # 3. Third-Person Environment (3/4 wider angle)
-    env_yaw = _wrap_deg(base_yaw_deg + 48.0)
-    env_pitch = max(-12.0, min(12.0, base_pitch_deg - 2.0))
+    # 3. Environment view widens an observed direction instead of inventing a physical position.
+    environment_evidence = evidence.get("environment") if isinstance(evidence.get("environment"), dict) else {}
+    env_yaw = float(environment_evidence.get("yaw_deg", base_yaw_deg))
+    env_pitch = float(environment_evidence.get("pitch_deg", max(-12.0, min(12.0, base_pitch_deg - 2.0))))
     options.append(
         {
             "shot_id": f"{event_id}_third_person_env",
@@ -246,41 +268,85 @@ def build_multi_angle_options_for_event(
             "angle_key": "third_person_env",
             "scheme": "third_person_env",
             "label": "第三人称环境",
-            "description": "兼顾主体与周围环境尺度，视野更开阔。",
-            "yaw_deg": round(env_yaw, 2),
+            "description": "在已观测方向上拓宽视野，交代主体与环境尺度。",
+            "yaw_deg": round(_wrap_deg(env_yaw), 2),
             "pitch_deg": round(env_pitch, 2),
             "roll_deg": 0.0,
-            "hfov_deg": 100.0,
+            "hfov_deg": float(environment_evidence.get("hfov_deg", 100.0)),
             "allow_off_subject": True,
-            "keyframes": _kf_pair(env_yaw, env_pitch, 100.0),
+            "evidence_status": "OBSERVED" if environment_evidence or best is not None else "INFERRED",
+            "evidence_refs": list(environment_evidence.get("evidence_refs") or ([best.shot_id] if best else [])),
+            "keyframes": _kf_pair(env_yaw, env_pitch, float(environment_evidence.get("hfov_deg", 100.0))),
         }
     )
 
-    # 4. Dynamic Pull-Back Reveal (mapped to cinematic shot if available)
+    # 4. Reveal requires an observed destination direction.
     cinematic = existing_by_scheme.get("cinematic")
-    reveal_shot_id = cinematic.shot_id if cinematic is not None else f"{event_id}_dynamic_reveal"
-    reveal_end_yaw = _wrap_deg(base_yaw_deg + 28.0)
-    reveal_end_pitch = max(-10.0, min(15.0, base_pitch_deg + 3.0))
-    options.append(
-        {
-            "shot_id": reveal_shot_id,
-            "event_id": event_id,
-            "angle_key": "dynamic_reveal",
-            "scheme": "cinematic",
-            "label": "动态拉远揭示",
-            "description": "从主体出发平滑拉远并小幅横摇，揭示空间环境。",
-            "yaw_deg": round(base_yaw_deg, 2),
-            "pitch_deg": round(base_pitch_deg, 2),
-            "end_yaw_deg": round(reveal_end_yaw, 2),
-            "end_pitch_deg": round(reveal_end_pitch, 2),
-            "roll_deg": 0.0,
-            "hfov_deg": 68.0,
-            "end_hfov_deg": 104.0,
-            "allow_off_subject": True,
-            "keyframes": _kf_pair(base_yaw_deg, base_pitch_deg, 68.0, reveal_end_yaw, reveal_end_pitch, 104.0),
-        }
-    )
-    return options
+    reveal_evidence = evidence.get("reveal") if isinstance(evidence.get("reveal"), dict) else {}
+    if cinematic is not None or reveal_evidence.get("end_yaw_deg") is not None:
+        reveal_shot_id = cinematic.shot_id if cinematic is not None else f"{event_id}_dynamic_reveal"
+        reveal_end_yaw = float(
+            reveal_evidence.get("end_yaw_deg", cinematic.viewpoint.yaw_deg if cinematic is not None else base_yaw_deg)
+        )
+        reveal_end_pitch = float(
+            reveal_evidence.get(
+                "end_pitch_deg",
+                cinematic.viewpoint.pitch_deg if cinematic is not None else max(-10.0, min(15.0, base_pitch_deg + 3.0)),
+            )
+        )
+        options.append(
+            {
+                "shot_id": reveal_shot_id,
+                "event_id": event_id,
+                "angle_key": "dynamic_reveal",
+                "scheme": "cinematic",
+                "label": "动态拉远揭示",
+                "description": "从主体出发平滑拉远，揭示已有观测证据的空间方向。",
+                "yaw_deg": round(base_yaw_deg, 2),
+                "pitch_deg": round(base_pitch_deg, 2),
+                "end_yaw_deg": round(_wrap_deg(reveal_end_yaw), 2),
+                "end_pitch_deg": round(reveal_end_pitch, 2),
+                "roll_deg": 0.0,
+                "hfov_deg": 68.0,
+                "end_hfov_deg": float(reveal_evidence.get("end_hfov_deg", 104.0)),
+                "allow_off_subject": True,
+                "evidence_status": "OBSERVED",
+                "evidence_refs": list(reveal_evidence.get("evidence_refs") or ([cinematic.shot_id] if cinematic else [])),
+                "keyframes": _kf_pair(
+                    base_yaw_deg,
+                    base_pitch_deg,
+                    68.0,
+                    reveal_end_yaw,
+                    reveal_end_pitch,
+                    float(reveal_evidence.get("end_hfov_deg", 104.0)),
+                ),
+            }
+        )
+    else:
+        rejected.append({"angle_key": "dynamic_reveal", "reason": "reveal_destination_evidence_missing"})
+    for option in options:
+        option.setdefault("evidence_status", "OBSERVED" if best is not None else "INFERRED")
+        option.setdefault("evidence_refs", [best.shot_id] if best is not None else [])
+    return {"event_id": event_id, "options": options, "rejected_options": rejected}
+
+
+def build_multi_angle_options_for_event(
+    *,
+    event_id: str,
+    source_range_ns: tuple[int, int],
+    base_yaw_deg: float,
+    base_pitch_deg: float,
+    existing_shots: Sequence[ShotDesign] = (),
+    spatial_evidence: Optional[dict[str, Any]] = None,
+) -> list[dict[str, Any]]:
+    return build_multi_angle_option_report(
+        event_id=event_id,
+        source_range_ns=source_range_ns,
+        base_yaw_deg=base_yaw_deg,
+        base_pitch_deg=base_pitch_deg,
+        existing_shots=existing_shots,
+        spatial_evidence=spatial_evidence,
+    )["options"]
 
 
 def render_multi_angle_previews(
@@ -362,6 +428,10 @@ def render_multi_angle_previews(
             entry["preview_path"] = str(result.output_path)
             entry["preview_sha256"] = result.sha256
             entry["preview_range_ns"] = [start_ns, end_ns]
+            entry["source_sha256"] = source_sha
+            entry["preview_camera_sha256"] = cam_hash
+            entry["preview_render_recipe_sha256"] = model_sha256(recipe)
+            entry["preview_frame_rate"] = [fps.numerator, fps.denominator]
             rendered_options.append(entry)
     return rendered_options
 
@@ -419,9 +489,16 @@ def apply_highlight_review_to_project(
         if chosen_shot_id:
             if chosen_shot_id in multi_angle_by_shot:
                 pv = deepcopy(multi_angle_by_shot[chosen_shot_id])
-                pv.pop("preview_path", None)
-                pv.pop("preview_sha256", None)
-                pv.pop("preview_range_ns", None)
+                for preview_field in (
+                    "preview_path",
+                    "preview_sha256",
+                    "preview_range_ns",
+                    "source_sha256",
+                    "preview_camera_sha256",
+                    "preview_render_recipe_sha256",
+                    "preview_frame_rate",
+                ):
+                    pv.pop(preview_field, None)
             elif chosen_shot_id in shots_by_id:
                 pv = preferred_viewpoint_from_shot_design(shots_by_id[chosen_shot_id])
         else:

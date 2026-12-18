@@ -172,6 +172,24 @@ class EditingSkillRegistry:
             raise KeyError(f"Unknown editing skill_id: {skill_id}")
         return self._all_skills[skill_id]
 
+    def decision_policy(self, skill_id: str) -> dict[str, Any]:
+        skill = self.get(skill_id)
+        status = "DEFAULT_ENABLED" if skill.constraint_tier == "HARD_CONSTRAINT" else "EXPERIMENTAL"
+        if self.is_ablated(skill):
+            status = "DISABLED_FOR_ABLATION"
+        return {
+            "skill_id": skill.skill_id,
+            "applicability": list(skill.applicable_context),
+            "trigger": list(skill.preconditions),
+            "constraints": list(skill.decision_guidance),
+            "exceptions": list(skill.exceptions),
+            "expected_benefit": skill.purpose,
+            "evidence": list(skill.evidence),
+            "evaluation": list(skill.evaluation),
+            "status": status,
+            "evidence_boundary": "Catalog evidence supports applicability; controlled quality gain requires ablation results.",
+        }
+
     def query_skills(
         self,
         *,

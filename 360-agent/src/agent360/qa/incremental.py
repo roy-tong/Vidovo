@@ -71,6 +71,43 @@ def shot_render_fingerprint(shot: CandidateShotV2, output_config: Optional[dict[
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def clip_render_fingerprint(
+    shot: CandidateShotV2,
+    clip: Any,
+    output_config: Optional[dict[str, Any]] = None,
+) -> str:
+    payload = {
+        "take_recipe": shot_render_fingerprint(shot, output_config=output_config),
+        "clip_id": clip.clip_id,
+        "take_id": clip.take_id,
+        "pinned_take_revision": clip.pinned_take_revision,
+        "edit_trim": clip.edit_trim.model_dump(mode="json"),
+        "speed": clip.speed,
+        "audio": clip.audio,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def timeline_assembly_fingerprint(clips: Sequence[Any], output_config: Optional[dict[str, Any]] = None) -> str:
+    payload = {
+        "clips": [
+            {
+                "clip_id": clip.clip_id,
+                "clip_revision": clip.revision,
+                "take_id": clip.take_id,
+                "pinned_take_revision": clip.pinned_take_revision,
+                "timeline_range": clip.timeline_range.model_dump(mode="json"),
+                "transition": clip.transition,
+            }
+            for clip in clips
+        ],
+        "output_config": output_config or {},
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class IncrementalRenderDAG:
     """Tracks per-shot fingerprints so modifying one shot only re-renders that shot + final assembly."""
 

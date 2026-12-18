@@ -44,7 +44,10 @@ class TaskVersionStore:
     def _save(self, payload: dict[str, Any]) -> None:
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.history_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        with tmp.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(tmp, self.history_path)
 
     def record_version(
@@ -58,14 +61,12 @@ class TaskVersionStore:
         data = self.load()
         versions: list[dict[str, Any]] = list(data["versions"])
         cur_idx = int(data["current_index"])
-        # If user undid and then submits a new revision, preserve branch history cleanly by truncating redo tail
-        if 0 <= cur_idx < len(versions) - 1:
-            versions = versions[: cur_idx + 1]
-        version_num = len(versions) + 1
+        version_num = max((int(v.get("version_number") or 0) for v in versions), default=0) + 1
+        parent_version_id = versions[cur_idx]["version_id"] if 0 <= cur_idx < len(versions) else None
         entry = {
             "version_id": f"v{version_num}",
             "version_number": version_num,
-            "parent_version_id": versions[-1]["version_id"] if versions else None,
+            "parent_version_id": parent_version_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "prompt": prompt,
             "revision_plan": revision_plan,
@@ -106,20 +107,38 @@ class TaskVersionStore:
     def undo(self) -> dict[str, Any]:
         data = self.load()
         idx = int(data["current_index"])
-        if idx <= 0:
+        versions = data["versions"]
+        if not 0 <= idx < len(versions):
+            raise ValueError("cannot undo: no current version")
+        parent_id = versions[idx].get("parent_version_id")
+        target_idx = next(
+            (i for i, version in enumerate(versions) if version.get("version_id") == parent_id),
+            None,
+        )
+        if target_idx is None:
             raise ValueError("cannot undo: already at initial version")
-        data["current_index"] = idx - 1
+        data["current_index"] = target_idx
         self._save(data)
-        return data["versions"][idx - 1]
+        return versions[target_idx]
 
     def redo(self) -> dict[str, Any]:
         data = self.load()
         idx = int(data["current_index"])
-        if idx < 0 or idx >= len(data["versions"]) - 1:
+        versions = data["versions"]
+        if not 0 <= idx < len(versions):
+            raise ValueError("cannot redo: no current version")
+        current_id = versions[idx].get("version_id")
+        children = [
+            i for i, version in enumerate(versions)
+            if version.get("parent_version_id") == current_id
+        ]
+        if not children:
             raise ValueError("cannot redo: already at latest version")
-        data["current_index"] = idx + 1
+        if len(children) > 1:
+            raise ValueError("cannot redo automatically: multiple child branches exist; restore an explicit version")
+        data["current_index"] = children[0]
         self._save(data)
-        return data["versions"][idx + 1]
+        return versions[children[0]]
 
     def restore(self, version_id: str) -> dict[str, Any]:
         data = self.load()

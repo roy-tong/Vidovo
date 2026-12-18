@@ -132,7 +132,10 @@ def test_ag003_discovery_v2_all_seven_capabilities():
     assert len(report["best_viewpoints"]) == 2
     assert len(report["subject_stories"]) == 2
     assert len(report["scene_discovery"]) == 1
-    assert len(report["alternative_shots"]["ev_hidden"]) >= 4
+    assert len(report["alternative_shots"]["ev_hidden"]) == 2
+    assert {item["expressive_style"] for item in report["alternative_shots"]["ev_hidden"]} == {
+        "environmental_expression", "action_expression"
+    }
     assert report["visual_search"]["hit_count"] == 1
     assert len(report["smart_collections"]) >= 2
 
@@ -176,17 +179,28 @@ def test_ag004_personal_creative_memory_strict_isolation(tmp_path: Path):
     assert eff_task["effective_cinematography"]["preferred_scale"] == "CU"
     assert eff_other["effective_cinematography"]["preferred_scale"] == "MS"
     assert eff_other["negative_preferences"] == ["little_planet_spin"]
+    assert eff_task["preference_provenance"]["cinematography_preferences"]["preferred_scale"] == "task_override"
+    assert eff_task["preference_provenance"]["cinematography_preferences"]["max_motion"] == "long_term_memory"
+
+    assert mem.clear_task_override("task_42") is True
+    assert mem.resolve_effective_profile("task_42")["effective_cinematography"]["preferred_scale"] == "MS"
+    assert mem.remove_domain_preference("cinematography_preferences", "preferred_scale") is True
+    assert "preferred_scale" not in mem.resolve_effective_profile("task_99")["effective_cinematography"]
+    assert mem.delete_authorized_person("p1") is True
+    assert mem.load()["long_term_memory"]["people_memory"] == {}
 
 
 def test_ag005_four_modes_proposal_comparison_and_web_api(tmp_path: Path):
-    """AG-005: 4 workflow modes + proposal comparison + live HTTP endpoints for revise/versions/proposals."""
-    assert {m["mode"] for m in WORKFLOW_MODES} == {"delegate", "discover", "direct", "export"}
+    """AG-005: Four creative task paths, proposal comparison and live HTTP endpoints."""
+    assert {m["mode"] for m in WORKFLOW_MODES} == {"discover", "reframe", "story", "direct"}
 
     svc = create_job_service(tmp_path / "rt")
     job = svc.submit(str(tmp_path), "ski edit", mode="discovery")
     ws = Path(job.stage_refs["workspace"])
     ProposalComparisonStore(ws).build_for_events(
-        [{"event_id": "ev1", "start_ns": 0, "end_ns": 4_000_000_000, "what_happened": "Ski jump"}]
+        [{"event_id": "ev1", "start_ns": 0, "end_ns": 4_000_000_000, "what_happened": "Ski jump",
+          "pov_direction_xyz": [0.0, 0.0, -1.0], "reveal_direction_xyz": [1.0, 0.0, 0.0],
+          "secondary_direction_xyz": [-0.7, 0.0, -0.7]}]
     )
 
     server = create_server(runtime_root=tmp_path / "rt", host="127.0.0.1", port=0, service=svc)
@@ -220,6 +234,50 @@ def test_ag005_four_modes_proposal_comparison_and_web_api(tmp_path: Path):
             rev = json.loads(resp.read().decode("utf-8"))
         assert rev["version_id"] == "v1"
         assert rev["output_config"]["aspect_ratio"] == "9:16"
+
+        with urllib.request.urlopen(f"{base}/api/jobs/{job.job_id}/creative") as resp:
+            creative = json.loads(resp.read().decode())["creative_project"]
+        assert "take_s1" in creative["takes"]
+
+        lock_req = urllib.request.Request(
+            f"{base}/api/jobs/{job.job_id}/revise",
+            data=json.dumps({"instruction": "这个镜头很好", "target_shot_id": "s1", "lock": True, "lock_owner": "founder"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(lock_req, timeout=10) as resp:
+            assert json.loads(resp.read().decode())["action"] == "locked"
+
+        dry_req = urllib.request.Request(
+            f"{base}/api/jobs/{job.job_id}/revise",
+            data=json.dumps(
+                {
+                    "instruction": "延长2秒",
+                    "candidate_shots": [s.model_dump(mode="json", by_alias=True) for s in pool],
+                    "target_shot_id": "s1",
+                    "base_version_id": "v1",
+                    "dry_run": True,
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as lock_error:
+            urllib.request.urlopen(dry_req, timeout=10)
+        assert lock_error.value.code == 409
+
+        unlock_req = urllib.request.Request(
+            f"{base}/api/jobs/{job.job_id}/revise",
+            data=json.dumps({"instruction": "解锁", "target_shot_id": "s1", "unlock": True}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(unlock_req, timeout=10) as resp:
+            assert json.loads(resp.read().decode())["action"] == "unlocked"
+        with urllib.request.urlopen(dry_req, timeout=10) as resp:
+            dry_receipt = json.loads(resp.read().decode())
+        assert dry_receipt["rework_outcome"] == "DRY_RUN"
+        assert dry_receipt["version_id"] is None
 
         bad_req = urllib.request.Request(
             f"{base}/api/jobs/{job.job_id}/revise",

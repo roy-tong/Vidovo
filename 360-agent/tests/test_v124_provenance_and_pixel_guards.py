@@ -56,7 +56,8 @@ def test_vid171_synthesized_candidate_marks_defaults_and_measurements(tmp_path: 
     assert prov["shot_roles"] == "DEFAULTED"  # ESTABLISHING by list position, not observed structure
     assert prov["information_complexity"] == "DEFAULTED"
     assert prov["motion_energy"] == "DEFAULTED"
-    assert prov["framing_recipe"] == "DEFAULTED"
+    assert prov["framing_recipe"] == "MEASURED"
+    assert prov["motion_recipe"] == "MEASURED"
     assert cand.shot_roles == ["ESTABLISHING"]
 
     # Values carried by the rendered-shot record: the planner's provenance is

@@ -68,3 +68,16 @@ def test_repeated_frame_read_uses_cache_without_reopening(monkeypatch, tmp_path)
     stream.clear_frame_cache()
     stream.read_frame(400_000_000)
     assert calls == 2
+
+
+def test_iter_frames_can_reformat_in_decoder_without_changing_media_time(tmp_path):
+    source = tmp_path / "sphere.mp4"
+    create_synthetic_video(source, width=128, height=64, frame_rate=4, duration_ns=1_000_000_000)
+
+    with EquirectangularSphericalStream(source) as stream:
+        frames = list(stream.iter_frames(output_width=64, output_height=32))
+
+    assert len(frames) == 4
+    assert [frame.media_time_ns for frame in frames] == [0, 250_000_000, 500_000_000, 750_000_000]
+    assert all(frame.rgb.shape == (32, 64, 3) for frame in frames)
+    assert all(frame.pts_ticks is not None for frame in frames)

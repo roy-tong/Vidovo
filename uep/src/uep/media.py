@@ -170,24 +170,39 @@ class EquirectangularSphericalStream(SphericalStream):
         raise ValueError(f"no frame available at {media_time_ns} ns")
 
     def iter_frames(
-        self, start_ns: int = 0, end_ns: Optional[int] = None
+        self,
+        start_ns: int = 0,
+        end_ns: Optional[int] = None,
+        output_width: Optional[int] = None,
+        output_height: Optional[int] = None,
     ) -> Iterator[VideoFrame]:
         self._check_open()
         if start_ns < 0 or (end_ns is not None and end_ns <= start_ns):
             raise ValueError("frame range must be positive and non-empty")
+        if (output_width is None) != (output_height is None):
+            raise ValueError("output_width and output_height must be supplied together")
+        if output_width is not None and (output_width <= 0 or output_height <= 0):
+            raise ValueError("output frame dimensions must be positive")
         with av.open(str(self.source_path)) as container:
             video = container.streams.video[0]
             if start_ns:
                 container.seek(self._seek_target_pts(start_ns), stream=video, backward=True)
             for decoded in container.decode(video=0):
-                frame = self._convert_frame(decoded)
+                frame = self._convert_frame(decoded, output_width, output_height)
                 if frame.media_time_ns < start_ns:
                     continue
                 if end_ns is not None and frame.media_time_ns >= end_ns:
                     break
                 yield frame
 
-    def _convert_frame(self, decoded) -> VideoFrame:
+    def _convert_frame(
+        self,
+        decoded,
+        output_width: Optional[int] = None,
+        output_height: Optional[int] = None,
+    ) -> VideoFrame:
+        if output_width is not None:
+            decoded = decoded.reformat(width=output_width, height=output_height, format="rgb24")
         return VideoFrame(
             rgb=decoded.to_ndarray(format="rgb24"),
             pts_ticks=decoded.pts,

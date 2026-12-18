@@ -195,6 +195,50 @@ def _planar_motion_from_move(move: str) -> str:
     return mapping.get(move.strip().lower(), "PRESERVE")
 
 
+def storyboard_material_report(document: Dict[str, Any]) -> Dict[str, Any]:
+    payloads = shot_payloads(document)
+    storyboard = document.get("storyboard") or {}
+    total_s = max(float(storyboard.get("duration_seconds") or len(payloads) * 4.0), float(len(payloads)))
+    per_shot_ns = max(1_000_000_000, int((total_s / max(1, len(payloads))) * 1_000_000_000))
+    slots: list[dict[str, Any]] = []
+    gaps: list[dict[str, Any]] = []
+    for index, payload in enumerate(payloads):
+        media = next((item for item in (payload.get("media") or []) if isinstance(item, dict)), {})
+        source_path_value = media.get("uri") or media.get("path")
+        source_path = str(source_path_value) if source_path_value else None
+        raw_range = media.get("source_range_ns") or media.get("source_range")
+        source_range = None
+        if isinstance(raw_range, (list, tuple)) and len(raw_range) == 2:
+            start_ns, end_ns = int(raw_range[0]), int(raw_range[1])
+            if start_ns >= 0 and end_ns > start_ns:
+                source_range = [start_ns, end_ns]
+        reasons: list[str] = []
+        if not source_path:
+            reasons.append("media_reference_missing")
+        elif not Path(source_path).expanduser().is_file():
+            reasons.append("media_file_unavailable")
+        if source_range is None:
+            reasons.append("source_time_range_missing")
+        status = "AVAILABLE" if not reasons else "UNRESOLVED"
+        slot = {
+            "intent_id": f"intent_{payload['shot_id']}",
+            "shot_id": payload["shot_id"],
+            "description": payload.get("description") or "",
+            "camera": dict(payload.get("camera") or {}),
+            "program_range_ns": [index * per_shot_ns, (index + 1) * per_shot_ns],
+            "source_range_ns": source_range,
+            "source_path": source_path,
+            "asset_id": str(media.get("asset_id") or source_path or payload["shot_id"]),
+            "media_evidence_refs": [str(item) for item in (media.get("evidence_refs") or [])],
+            "material_status": status,
+            "gap_reasons": reasons,
+        }
+        slots.append(slot)
+        if reasons:
+            gaps.append({"shot_id": payload["shot_id"], "intent_id": slot["intent_id"], "reasons": reasons})
+    return {"intent_slots": slots, "material_gaps": gaps}
+
+
 def storyboard_shots_to_candidates(
     document: Dict[str, Any],
     *,
@@ -216,20 +260,21 @@ def storyboard_shots_to_candidates(
     if not payloads:
         return []
     storyboard = document.get("storyboard") or {}
-    total_s = max(float(storyboard.get("duration_seconds") or len(payloads) * 4.0), float(len(payloads)))
-    per_shot_ns = max(1_000_000_000, int((total_s / len(payloads)) * 1_000_000_000))
     aspect_ratio = str(storyboard.get("format") or "16:9")
     if aspect_ratio not in ("16:9", "9:16", "1:1"):
         aspect_ratio = "16:9"
-    asset_id = str((document.get("source") or {}).get("project_id") or document.get("handoff_id") or "storyboard")
+    material = storyboard_material_report(document)
+    slots_by_id = {slot["shot_id"]: slot for slot in material["intent_slots"]}
 
     candidates: list[CandidateShotV2] = []
-    cursor_ns = 0
     for idx, payload in enumerate(payloads):
         shot_id = str(payload["shot_id"])
-        start_ns = cursor_ns
-        end_ns = cursor_ns + per_shot_ns
-        cursor_ns = end_ns
+        slot = slots_by_id[shot_id]
+        if slot["material_status"] != "AVAILABLE":
+            continue
+        start_ns, end_ns = slot["source_range_ns"]
+        source_path = slot["source_path"]
+        asset_id = slot["asset_id"]
 
         camera = payload.get("camera") or {}
         yaw_deg = float(camera.get("yaw_deg", 0.0))
@@ -249,17 +294,7 @@ def storyboard_shots_to_candidates(
         if not shot_roles:
             shot_roles.append("ACTION")
 
-        evidence_refs = [
-            str(src.get("ref") or src.get("url") or "")
-            for src in (payload.get("sources") or [])
-            if isinstance(src, dict) and (src.get("ref") or src.get("url"))
-        ]
-        media_list = payload.get("media") or []
-        source_path = (
-            str(media_list[0].get("uri") or media_list[0].get("path"))
-            if media_list and isinstance(media_list[0], dict) and (media_list[0].get("uri") or media_list[0].get("path"))
-            else None
-        )
+        evidence_refs = list(slot["media_evidence_refs"])
 
         if default_engine == "SPATIAL":
             yr, pr = math.radians(yaw_deg), math.radians(pitch_deg)
@@ -306,8 +341,15 @@ def storyboard_shots_to_candidates(
                 engine=default_engine,
                 event_id=f"evt_{shot_id}",
                 source_range=TimeRangeV2(start_ns=start_ns, end_ns=end_ns),
-                event_value=82.0 if idx == 0 else 78.0,
-                shot_quality=80.0,
+                event_value=0.0,
+                shot_quality=0.0,
+                field_provenance={
+                    "event_value": "UNKNOWN",
+                    "shot_quality": "UNKNOWN",
+                    "shot_roles": "DEFAULTED",
+                    "framing_recipe": "USER_DECLARED",
+                    "motion_recipe": "USER_DECLARED",
+                },
                 shot_roles=shot_roles,  # type: ignore[arg-type]
                 categories=["narrative"] if not roles_text else ["narrative", "knowledge"],
                 framing_recipe_ref=framing.recipe_id,
@@ -342,6 +384,7 @@ def plan_from_storyboard(
         secret_path=secret_path,
     )
     payloads = shot_payloads(document)
+    material = storyboard_material_report(document)
     candidates = storyboard_shots_to_candidates(document, default_engine=default_engine)
 
     storyboard = document.get("storyboard") or {}
@@ -359,7 +402,7 @@ def plan_from_storyboard(
     )
     pool = UnifiedShotPool()
     pool.extend(candidates)
-    sequence_plan = plan_director_sequence(pool, intent)
+    sequence_plan = plan_director_sequence(pool, intent) if candidates else None
 
     return {
         "handoff_schema": SCHEMA,
@@ -368,5 +411,11 @@ def plan_from_storyboard(
         "approval": dict(document["approval"]),
         "boundary": document["boundary"],
         "shot_payloads": payloads,
-        "director_plan": sequence_plan.model_dump(mode="json", by_alias=True),
+        "intent_slots": material["intent_slots"],
+        "material_gaps": material["material_gaps"],
+        "candidate_shot_ids": [candidate.shot_id for candidate in candidates],
+        "auto_render_allowed": bool(candidates),
+        "complete_story_supported": not material["material_gaps"],
+        "delivery_status": "PLANNED" if not material["material_gaps"] else ("PARTIAL" if candidates else "BLOCKED"),
+        "director_plan": sequence_plan.model_dump(mode="json", by_alias=True) if sequence_plan else None,
     }

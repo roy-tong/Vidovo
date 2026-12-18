@@ -1,0 +1,31 @@
+{
+  "schema": "vidovo.perf-001-real-10min-receipt/1",
+  "task_id": "PERF-001-V3-ANALYSIS-PARITY",
+  "status": "PASS_WITH_GAP",
+  "scope": "FIRST_COMPLETE_30S_SEGMENT_OLD_NEW_ANALYSIS_REGRESSION_NOT_GOLD_QUALITY",
+  "source_sha256": "4fabd2b715b0d3c8ef218730ae70305b5bf6bbcb23b4969acdfd0746cd05b1cb",
+  "compared_segment": {
+    "index": 0,
+    "range_ns": [0, 30000000000],
+    "sample_count_each": 150,
+    "observation_view_signature_mae": 0.0004884897535403039,
+    "v2_detection_count": 1957,
+    "v3_detection_count": 1976,
+    "v2_candidate_count": 11,
+    "v3_candidate_count": 11,
+    "exact_candidate_range_count": 9,
+    "changed_candidate_range_count": 2,
+    "exact_candidate_set_match": false
+  },
+  "excluded_segment": {
+    "index": 1,
+    "reason": "The v2 run was cancelled and its second artifact may contain partial detections; it is not a valid semantic parity reference."
+  },
+  "interpretation": {
+    "performance_regression": "MEASURED_SEPARATELY",
+    "candidate_generation_changed": true,
+    "real_recall_precision": "UNCHECKED",
+    "cold_warm_same_version_parity": "PENDING",
+    "human_editorial_quality": "UNCHECKED"
+  }
+}

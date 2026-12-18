@@ -1,6 +1,9 @@
 import json
+import subprocess
 
-from uep.diagnostics import benchmark_stream, probe_media
+import imageio_ffmpeg
+
+from uep.diagnostics import benchmark_stream, probe_media, probe_projection_media
 from uep.synthetic import create_synthetic_video
 
 
@@ -31,3 +34,25 @@ def test_benchmark_covers_dynamic_render_cache_and_quality(tmp_path):
     assert report["quality"]["status"] == "PASS"
     assert report["quality"]["audio_present"] is True
     assert json.loads((tmp_path / "clip.benchmark.json").read_text())["schema"] == "uep.stream-benchmark/1"
+
+
+def test_probe_gopro_eac_reports_partial_without_equirectangular_assumption(tmp_path):
+    source = tmp_path / "gopro.360"
+    base = tmp_path / "base.mp4"
+    create_synthetic_video(base, width=96, height=48, frame_rate=4, duration_ns=1_000_000_000)
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(base), "-vf", "scale=96:64", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4", str(source),
+        ],
+        check=True,
+    )
+
+    report = probe_projection_media(source)
+
+    assert report["status"] == "PARTIAL"
+    assert report["projection"] == "CUBEMAP"
+    assert report["processing_state"] == "UNSTITCHED"
+    assert report["video"]["width"] == 96
+    assert report["video"]["height"] == 64
+    assert report["capabilities"]["needs_stitching"] is True

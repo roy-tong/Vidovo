@@ -13,6 +13,7 @@ from PIL import Image
 from uep.encoding import default_video_codec
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, model_sha256, sha256_file
+from uep.projection import detect_projection
 from uep.reproject import render_perspective
 from uep.spatial import VirtualCamera, VirtualCameraKeyframe, quaternion_from_euler
 from uep.stream_render import render_stream_shot, validate_stream_render
@@ -100,6 +101,43 @@ def probe_media(source_path: Path) -> dict:
                 "channels": stream.audio_channels,
             },
         }
+
+
+def probe_projection_media(source_path: Path) -> dict:
+    source_path = source_path.resolve()
+    descriptor = detect_projection(source_path)
+    probe = descriptor.media_probe
+    if probe.probe_error:
+        raise ValueError(f"media probe failed: {probe.probe_error}")
+    return {
+        "schema": "uep.media-probe/1",
+        "status": "PARTIAL" if descriptor.capabilities.needs_stitching else "PASS",
+        "source": str(source_path),
+        "sha256": sha256_file(source_path),
+        "projection": descriptor.projection.type,
+        "projection_status": descriptor.classification.status,
+        "processing_state": descriptor.processing_state,
+        "reference_frame": descriptor.coordinate_frame_id,
+        "sensor_status": "AVAILABLE" if descriptor.capabilities.has_imu else "UNAVAILABLE",
+        "video": {
+            "codec": probe.video_codec,
+            "pixel_format": probe.pixel_format,
+            "width": probe.width,
+            "height": probe.height,
+            "frame_rate": f"{probe.frame_rate_num}/{probe.frame_rate_den}",
+            "frame_count": None,
+            "duration_ns": probe.duration_ns,
+            "first_pts_ticks": None,
+            "time_base": None,
+            "color_space": probe.color_space,
+            "color_range": None,
+            "color_primaries": None,
+            "color_transfer": None,
+        },
+        "audio": {"present": probe.has_audio, "sample_rate": None, "channels": None},
+        "capabilities": descriptor.capabilities.model_dump(mode="json"),
+        "capture_origin": descriptor.capture_origin.model_dump(mode="json"),
+    }
 
 
 def render_frame(

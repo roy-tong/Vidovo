@@ -137,7 +137,7 @@ def test_segmented_analysis_fuses_global_candidates_and_resumes(tmp_path, monkey
 
     checkpoint = json.loads((workspace / "analysis-checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["source_sha256"] == source_sha256
-    assert checkpoint["analysis_recipe_version"].startswith("spherical-analysis-v2:")
+    assert checkpoint["analysis_recipe_version"].startswith("spherical-analysis-v4:")
     assert len(checkpoint["artifacts"]) == 3
     for artifact in checkpoint["artifacts"].values():
         assert "observations" in artifact
@@ -343,3 +343,65 @@ def test_segmented_sampling_matches_global_grid_and_prior_frame_pts(tmp_path):
         assert [item[key] for item in actual["observations"]] == [
             item[key] for item in expected["observations"]
         ]
+
+
+def test_large_source_decodes_once_per_segment_and_shares_analysis_proxy(tmp_path, monkeypatch):
+    from agent360.analysis import analyze_spherical_asset
+    from uep.media import EquirectangularSphericalStream
+
+    source = tmp_path / "large-sphere.mp4"
+    create_synthetic_video(source, width=1440, height=720, frame_rate=5, duration_ns=1_000_000_000)
+    original_iter = EquirectangularSphericalStream.iter_frames
+    proxy_decode_calls = 0
+
+    def counted_iter(self, *args, **kwargs):
+        nonlocal proxy_decode_calls
+        if kwargs.get("output_width") is not None:
+            proxy_decode_calls += 1
+        return original_iter(self, *args, **kwargs)
+
+    monkeypatch.setattr(EquirectangularSphericalStream, "iter_frames", counted_iter)
+    original_read_calls = 0
+    original_read = EquirectangularSphericalStream.read_frame
+
+    def counted_read(self, media_time_ns):
+        nonlocal original_read_calls
+        original_read_calls += 1
+        return original_read(self, media_time_ns)
+
+    monkeypatch.setattr(EquirectangularSphericalStream, "read_frame", counted_read)
+    result = analyze_spherical_asset(
+        source,
+        "asset_large",
+        "a" * 64,
+        tmp_path / "analysis",
+        segment_duration_ns=1_000_000_000,
+        detector_mode="legacy_white",
+    )
+
+    assert result["status"] == "DELIVERED"
+    assert proxy_decode_calls == 1
+    assert original_read_calls == 0
+    assert result["source_dimensions"] == (1440, 720)
+    assert result["analysis_dimensions"] == [720, 360]
+    assert result["evidence_source"] == "ANALYSIS_PROXY_JPEG"
+    assert len(list((tmp_path / "analysis" / "analysis_frames").glob("*/*/*.jpg"))) == 5
+    checkpoint = json.loads((tmp_path / "analysis" / "analysis-checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["artifacts"]["0"]["analysis_dimensions"] == [720, 360]
+
+
+def test_analysis_jpeg_cache_is_partitioned_by_source_hash(tmp_path):
+    from agent360.analysis import analyze_spherical_asset
+
+    source = tmp_path / "sphere.mp4"
+    workspace = tmp_path / "analysis"
+    create_synthetic_video(source, width=128, height=64, frame_rate=5, duration_ns=1_000_000_000, cut_frame_index=1)
+    first_sha = sha256_file(source)
+    analyze_spherical_asset(source, "asset", first_sha, workspace, detector_mode="legacy_white")
+
+    create_synthetic_video(source, width=128, height=64, frame_rate=5, duration_ns=1_000_000_000, cut_frame_index=3)
+    second_sha = sha256_file(source)
+    analyze_spherical_asset(source, "asset", second_sha, workspace, detector_mode="legacy_white")
+
+    cache_roots = {path.name for path in (workspace / "analysis_frames").iterdir() if path.is_dir()}
+    assert cache_roots == {first_sha[:16], second_sha[:16]}

@@ -13,6 +13,14 @@ def impl_revise_task(
     output_config: Optional[dict] = None,
     undo: bool = False,
     restore_version_id: Optional[str] = None,
+    target_shot_id: Optional[str] = None,
+    base_version_id: Optional[str] = None,
+    dry_run: bool = False,
+    spatial_evidence: Optional[dict] = None,
+    lock: bool = False,
+    unlock: bool = False,
+    lock_owner: str = "user",
+    lock_fields: Optional[list[str]] = None,
 ) -> dict[str, object]:
     from agent360.revision_engine import apply_semantic_revision
     from agent360.task_versions import TaskVersionStore
@@ -21,6 +29,32 @@ def impl_revise_task(
     job = service.get_job(job_id)
     workspace = Path(job.stage_refs.get('workspace') or (service.storage_root / job.job_id)).resolve()
     version_store = TaskVersionStore(workspace)
+    if lock or unlock:
+        if lock and unlock:
+            raise ValueError("lock and unlock cannot be requested together")
+        if not target_shot_id:
+            raise ValueError("target_shot_id is required for lock operations")
+        from agent360.creative import CreativeLock, CreativeProjectStore
+        creative_store = CreativeProjectStore(workspace)
+        if unlock:
+            changed = creative_store.unlock(target_type="shot", target_id=target_shot_id)
+            action = "unlocked" if changed else "lock_not_found"
+        else:
+            creative_store.lock(
+                CreativeLock(
+                    target_type="shot",
+                    target_id=target_shot_id,
+                    fields=lock_fields or ["*"],
+                    owner=lock_owner,
+                )
+            )
+            action = "locked"
+        return {
+            "job_id": job_id,
+            "action": action,
+            "target_shot_id": target_shot_id,
+            "creative_project_revision": creative_store.load().revision,
+        }
     if undo:
         return {'job_id': job_id, 'action': 'undo', 'version': version_store.undo()}
     if restore_version_id:
@@ -33,7 +67,9 @@ def impl_revise_task(
         if cur and isinstance((cur.get('state') or {}).get('shots'), list):
             pool = [CandidateShotV2.model_validate(item) for item in cur['state']['shots']]
     receipt = apply_semantic_revision(
-        workspace=workspace, instruction=instruction, candidate_pool=pool, base_output_config=output_config
+        workspace=workspace, instruction=instruction, candidate_pool=pool, base_output_config=output_config,
+        target_shot_id=target_shot_id, base_version_id=base_version_id, dry_run=dry_run,
+        spatial_evidence=spatial_evidence,
     )
     receipt['job_id'] = job_id
     return receipt

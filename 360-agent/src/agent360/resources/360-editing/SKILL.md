@@ -22,13 +22,15 @@ Use the local Vidovo MCP tools instead of processing video frames yourself. The 
 11. For a modified exported timeline, call `readback_project` with `apply=false` first. Apply only when the report has no unmapped clips or conflicts. Do not claim arbitrary NLE round-trip support.
 12. Call `reframe_shot` for a named shot after readback. Preserve the other shots and report the new render hash. Host verification remains `UNCHECKED` until the real NLE is tested.
 13. Call `get_job(task_result=True)` when a family host needs the read-only `ovo.task-result/1` projection. It reports artifacts, blockers and next actions; it does not turn delivery into business acceptance.
+14. For Direct revisions, call `revise_task` with `target_shot_id` and the current `base_version_id`; use `dry_run=true` before committing consequential changes. Use `lock=true` with a named `lock_owner` only when the user confirms a shot, and `unlock=true` only on an explicit unlock request. Semantic direction changes require `spatial_evidence`; missing evidence must remain blocked.
 
 ## Delivery contract
 
 - Default outputs are independent MP4 clips, `highlight_reel.mp4`, `review.html` and JSON receipts. A professional NLE project is optional, not a prerequisite.
 - Target duration is a constraint, not padding. If selected content is shorter, report the actual duration and reason.
 - Candidate and tracking results remain unconfirmed until reviewed. `visual_change`, `sensor_motion`, `audio_peak` and color tracks are not semantic event labels. Graph inference is not human verification; insufficient evidence must remain UNKNOWN or abstain.
-- Shot intents include Static, Follow, Reveal, Pan and Zoom. Semantic event ranking uses explicit local editorial evidence. Single-origin reframing uses rotation and field of view from the captured camera position.
+- Shot intents include Static, Follow, Reveal, Pan and Zoom. Semantic event ranking uses explicit local editorial evidence. Single-origin reframing uses rotation and field of view from the captured camera position. Road POV and reveal destinations need observed direction evidence; static events may remain static.
+- Take revisions are immutable, timeline clips pin their Take revision, and user locks override automatic repair or global resequencing. Restoring an old version preserves other branches.
 - Do not upload source footage. Cloud VLM requires explicit authorization and proxy-only evidence. If no VLM is configured, report `UNAVAILABLE` rather than inventing semantic judgments.
 - Preserve original files and report missing IMU, calibration, sidecars, host verification and unsupported platforms explicitly.
 - `task_result.status=partial_result` means artifacts exist but business acceptance is not recorded. It does not mean the artifact set is incomplete. `user_decision_required` stays false unless the task itself is waiting for a decision.

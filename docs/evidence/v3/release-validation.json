@@ -1,0 +1,77 @@
+{
+  "schema": "vidovo.release-validation/1",
+  "version": "1.24.0",
+  "date": "2026-12-18",
+  "scope": "LOCAL_ENGINEERING_CANDIDATE",
+  "working_tree": "UNCOMMITTED",
+  "environment": {
+    "python": "3.12.16",
+    "uep": "1.24.0",
+    "vidovo": "1.24.0",
+    "pydantic": "2.14.4",
+    "mcp": "1.30.0",
+    "platform": "macOS arm64 Apple M4"
+  },
+  "full_suite_status": "PENDING_FINAL_EXCLUSIVE_RUN",
+  "architecture_and_schema_tests": {
+    "passed": 20,
+    "failed": 0
+  },
+  "fresh_wheel": {
+    "dependency_check": "PASS",
+    "vidovo_version": "1.24.0",
+    "creative_runtime_import": "PASS",
+    "execution_trace_import": "PASS",
+    "doctor_status": "READY_FOR_LOCAL_VALIDATION",
+    "quickstart": {
+      "status": "PASS",
+      "mp4": "GENERATED",
+      "resolve_otio": "GENERATED",
+      "premiere_xml": "GENERATED",
+      "capcut_draft": "GENERATED",
+      "schema_integrity": "PASS",
+      "structural_roundtrip": "PASS",
+      "technical_qa": "PASS",
+      "visual_parity": "PASS",
+      "perceptual_qa": "UNCHECKED",
+      "editorial_qa": "UNCHECKED",
+      "host_verification": "UNCHECKED"
+    }
+  },
+  "artifacts": {
+    "uep_wheel": {
+      "filename": "uep-1.24.0-py3-none-any.whl",
+      "sha256": "04d4df61525909fcfc2b6b05ee756ccc11031c7bc5fdf60f5f97e150d30deb6b",
+      "bytes": 302126
+    },
+    "uep_sdist": {
+      "filename": "uep-1.24.0.tar.gz",
+      "sha256": "ec69c02a4ea96bdd505412558eb5c308e691607f964753798f62e7e886b78c3d",
+      "bytes": 326028
+    },
+    "vidovo_wheel": {
+      "filename": "vidovo-1.24.0-py3-none-any.whl",
+      "sha256": "10352b86abdc229a49ad73cde56f84385f6f31c3925084ff412174fcd5bf4f5a",
+      "bytes": 672233
+    },
+    "vidovo_sdist": {
+      "filename": "vidovo-1.24.0.tar.gz",
+      "sha256": "7c5b3fedf5affd5b90150848d4e81b6e19ab771eecd2a5fe7a61900a7b3faf76",
+      "bytes": 759243
+    },
+    "twine_check": "4/4 PASS"
+  },
+  "real_footage": {
+    "gopro_probe": "docs/evidence/v3/gopro-real-probe.json",
+    "long_11min_spatial_status": "RUNNING"
+  },
+  "external_gates": {
+    "real_gold": "BLOCKED",
+    "human_blind_mos": "BLOCKED",
+    "one_hour_footage": "BLOCKED",
+    "premiere_resolve_host": "BLOCKED",
+    "windows_nvidia_gpu": "BLOCKED",
+    "real_user_acceptance": "BLOCKED",
+    "distribution_license": "REVIEW_REQUIRED"
+  }
+}

@@ -427,7 +427,7 @@ def validate_stream_render(
     output_path: Path,
 ) -> dict:
     time_base = TimeBase(num=recipe.frame_rate_den, den=recipe.frame_rate_num)
-    expected_count = time_base.ns_to_frame_exact(recipe.rendered_duration_ns)
+    expected_count = time_base.ns_to_frame_rounded(recipe.rendered_duration_ns)
     if expected_count <= 0:
         raise ValueError("visual parity requires at least one output frame")
     indices = sorted(set((0, expected_count // 2, expected_count - 1)))

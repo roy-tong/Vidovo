@@ -22,14 +22,16 @@ Vidovo 把全景与平面视频剪辑拆成三层，其中 **AI 摄影与多机�
 | **AI 摄影** | 自动构图、主体跟拍、多机位同步对比选择、平滑运镜与地平线保护 | **核心差异化** |
 | **UEP 工程交付** | 局部修改只重渲变化镜头，导出 MP4 及 CapCut / Premiere / Resolve 可编辑工程 | 技术壁垒 |
 
-## 2. 同一瞬间 4 个机位，点一下切换，只重渲修改的镜头
+## 2. 同一瞬间比较多个有证据支持的机位，只重渲修改的镜头
 
-每个被发现的高光瞬间，Vidovo 自动生成 4 个真正可观看的候选机位：
+每个高光事件默认生成主体跟拍与同方向宽景；原始观测支持时，再增加道路 POV、环境方向或动态揭示，不为凑足数量虚构观察方向：
 
 - **主体跟拍（Rider / Subject Follow）**：优先保留主体与关键动作，稳定跟随并避免无意义旋转。
-- **第一人称道路（First-Person Road POV）**：面向前方道路与弯道走势，地平线水平锁定。
+- **第一人称道路（First-Person Road POV）**：面向已观测的前方道路与弯道走势，地平线水平锁定。
 - **第三人称环境（Third-Person Environment）**：更宽视野交代人物与环境尺度。
-- **动态拉远揭示（Dynamic Pull-Back Reveal）**：从主体出发平滑拉远并小幅横摇，揭示空间环境。
+- **动态拉远揭示（Dynamic Pull-Back Reveal）**：从主体出发平滑拉远，揭示已有观测证据的空间方向。
+
+同一镜头意图可以保留多个 Take 版本；时间线 Clip 固定使用指定版本。你可以 dry-run 比较修改、锁定满意镜头、撤销或恢复分支，未锁定且未受影响的镜头保持原渲染哈希。
 
 打开本地审片页 `http://127.0.0.1:8765/highlight` 后，可以：
 1. 点击 **生成多机位同步预览**，在浏览器里同步播放与拖动进度条对比多个机位；
@@ -59,7 +61,7 @@ python3 examples/quickstart_30s.py --out /tmp/vidovo-demo
 # 骑行示例：跟随骑手并保留弯道（自动识别 cycling + turn 事件与主体偏好）
 vidovo edit ./ride.insv --task "跟随骑手，保留最精彩的弯道" --aspect-ratio 9:16 --target-duration-seconds 12 --auto-editorial --uep
 
-# 或只看前方道路（与跟拍骑手产生明显不同的虚拟相机视角）
+# 或只看前方道路（需要素材中存在道路方向观测；无观测时显式报告证据缺口）
 vidovo edit ./ride.mp4 --projection panoramic --task "只看前方道路，保留弯道" --aspect-ratio 9:16 --uep
 
 # 启动本地多机位同步审片与局部重渲界面
@@ -84,14 +86,15 @@ Vidovo 默认交付可直接播放的 MP4 成片，同时通过底层 **UEP** �
 | **CapCut 9.9.0 真机闭环（macOS）** | 24 帧最小 UEP 工程 → CapCut 草稿 → 导出 1080p `.mov` | **7/7 PASS**（导入/打开/保存/重开/导出/画面/音频），`SSIM 0.99912`、`PSNR 42.716 dB`、音频相关 `0.99632` | [Showcase](docs/showcase-real-footage.md) |
 | **5.7K 360° 深跳 E1 烘焙** | 真实 11.1 分钟（2.57 GB）5.7K 录像，`t=600s` | Premiere XML（`11.02s`）与 CapCut（`11.84s`）均 `DELIVERED`，跨次渲染 `SSIM 1.0000` | [Interop Report](docs/interop-real-sample-report.md) |
 | **原始全景相机格式** | Insta360 X5（`.insv`）、DJI Osmo 360（`.OSV`）、GoPro（`.360`） | 单文件与目录统一识别配对，支持取消任务时终止后台拼接进程组 | [Showcase](docs/showcase-real-footage.md) |
+| **GoPro MAX 真实容器探针** | 4096×1344 HEVC `.360`，29.97 fps，86.45 秒 | `CUBEMAP / CONFIRMED / UNSTITCHED`，可解码与重投影；拼接和成片质量仍单独验收 | [Probe Receipt](docs/evidence/v3/gopro-real-probe.json) |
 | **多 NLE 真实工程转换** | 17 份真实工程（含 Resolve 20.3.1 `.drp` 与 6 份 Avid `.aaf`） | **128/128 零崩溃转换**（注：记录为零崩溃转换，不等于全部宿主真机验收）；加密剪映工程诚实返回 `BLOCKED` | [Interop Report](docs/interop-real-sample-report.md) |
 
-> **诚实边界**：当前版本为 **1.23.1 开源工程候选**（`.uep` 包内 `uep_version=0.1.0`）。Premiere / Resolve 桌面真机宿主闭环（`NLE-001`）、物理 1 小时原片全量基准、以及双人真实创作者盲评 Gold Set（`EVAL-001`）仍为待补外部 Gate，未测项均诚实保持 `UNCHECKED`（详见 [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)）。
+> **诚实边界**：当前版本为 **1.24.0 开源工程候选**（`.uep` 包内 `uep_version=0.1.0`）。Premiere / Resolve 桌面真机宿主闭环（`NLE-001`）、物理 1 小时原片全量基准、以及双人真实创作者盲评 Gold Set（`EVAL-001`）仍为待补外部 Gate，未测项均诚实保持 `UNCHECKED`（详见 [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)）。
 
 ## 5. UEP 架构、基准与开放协议
 
 <p align="center">
-  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.23.1 Real-Footage and NLE Interop Benchmark" width="840">
+  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.24.0 Real-Footage and NLE Interop Benchmark" width="840">
 </p>
 
 仓库包含两个单向依赖的 Python 包（均采用 **MIT License**，见根目录 [LICENSE](LICENSE)）：

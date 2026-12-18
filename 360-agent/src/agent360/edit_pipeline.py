@@ -54,6 +54,7 @@ from uep.raw_workflow import _render_gopro_sphere, build_proxy_sphere
 from uep.validation import _path_from_uri
 from uep.vlm import CloudConsent, VLMTaskRouter
 from agent360.multi_angle_runtime import (
+    build_multi_angle_option_report,
     build_multi_angle_options_for_event,
     preferred_viewpoint_for_intent,
     preferred_viewpoint_from_shot_design,
@@ -521,6 +522,11 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                 target_subject,
                 planned_range or tuple(candidate["source_range_ns"]),
             )
+            if (
+                (getattr(intent, "viewpoint_preference", None) == "road_pov" or getattr(intent, "subject_focus", None) == "road_ahead")
+                and effective_pv is None
+            ):
+                exclusion_reason = "ROAD_DIRECTION_EVIDENCE_MISSING"
             if effective_pv is not None and chosen is None and generated:
                 chosen = generated[0]
             if effective_pv is not None and chosen is not None:
@@ -660,7 +666,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             document=highlight_documents_by_key.get(key),
         )
         artifacts.append(hl_artifact)
-        # Generate multi-angle catalog (4 distinct viewpoints per highlight event) for interactive switching.
+        # Generate evidence-supported viewpoints for interactive switching.
         try:
             hl_doc_for_angles = highlight_documents_by_key.get(key)
             if hl_doc_for_angles is None and hl_artifact.status == "AVAILABLE" and hl_artifact.uri:
@@ -672,17 +678,20 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                     job.preferences.get("multi_angle_previews", "")
                 ).strip().lower() in ("1", "true", "yes")
                 angle_catalog: dict[str, list[dict]] = {}
+                angle_rejections: dict[str, list[dict]] = {}
                 for ev in hl_doc_for_angles.events:
                     ev_shots = [s for s in hl_doc_for_angles.shots if s.event_id == ev.event_id]
                     base_yaw = float(ev_shots[0].viewpoint.yaw_deg) if ev_shots else 0.0
                     base_pitch = float(ev_shots[0].viewpoint.pitch_deg) if ev_shots else 0.0
-                    opts = build_multi_angle_options_for_event(
+                    option_report = build_multi_angle_option_report(
                         event_id=ev.event_id,
                         source_range_ns=ev.source_range_ns,
                         base_yaw_deg=base_yaw,
                         base_pitch_deg=base_pitch,
                         existing_shots=ev_shots,
                     )
+                    opts = option_report["options"]
+                    angle_rejections[ev.event_id] = option_report["rejected_options"]
                     if render_angle_previews:
                         opts = render_multi_angle_previews(
                             spherical_path=spherical,
@@ -700,6 +709,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                     "spherical_source": str(spherical.resolve()),
                     "aspect_ratio": intent.aspect_ratio,
                     "events": angle_catalog,
+                    "rejected_options": angle_rejections,
                 }
                 catalog_path = workspace_asset / "multi_angle_options.json"
                 catalog_path.write_text(
