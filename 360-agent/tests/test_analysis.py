@@ -405,3 +405,38 @@ def test_analysis_jpeg_cache_is_partitioned_by_source_hash(tmp_path):
 
     cache_roots = {path.name for path in (workspace / "analysis_frames").iterdir() if path.is_dir()}
     assert cache_roots == {first_sha[:16], second_sha[:16]}
+
+
+def test_candidate_evidence_generation_stops_on_cancellation(tmp_path, monkeypatch):
+    import agent360.analysis as analysis_module
+
+    source = tmp_path / "sphere.mp4"
+    create_synthetic_video(source, width=128, height=64, frame_rate=5, duration_ns=1_000_000_000)
+    generated_sheets = []
+
+    def fake_pool(*args, **kwargs):
+        return {
+            "candidates": [
+                {"candidate_id": "candidate_0001", "source_range_ns": [0, 400_000_000]},
+                {"candidate_id": "candidate_0002", "source_range_ns": [400_000_000, 800_000_000]},
+            ]
+        }
+
+    def fake_sheet(_stream, candidate, output_path):
+        generated_sheets.append(candidate["candidate_id"])
+        output_path.write_bytes(b"jpeg")
+
+    monkeypatch.setattr(analysis_module, "build_candidate_pool", fake_pool)
+    monkeypatch.setattr(analysis_module, "_write_contact_sheet", fake_sheet)
+
+    with pytest.raises(CancelledError, match="evidence generation cancelled"):
+        analysis_module.analyze_spherical_asset(
+            source,
+            "asset",
+            "a" * 64,
+            tmp_path / "analysis",
+            detector_mode="legacy_white",
+            cancelled=lambda: bool(generated_sheets),
+        )
+
+    assert generated_sheets == ["candidate_0001"]

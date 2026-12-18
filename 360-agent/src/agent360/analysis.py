@@ -272,6 +272,8 @@ def analyze_spherical_asset(
         evidence_stream = cached_evidence or stream
         evidence_source = "ANALYSIS_PROXY_JPEG" if cached_evidence is not None else "ORIGINAL_SOURCE"
         for candidate in pool["candidates"]:
+            if cancelled():
+                raise CancelledError("spherical evidence generation cancelled")
             preview = workspace / f"{candidate['candidate_id']}.jpg"
             _write_contact_sheet(evidence_stream, candidate, preview)
             candidate["evidence_refs"] = [preview.name]
