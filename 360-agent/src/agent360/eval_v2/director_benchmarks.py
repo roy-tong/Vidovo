@@ -309,11 +309,26 @@ def build_e01_e16_positive_negative_corpus() -> dict[EditErrorCode, dict[str, An
             "pool": base_pool,
             "required_subjects": [],
         },
+        # E17 is a provenance guard: the same clean shots fail when their quality
+        # fields are engineering defaults, and pass when those fields are measured.
+        "E17": {
+            "negative_shots": [
+                clean_shots[0].model_copy(update={"field_provenance": {"event_value": "DEFAULTED"}}),
+                clean_shots[1].model_copy(update={"field_provenance": {"shot_roles": "UNKNOWN"}}),
+            ],
+            "positive_shots": [
+                clean_shots[0].model_copy(update={"field_provenance": {"event_value": "MEASURED"}}),
+                clean_shots[1].model_copy(update={"field_provenance": {"shot_quality": "MODEL_INFERRED"}}),
+            ],
+            "brief": std_brief,
+            "pool": base_pool,
+            "required_subjects": [],
+        },
     }
 
 
 def verify_positive_negative_corpus() -> dict[str, Any]:
-    """Verify 100% detection recall on negative E01..E16 cases and zero false positives on positive counterparts."""
+    """Verify 100% detection recall on negative E01..E17 cases and zero false positives on positive counterparts."""
     corpus = build_e01_e16_positive_negative_corpus()
     reg = EditingSkillRegistry.load_default()
     detected_neg: list[str] = []

@@ -10,6 +10,24 @@ Decodes sampled frames (start, midpoint/peak, end) from rendered MP4 files via P
 
 Feeds real pixel findings directly back into ``CandidateShotV2.risk_flags`` so ``run_multi_level_director_rework``
 repairs and incrementally re-renders defective shots!
+
+Measured defects vs. proxy risks (VID-173). ``measured_defects`` are properties
+of the decoded pixels (black/corrupt frames, clipping, flat texture). ``proxy_risks``
+are risk proxies inferred from recipe parameters plus coarse pixel statistics;
+they justify a look, never a verdict:
+
+=====================  =========================================  ==========================
+Proxy                  Suggests                                   Does not prove
+=====================  =========================================  ==========================
+wide rectilinear +     possible lateral stretch at frame edges    a person is stretched
+human subject
+pitch < -42 deg        the frame may include the bottom region    a selfie stick is visible
+edge gradient anisotropy  unusual texture direction               body deformation
+low Laplacian variance    low texture / softness                   poor aesthetic quality
+=====================  =========================================  ==========================
+
+An empty sequence, a missing output or a decode failure is a hard failure:
+"nothing was verified" must never aggregate to PASS.
 """
 
 from __future__ import annotations
@@ -41,7 +59,13 @@ class ShotPixelVerificationReport(BaseModel):
     edge_stretch_ratio: float = Field(ge=0.0)
     nadir_intrusion_detected: bool = False
     technical_hard_error: bool = False
+    #: Union of measured defects and proxy risks, kept for rework routing.
     detected_risk_flags: list[str] = Field(default_factory=list)
+    #: Properties measured on decoded pixels.
+    measured_defects: list[str] = Field(default_factory=list)
+    #: Risk proxies: possible issues inferred from recipe parameters or coarse
+    #: statistics; they never produce FAIL on their own.
+    proxy_risks: list[str] = Field(default_factory=list)
     verdict: AggregateVerdict
 
 
@@ -89,7 +113,10 @@ def verify_rendered_mp4_pixels(
 ) -> ShotPixelVerificationReport:
     """Inspect real decoded RGB pixels from a rendered shot MP4."""
     path = Path(video_path).resolve()
-    frames = _sample_mp4_rgb_frames(path, max_samples=5)
+    try:
+        frames = _sample_mp4_rgb_frames(path, max_samples=5)
+    except Exception:  # noqa: BLE001 - any decoder failure is a hard, unverified render
+        frames = []
     if not frames:
         return ShotPixelVerificationReport(
             shot_id=shot_id,
@@ -103,6 +130,7 @@ def verify_rendered_mp4_pixels(
             edge_stretch_ratio=0.0,
             technical_hard_error=True,
             detected_risk_flags=["corrupt_or_unreadable_render"],
+            measured_defects=["corrupt_or_unreadable_render"],
             verdict="FAIL",
         )
 
@@ -181,7 +209,10 @@ def verify_rendered_mp4_pixels(
         and candidate.framing_recipe.projection_mode == "rectilinear"
         and candidate.framing_recipe.hfov_deg >= 94.0
     )
+    measured_defects = list(flags)
     if not is_creative and has_human and (wide_rect or stretch >= 2.25):
+        # Risk proxy: wide rectilinear framing or edge anisotropy with a human
+        # subject. It is not a measurement of a stretched body.
         flags.append("edge_human_distortion")
 
     nadir_intrusion = bool(
@@ -191,9 +222,12 @@ def verify_rendered_mp4_pixels(
         and candidate.framing_recipe.pitch_deg < -42.0
     )
     if nadir_intrusion:
+        # Risk proxy: a downward pitch may include the nadir; nothing here has
+        # detected a selfie stick in the pixels.
         flags.append("nadir_selfie_stick_intrusion")
+    proxy_risks = [f for f in flags if f not in measured_defects]
 
-    if hard_err or "edge_human_distortion" in flags:
+    if hard_err:
         verdict: AggregateVerdict = "FAIL"
     elif flags:
         verdict = "PASS_WITH_GAP"
@@ -213,6 +247,8 @@ def verify_rendered_mp4_pixels(
         nadir_intrusion_detected=nadir_intrusion,
         technical_hard_error=hard_err,
         detected_risk_flags=flags,
+        measured_defects=measured_defects,
+        proxy_risks=proxy_risks,
         verdict=verdict,
     )
 
@@ -226,6 +262,31 @@ def verify_rendered_sequence_pixels(
     reports: list[ShotPixelVerificationReport] = []
     flagged: list[str] = []
     any_hard = False
+
+    if not rendered_shots:
+        # Nothing rendered means nothing was verified; that is a failure, not a pass.
+        return SequencePixelVerificationReport(
+            verdict="FAIL",
+            has_technical_hard_error=True,
+            shot_reports=[
+                ShotPixelVerificationReport(
+                    shot_id="sequence",
+                    output_path="",
+                    sampled_frames=0,
+                    mean_luma_ire=0.0,
+                    black_frame_ratio=1.0,
+                    overexposed_ratio=0.0,
+                    underexposed_ratio=1.0,
+                    sharpness_var=0.0,
+                    edge_stretch_ratio=0.0,
+                    technical_hard_error=True,
+                    detected_risk_flags=["no_rendered_shots"],
+                    measured_defects=["no_rendered_shots"],
+                    verdict="FAIL",
+                )
+            ],
+            flagged_shot_ids=["sequence"],
+        )
 
     for item in rendered_shots:
         sid = str(item.get("shot_id") or "shot")
