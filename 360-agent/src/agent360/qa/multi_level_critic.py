@@ -45,6 +45,7 @@ EditErrorCode = Literal[
     "E14",
     "E15",
     "E16",
+    "E17",
 ]
 
 ALL_EDIT_ERROR_CODES: tuple[EditErrorCode, ...] = (
@@ -64,6 +65,7 @@ ALL_EDIT_ERROR_CODES: tuple[EditErrorCode, ...] = (
     "E14",
     "E15",
     "E16",
+    "E17",
 )
 
 ERROR_CODE_DEFINITIONS: dict[EditErrorCode, dict[str, str]] = {
@@ -84,6 +86,13 @@ ERROR_CODE_DEFINITIONS: dict[EditErrorCode, dict[str, str]] = {
     "E15": {"level": "L4", "name": "personal_significance_lost", "zh": "个人意义丢失", "criterion": "遗漏用户明确重视的人物或核心事件"},
     "E16": {"level": "L4", "name": "effect_overload", "zh": "效果堆砌", "criterion": "不必要的小行星特效、转场音效堆砌干扰内容"},
 }
+
+
+#: Fields whose value the Film Critic treats as evidence about the footage.
+#: A DEFAULTED/UNKNOWN entry for any of them raises E17 and blocks a PASS.
+QUALITY_EVIDENCE_FIELDS: tuple[str, ...] = (
+    "event_value", "shot_quality", "shot_roles", "information_complexity", "motion_energy",
+)
 
 
 class EditDefectFinding(BaseModel):
@@ -651,6 +660,29 @@ def evaluate_film_critic_l4(
                 shot_ids=stereo_shots,
                 message=f"Excessive stereographic Tiny-Planet effects ({len(stereo_shots)} shots) distract from story",
                 remedy="Reserve Tiny-Planet projection for at most 1 opening/closing accent; revert others to Panini/rectilinear",
+            )
+        )
+
+    # E17: Defaulted Evidence — quality fields on the active sequence are engineering
+    # placeholders (DEFAULTED) or of unknown origin (UNKNOWN). They keep the
+    # pipeline running, but a report that still carries them cannot pass.
+    defaulted_shots = sorted({
+        s.shot_id
+        for s in shots
+        if any(s.field_provenance.get(field) in ("DEFAULTED", "UNKNOWN") for field in QUALITY_EVIDENCE_FIELDS)
+    })
+    if defaulted_shots:
+        l4_findings.append(
+            EditDefectFinding(
+                code="E17",
+                level="L4",
+                severity="warning",
+                shot_ids=defaulted_shots,
+                message=(
+                    f"{len(defaulted_shots)} shot(s) carry DEFAULTED/UNKNOWN event_value, shot_quality, "
+                    "roles or dynamics; those values are not measured evidence"
+                ),
+                remedy="Re-measure from source/rendered pixels or import the planner's own provenance before judging quality",
             )
         )
 

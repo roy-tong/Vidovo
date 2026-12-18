@@ -86,12 +86,12 @@ Vidovo 默认交付可直接播放的 MP4 成片，同时通过底层 **UEP** �
 | **原始全景相机格式** | Insta360 X5（`.insv`）、DJI Osmo 360（`.OSV`）、GoPro（`.360`） | 单文件与目录统一识别配对，支持取消任务时终止后台拼接进程组 | [Showcase](docs/showcase-real-footage.md) |
 | **多 NLE 真实工程转换** | 17 份真实工程（含 Resolve 20.3.1 `.drp` 与 6 份 Avid `.aaf`） | **128/128 零崩溃转换**（注：记录为零崩溃转换，不等于全部宿主真机验收）；加密剪映工程诚实返回 `BLOCKED` | [Interop Report](docs/interop-real-sample-report.md) |
 
-> **诚实边界**：当前版本为 **1.23.0 开源工程候选**（`.uep` 包内 `uep_version=0.1.0`）。Premiere / Resolve 桌面真机宿主闭环（`NLE-001`）、物理 1 小时原片全量基准、以及双人真实创作者盲评 Gold Set（`EVAL-001`）仍为待补外部 Gate，未测项均诚实保持 `UNCHECKED`（详见 [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)）。
+> **诚实边界**：当前版本为 **1.23.1 开源工程候选**（`.uep` 包内 `uep_version=0.1.0`）。Premiere / Resolve 桌面真机宿主闭环（`NLE-001`）、物理 1 小时原片全量基准、以及双人真实创作者盲评 Gold Set（`EVAL-001`）仍为待补外部 Gate，未测项均诚实保持 `UNCHECKED`（详见 [外部 Gate 与阻塞状态](docs/vidovo-external-blockers.md)）。
 
 ## 5. UEP 架构、基准与开放协议
 
 <p align="center">
-  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.23.0 Real-Footage and NLE Interop Benchmark" width="840">
+  <img src="assets/launch/vidovo-interop-benchmark.svg" alt="Vidovo v1.23.1 Real-Footage and NLE Interop Benchmark" width="840">
 </p>
 
 仓库包含两个单向依赖的 Python 包（均采用 **MIT License**，见根目录 [LICENSE](LICENSE)）：

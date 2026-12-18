@@ -215,6 +215,9 @@ class HighlightDescriptorV2(V2Model):
     reason: str = ""
 
 
+FieldProvenance = Literal["MEASURED", "MODEL_INFERRED", "USER_DECLARED", "DEFAULTED", "UNKNOWN"]
+
+
 class CandidateShotV2(V2Model):
     """Layer 3: Unified Candidate Shot interface between Spatial/Planar engines and Director."""
 
@@ -251,6 +254,10 @@ class CandidateShotV2(V2Model):
     motion_recipe: Optional[MotionRecipeUnion] = None
     quality_evidence_refs: list[str] = Field(default_factory=list)
     risk_flags: list[str] = Field(default_factory=list)
+    # VID-171: where each quality-bearing field came from. DEFAULTED and
+    # UNKNOWN entries are engineering placeholders; the Film Critic must not
+    # read them as observed evidence about the footage.
+    field_provenance: dict[str, FieldProvenance] = Field(default_factory=dict)
     render_state: RenderStateV2 = "PLANNED"
     rendered_output_path: Optional[str] = None
     render_cost_estimate: float = Field(default=1.0, ge=0.0)

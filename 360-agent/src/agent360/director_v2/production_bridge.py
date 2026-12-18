@@ -28,10 +28,27 @@ from agent360.qa.post_render_verifier import (
     inject_post_render_findings_into_candidates,
     verify_rendered_sequence_pixels,
 )
+from agent360.qa.rework_compare import write_rework_comparison
 from agent360.understanding.shot_selection import measure_clip_complexity_and_motion_energy
 from agent360.v2.contracts import CandidateShotV2, TimeRangeV2, infer_editorial_roles
 from agent360.v2.recipes import CropRecipe, TransformKeyframe, TransformTrajectory, ViewpointRecipe, QuaternionKeyframe, QuaternionTrajectory
 from uep.color import compute_cross_shot_color_match
+
+
+#: Where a value on a synthesized candidate came from. Only MEASURED counts as
+#: evidence in the Film Critic; DEFAULTED/UNKNOWN raise E17 (VID-171).
+PROVENANCE_MEASURED = "MEASURED"
+PROVENANCE_DEFAULTED = "DEFAULTED"
+PROVENANCE_UNKNOWN = "UNKNOWN"
+
+
+def _with_provenance(
+    cand: CandidateShotV2, values: dict[str, Any], provenance: dict[str, str],
+) -> CandidateShotV2:
+    merged = dict(cand.field_provenance)
+    merged.update(provenance)
+    values["field_provenance"] = merged
+    return cand.model_copy(update=values)
 
 
 def enrich_candidates_with_measured_dynamics(
@@ -41,6 +58,7 @@ def enrich_candidates_with_measured_dynamics(
     enriched: list[CandidateShotV2] = []
     for cand in candidates:
         upd: dict[str, Any] = {"editorial_roles": infer_editorial_roles(cand)}
+        provenance: dict[str, str] = {}
         if cand.source_path and Path(cand.source_path).is_file():
             dyn = measure_clip_complexity_and_motion_energy(
                 Path(cand.source_path),
@@ -50,7 +68,11 @@ def enrich_candidates_with_measured_dynamics(
             )
             upd["information_complexity"] = dyn["information_complexity"]
             upd["motion_energy"] = dyn["motion_energy"]
-        enriched.append(cand.model_copy(update=upd))
+            provenance.update({
+                "information_complexity": PROVENANCE_MEASURED,
+                "motion_energy": PROVENANCE_MEASURED,
+            })
+        enriched.append(_with_provenance(cand, upd, provenance) if provenance else cand.model_copy(update=upd))
     return enriched
 
 
@@ -62,7 +84,34 @@ def _synthesize_candidate_from_rendered_shot(shot: dict[str, Any], idx: int) -> 
     sr = rec.get("source_range_ns") or [0, max(800_000_000, int((shot.get("quality") or {}).get("video_duration_ns") or 2_000_000_000))]
     s0, s1 = int(sr[0]), max(int(sr[0]) + 1, int(sr[1]))
     out_p = str(shot.get("output") or "")
-    dyn = measure_clip_complexity_and_motion_energy(out_p, 0, None, max_samples=5) if (out_p and Path(out_p).is_file()) else {"information_complexity": 0.5, "motion_energy": 0.35}
+    measured = bool(out_p and Path(out_p).is_file())
+    dyn = (
+        measure_clip_complexity_and_motion_energy(out_p, 0, None, max_samples=5)
+        if measured
+        else {"information_complexity": 0.5, "motion_energy": 0.35}
+    )
+    inherited = shot.get("provenance") if isinstance(shot.get("provenance"), dict) else {}
+
+    def _prov(field: str, *, present: bool, default: str = PROVENANCE_DEFAULTED) -> str:
+        # Values carried by the rendered-shot record keep the planner's own
+        # provenance when it declared one; otherwise their origin is unknown.
+        if present:
+            return str(inherited.get(field) or PROVENANCE_UNKNOWN)
+        return default
+
+    prov: dict[str, str] = {
+        "event_value": _prov("event_value", present="event_value" in shot),
+        "shot_quality": _prov("shot_quality", present="shot_quality" in shot),
+        # Roles assigned by list position are a sequencing placeholder, not an
+        # observed narrative structure.
+        "shot_roles": PROVENANCE_DEFAULTED,
+        "information_complexity": PROVENANCE_MEASURED if measured else PROVENANCE_DEFAULTED,
+        "motion_energy": PROVENANCE_MEASURED if measured else PROVENANCE_DEFAULTED,
+        # Recipes below are synthesized for the audit; the plan's own recipe is
+        # not what the legacy renderer recorded.
+        "framing_recipe": PROVENANCE_DEFAULTED,
+        "motion_recipe": PROVENANCE_DEFAULTED,
+    }
 
     if engine == "PLANAR":
         fr = CropRecipe(
@@ -97,6 +146,7 @@ def _synthesize_candidate_from_rendered_shot(shot: dict[str, Any], idx: int) -> 
             motion_recipe=mr,
             information_complexity=dyn["information_complexity"],
             motion_energy=dyn["motion_energy"],
+            field_provenance=prov,
         )
 
     cam = shot.get("camera") or {}
@@ -168,6 +218,7 @@ def _synthesize_candidate_from_rendered_shot(shot: dict[str, Any], idx: int) -> 
         motion_recipe=qt,
         information_complexity=dyn["information_complexity"],
         motion_energy=dyn["motion_energy"],
+        field_provenance=prov,
     )
 
 
@@ -244,6 +295,10 @@ def audit_rendered_shots_with_director(
         has_technical_hard_error=pixel_report.has_technical_hard_error,
     )
 
+    # VID-174: when a previous pixel report exists, record whether this rework
+    # actually improved the rendered pixels before overwriting the report.
+    rework_comparison = write_rework_comparison(renders_dir, pixel_report)
+
     # Persist structured director & post-render receipts
     (renders_dir / "creative_brief.json").write_text(
         eff_brief.model_dump_json(indent=2, by_alias=True) + "\n", encoding="utf-8"
@@ -272,4 +327,5 @@ def audit_rendered_shots_with_director(
         "film_critic": film_critic,
         "color_match_plan": color_match_plan,
         "pixel_enriched_candidates": pixel_enriched_cands,
+        "rework_comparison": rework_comparison,
     }
