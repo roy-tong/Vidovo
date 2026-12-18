@@ -1,3 +1,3 @@
 """Universal Editing Protocol runtime."""
 
-__version__ = "1.23.0"
+__version__ = "1.23.1"

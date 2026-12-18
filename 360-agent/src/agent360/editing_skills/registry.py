@@ -278,3 +278,70 @@ class EditingSkillRegistry:
             "exception_relaxed_skill_ids": relaxed,
             "categories_covered": sorted({s.category for s in matched}),
         }
+
+
+#: Critic finding codes that a skill is responsible for enforcing (see
+#: ``multi_level_critic._skill_enforced`` call sites). Codes not listed here are
+#: template/emotion/provenance guards with no single owning skill.
+CODE_SKILL_MAP: dict[str, str] = {
+    "E01": "cinematography/composition",
+    "E02": "cinematography/composition",
+    "E03": "cinematography/camera-motion",
+    "E04": "cinematography/camera-motion",
+    "E05": "cinematography/camera-motion",
+    "E06": "selection/action-selection",
+    "E07": "rhythm/visual-rhythm",
+    "E08": "rhythm/visual-rhythm",
+    "E09": "rhythm/visual-rhythm",
+    "E10": "rhythm/visual-rhythm",
+    "E11": "rhythm/visual-rhythm",
+}
+
+
+def skill_utilization(reports: Sequence[Any]) -> dict[str, dict[str, Any]]:
+    """Count which skills produced findings across finished critic reports (VID-179).
+
+    A skill that never attributes a finding over many real reports is a
+    retirement *candidate*; this only reports counts, it never retires anything.
+    """
+    registry = EditingSkillRegistry.load_default()
+    counts = {skill.skill_id: {"attributed_findings": 0, "reports_with_finding": 0} for skill in registry.all_skills}
+    for report in reports:
+        codes = set(report.get("all_error_codes") or []) if isinstance(report, dict) else set(getattr(report, "all_error_codes", []) or [])
+        seen_skills = set()
+        for code in codes:
+            skill_id = CODE_SKILL_MAP.get(str(code))
+            if skill_id and skill_id in counts:
+                counts[skill_id]["attributed_findings"] += 1
+                seen_skills.add(skill_id)
+        for skill_id in seen_skills:
+            counts[skill_id]["reports_with_finding"] += 1
+    return counts
+
+
+def retirement_candidates(reports: Sequence[Any], *, min_reports: int = 5) -> dict[str, Any]:
+    """Skills with zero attributed findings across at least ``min_reports`` reports.
+
+    The result is a review list with evidence, never an automatic removal: a
+    skill may be doing preventive work (shaping plans before the critic runs)
+    that finding counts cannot see.
+    """
+    reports = list(reports)
+    counts = skill_utilization(reports)
+    enough = len(reports) >= min_reports
+    candidates = sorted(
+        skill_id for skill_id, row in counts.items()
+        if row["attributed_findings"] == 0
+    ) if enough else []
+    return {
+        "schema": "vidovo.skill-retirement-review/1",
+        "report_count": len(reports),
+        "min_reports": min_reports,
+        "status": "review_ready" if enough else "insufficient_evidence",
+        "candidates": candidates,
+        "utilization": counts,
+        "boundary": (
+            "zero attributed findings is a reason to review a skill, not to remove it; selection or retirement is a "
+            "named human decision recorded against the skill id"
+        ),
+    }
