@@ -20,6 +20,7 @@ from uep.spatial import roll_virtual_camera
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, UEPProject, sha256_file
 from uep.project_delivery import export_project_delivery, register_project_shots
+from uep.projection import ProjectionDescriptorV2
 from uep.quality import validate_mp4_output
 from uep.stream_render import render_stream_shot, validate_stream_render
 from uep.validation import _path_from_uri, validate_project
@@ -575,6 +576,24 @@ def _persist_render_checkpoint(
     return status, proof, str(receipt_path)
 
 
+def _inherit_asset_projection_facts(previous_project: UEPProject, project: UEPProject) -> None:
+    current_uris = {asset.uri for asset in project.assets()}
+    for asset in previous_project.assets():
+        if asset.uri in current_uris or not asset.projection_ref:
+            continue
+        descriptor = previous_project.get_asset_projection(asset.asset_id)
+        if descriptor is None:
+            continue
+        project.register_asset(_path_from_uri(asset.uri), projection=descriptor)
+        current_uris.add(asset.uri)
+    for descriptor_path in (previous_project.path / "assets" / "projections").glob("*.json"):
+        descriptor = ProjectionDescriptorV2.model_validate_json(descriptor_path.read_text(encoding="utf-8"))
+        if not descriptor.source_uri or descriptor.source_uri in current_uris:
+            continue
+        project.register_asset(_path_from_uri(descriptor.source_uri), projection=descriptor)
+        current_uris.add(descriptor.source_uri)
+
+
 def render_selected_project_shots(
     project: UEPProject,
     output_directory: Path,
@@ -583,6 +602,8 @@ def render_selected_project_shots(
     repair_shot_ids: frozenset[str] = frozenset(),
     horizon_samples_by_asset: dict[str, list[dict]] | None = None,
 ) -> dict:
+    if reuse_from_project is not None:
+        _inherit_asset_projection_facts(reuse_from_project, project)
     payload = project.read_extension(NAMESPACE, "shot_plans")
     graph_document_ids = payload.get("graph_document_ids") or {
         value["plan"]["graph_id"]: payload["graph_document_id"]

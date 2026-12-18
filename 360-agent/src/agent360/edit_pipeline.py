@@ -50,6 +50,7 @@ from uep.evaluation import temporal_iou
 from uep.ingest import SourceAsset, discover_single_source
 from uep.media import EquirectangularSphericalStream
 from uep.project import UEPProject, sha256_file
+from uep.projection import apply_projection_override, detect_projection
 from uep.raw_workflow import _render_gopro_sphere, build_proxy_sphere
 from uep.validation import _path_from_uri
 from uep.vlm import CloudConsent, VLMTaskRouter
@@ -73,6 +74,29 @@ from agent360.edit_pipeline_highlight import (
     _select_from_highlight,
     _target_for_candidate,
 )
+
+
+def _ensure_spherical_asset_projection(project: UEPProject, source: Path) -> None:
+    source = source.resolve()
+    existing = next((asset for asset in project.assets() if asset.uri == source.as_uri()), None)
+    if existing is not None and existing.projection_ref:
+        return
+    descriptor = detect_projection(
+        source,
+        asset_id=existing.asset_id if existing is not None else None,
+        sample_frames=0,
+    )
+    if not descriptor.is_panoramic:
+        descriptor = apply_projection_override(
+            descriptor,
+            "EQUIRECTANGULAR",
+            operator="spatial_pipeline",
+            reason="explicit spatial pipeline routing; media probe retained without repeated content sampling",
+        )
+    if existing is None:
+        project.register_asset(source, projection=descriptor)
+    else:
+        project.save_asset_projection(existing.asset_id, descriptor)
 
 
 def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -> dict:
@@ -201,6 +225,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         except ProcessCancelledError:
             return {"status": "CANCELLED", "artifacts": artifacts, "receipt_refs": receipts}
         sphere_sha256 = sha256_file(spherical)
+        _ensure_spherical_asset_projection(project, spherical)
         asset_evidence = evidence_assets.get(asset.asset_id)
         if asset_evidence and asset_evidence.sphere_sha256 != sphere_sha256:
             raise ValueError(f"editorial input SHA-256 mismatch for {asset.asset_id}")

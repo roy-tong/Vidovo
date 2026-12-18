@@ -125,6 +125,7 @@ def test_review_renders_only_new_candidate_and_preserves_v1(tmp_path, monkeypatc
         and value["plan"]["camera_action"] != "Static"
     )
     assert len(UEPProject.open(v2).shots()) == 1
+    assert all(asset.projection_ref for asset in UEPProject.open(v2).assets())
     assert "candidate_0002" in UEPProject.open(v2).shots()[0].shot_id
     reviewed_pool = json.loads(
         (workspace / "versions" / "v2" / "assets" / "asset_0_001" / "candidate_pool.json").read_text()

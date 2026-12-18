@@ -1,0 +1,78 @@
+{
+  "schema": "vidovo.perf-001-real-10min-receipt/1",
+  "task_id": "PERF-001-V3-REAL-11MIN",
+  "status": "PARTIAL",
+  "created_at": "2026-12-18T09:44:57.516940+00:00",
+  "updated_at": "2026-12-18T10:39:36.664135+00:00",
+  "scope": "FULL_667_SECOND_SOURCE_ANALYSIS_AND_REAL_3_SHOT_REEL_WITH_EDITORIAL_GAPS",
+  "job_id": "job_23958e8ece544031",
+  "source": {
+    "path": "samples/camera_raw/archive_cc/sexycyborg/bangkok_asiatique_nightmarket_5.7k.mp4",
+    "sha256": "4fabd2b715b0d3c8ef218730ae70305b5bf6bbcb23b4969acdfd0746cd05b1cb",
+    "duration_seconds": 667.299,
+    "width": 5760,
+    "height": 2880,
+    "frame_rate": "19999000/667299"
+  },
+  "analysis": {
+    "status": "COMPLETE",
+    "recipe": "spherical-analysis-v4",
+    "completed_segments": 23,
+    "observation_count": 3337,
+    "candidate_count": 117,
+    "analysis_checkpoint_elapsed_seconds": 488.953037,
+    "analysis_and_evidence_elapsed_seconds": 495.874959,
+    "analysis_dimensions": [720, 360],
+    "cached_frame_count": 3337,
+    "cached_frame_bytes": 159785209,
+    "candidate_evidence_refs": 117
+  },
+  "delivery": {
+    "status": "PARTIAL",
+    "technical_delivery": "DELIVERED",
+    "rendered_shot_count": 3,
+    "failed_shot_count": 0,
+    "shot_frame_count_each": 228,
+    "shot_sha256": [
+      "3a65bb2d6fb9d87484abc73672d73bdb8f7f5b01b74a257c72121f844eb77c87",
+      "580c143b6cd97b9a1c7e6a38f767e6119d78e6833c291a78a27ad77088fbb64c",
+      "ae196484b258c16743b751ee7c50d4ffd8c8764f063a66962c8d569dfe43d9b2"
+    ],
+    "reel": {
+      "width": 1920,
+      "height": 1080,
+      "frame_count": 327,
+      "duration_seconds": 10.911,
+      "audio_channels": 2,
+      "sha256": "0a9c1393a7107eb4fc8e3c9854d8d69088dae911c0c28292e16e7874d4889ca3",
+      "bytes": 9132184,
+      "independent_qc": "PASS"
+    },
+    "proof_gates": {
+      "schema_integrity": "PASS",
+      "structural_roundtrip": "PASS",
+      "technical_qa": "PASS",
+      "visual_parity": "PASS",
+      "perceptual_qa": "PASS",
+      "editorial_qa": "UNCHECKED",
+      "host_verification": "UNCHECKED"
+    },
+    "sequence_consistency": "PASS",
+    "unresolved": [
+      "Two shots require motion smoothness rework",
+      "Source pixel sampling ratio is below 1.0x",
+      "Human editorial acceptance is UNCHECKED"
+    ]
+  },
+  "performance_accounting": {
+    "clean_full_analysis_measured": true,
+    "orchestration_elapsed_seconds_with_interrupted_repairs": 3279.147195,
+    "orchestration_time_is_clean_benchmark": false,
+    "warm_cache": "NOT_RUN",
+    "cold_warm_same_version_parity": "UNCHECKED",
+    "peak_memory": "NOT_MEASURED",
+    "disk_total": "NOT_MEASURED",
+    "one_hour_source": "NOT_RUN"
+  },
+  "interpretation": "The full 11.1-minute source was analyzed and a real playable reel with passing technical QC was delivered. Editorial smoothness/sampling gaps and missing warm-run/resource measurements keep formal PERF-001 and editorial acceptance open."
+}
