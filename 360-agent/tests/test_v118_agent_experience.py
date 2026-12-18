@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -220,6 +221,21 @@ def test_ag005_four_modes_proposal_comparison_and_web_api(tmp_path: Path):
         assert rev["version_id"] == "v1"
         assert rev["output_config"]["aspect_ratio"] == "9:16"
 
+        bad_req = urllib.request.Request(
+            f"{base}/api/jobs/{job.job_id}/revise",
+            data=json.dumps(
+                {
+                    "instruction": "第99个镜头延长2秒",
+                    "candidate_shots": [s.model_dump(mode="json", by_alias=True) for s in pool],
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(bad_req, timeout=10)
+        assert exc_info.value.code == 400
+
         with urllib.request.urlopen(f"{base}/api/jobs/{job.job_id}/versions") as resp:
             vers = json.loads(resp.read().decode("utf-8"))
         assert len(vers["versions"]) == 1
@@ -261,7 +277,9 @@ def test_ag006_fast_lowres_preview_and_incremental_render_reuse(tmp_path: Path):
 
     def _render(shot: CandidateShotV2) -> str:
         calls.append(shot.shot_id)
-        return str(tmp_path / f"{shot.shot_id}.mp4")
+        output = tmp_path / f"{shot.shot_id}.mp4"
+        output.write_bytes(f"rendered {shot.shot_id}".encode())
+        return str(output)
 
     r1 = execute_incremental_shot_renders([s1, s2], dag, _render, output_config={"aspect_ratio": "16:9"})
     assert r1["recomputed_count"] == 2

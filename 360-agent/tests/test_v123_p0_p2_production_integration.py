@@ -29,7 +29,7 @@ from agent360.qa import (
     verify_rendered_mp4_pixels,
     verify_rendered_sequence_pixels,
 )
-from agent360.qa.incremental import RenderNodeState, shot_render_fingerprint
+from agent360.qa.incremental import IncrementalRenderDAG
 from agent360.revision_engine import apply_semantic_revision, parse_revision_instruction
 from agent360.runtime import JobService
 from agent360.understanding.shot_selection import measure_clip_complexity_and_motion_energy
@@ -318,16 +318,12 @@ def test_p1_5_conversational_local_director_revise_task(tmp_path: Path) -> None:
     # Surgical single-shot revision leaves sibling shots in reused_shot_ids!
     pool = list(build_e01_e16_positive_negative_corpus()["E01"]["pool"][:3])
     cfg = {"aspect_ratio": "16:9"}
-    prior_nodes = {
-        s.shot_id: RenderNodeState(
-            shot_id=s.shot_id,
-            engine=s.engine,
-            recipe_fingerprint=shot_render_fingerprint(s, output_config=cfg),
-            output_path=f"/tmp/{s.shot_id}.mp4",
-            status="RENDERED",
-        )
-        for s in pool
-    }
+    dag = IncrementalRenderDAG()
+    for s in pool:
+        output = tmp_path / f"{s.shot_id}.mp4"
+        output.write_bytes(f"rendered {s.shot_id}".encode())
+        dag.mark_rendered(s, str(output), output_config=cfg)
+    prior_nodes = dag._prior
     rev_out = apply_semantic_revision(
         workspace=tmp_path / "rev_ws",
         instruction="第2个镜头不要跟着我，转过去看看海",

@@ -34,6 +34,11 @@ from agent360.v2.recipes import QuaternionKeyframe, QuaternionTrajectory, Viewpo
 
 REVISION_SCHEMA = "vidovo.task-revision/1"
 
+
+class RevisionTargetError(ValueError):
+    """A local revision was not applied because its target is unknown or ambiguous."""
+
+
 _CN_NUM_MAP = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
 
@@ -459,7 +464,7 @@ def apply_semantic_revision(
     )
 
     # Surgical Direct-mode single-shot path: modify ONLY the targeted shot, leaving sibling shots untouched!
-    if is_surgical_local and candidate_pool:
+    if is_surgical_local:
         prev_shots_raw = (prev_ver.get("state") or {}).get("shots") if prev_ver else None
         if prev_shots_raw:
             base_seq = [CandidateShotV2.model_validate(s) for s in prev_shots_raw]
@@ -470,8 +475,17 @@ def apply_semantic_revision(
         else:
             base_seq = list(candidate_pool)
 
+        if not base_seq:
+            raise RevisionTargetError("local revision target is unavailable: no shots in the current version")
         ord_val = rev_plan.target_shot_ordinal or 1
-        target_idx = (len(base_seq) - 1) if ord_val < 0 else max(0, min(len(base_seq) - 1, ord_val - 1))
+        if ord_val == -1:
+            target_idx = len(base_seq) - 1
+        elif 1 <= ord_val <= len(base_seq):
+            target_idx = ord_val - 1
+        else:
+            raise RevisionTargetError(
+                f"shot ordinal {ord_val} out of range for {len(base_seq)} shots; no revision was applied"
+            )
         final_shots = list(base_seq)
         final_shots[target_idx] = _apply_local_shot_surgery(final_shots[target_idx], rev_plan)
 

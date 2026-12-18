@@ -908,7 +908,7 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
         self._send_json(200, {"job_id": job_id, "event": updated})
 
     def _revise_job(self, job_id: str) -> None:
-        from agent360.revision_engine import apply_semantic_revision
+        from agent360.revision_engine import RevisionTargetError, apply_semantic_revision
         from agent360.task_versions import TaskVersionStore
         from agent360.v2.contracts import CandidateShotV2
 
@@ -926,12 +926,15 @@ class _RequestHandler(WebAppRoutesMixin, BaseHTTPRequestHandler):
             cur = TaskVersionStore(workspace).current()
             if cur and isinstance((cur.get("state") or {}).get("shots"), list):
                 pool = [CandidateShotV2.model_validate(item) for item in cur["state"]["shots"]]
-        receipt = apply_semantic_revision(
-            workspace=workspace,
-            instruction=instruction,
-            candidate_pool=pool,
-            base_output_config=payload.get("output_config") if isinstance(payload.get("output_config"), dict) else None,
-        )
+        try:
+            receipt = apply_semantic_revision(
+                workspace=workspace,
+                instruction=instruction,
+                candidate_pool=pool,
+                base_output_config=payload.get("output_config") if isinstance(payload.get("output_config"), dict) else None,
+            )
+        except RevisionTargetError as err:
+            raise HttpError(400, str(err)) from err
         receipt["job_id"] = job_id
         self._send_json(200, receipt)
 
