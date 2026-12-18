@@ -499,9 +499,9 @@ def test_full_project_validation_runs_once_for_multiple_reused_shots(
     validate = workflows.validate_project
     validation_calls = []
 
-    def counted_validation(project):
+    def counted_validation(project, measured_shots=None):
         validation_calls.append(project.path)
-        return validate(project)
+        return validate(project, measured_shots=measured_shots)
 
     monkeypatch.setattr(workflows, "validate_project", counted_validation)
     monkeypatch.setattr(
