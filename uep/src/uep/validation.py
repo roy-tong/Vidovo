@@ -224,8 +224,13 @@ def _has_perceptual_metrics(metric: dict) -> bool:
     )
 
 
-def validate_project(project: UEPProject) -> Dict:
+def validate_project(project: UEPProject, measured_shots: Optional[list[dict]] = None) -> Dict:
     integrity_errors: List[str] = []
+    measured_by_id = {
+        str(shot.get("shot_id")): shot
+        for shot in (measured_shots or [])
+        if shot.get("shot_id") and shot.get("quality")
+    }
     assets = {asset.asset_id: asset for asset in project.assets()}
     representations = project.representations()
     for asset in assets.values():
@@ -341,29 +346,40 @@ def validate_project(project: UEPProject) -> Dict:
             perceptual_metrics.append({**perceptual, "shot_id": shot.shot_id})
             perceptual_warnings.extend(perceptual.get("warnings", []))
 
+        known_quality = (measured_by_id.get(shot.shot_id) or {}).get("quality") or {}
+
         technical_checked = True
-        try:
-            if sidecar is None:
-                raise sidecar_error
-            metrics = validate_mp4_output(
-                output_path,
-                expected_width=recipe.output_width,
-                expected_height=recipe.output_height,
-                expected_fps=Fraction(recipe.frame_rate_num, recipe.frame_rate_den),
-                expected_frames=sidecar["frame_count"],
-                expected_has_audio=sidecar.get("audio") == "PRESERVED_AAC",
-                expected_recipe_sha256=recipe.content_sha256(),
-                expected_output_sha256=representation.sha256,
-            )
+        known_technical = known_quality.get("technical")
+        if known_technical:
+            metrics = dict(known_technical)
             metrics["gate"] = "technical_qa"
             metrics["shot_id"] = shot.shot_id
             technical_metrics.append(metrics)
-            if metrics["status"] != "PASS":
-                technical_errors.append(
-                    f"technical quality failed: {shot.shot_id}: {metrics['reasons']}"
+            if metrics.get("status") != "PASS":
+                technical_errors.append(f"technical quality failed: {shot.shot_id}: {metrics.get('reasons')}")
+        else:
+            try:
+                if sidecar is None:
+                    raise sidecar_error
+                metrics = validate_mp4_output(
+                    output_path,
+                    expected_width=recipe.output_width,
+                    expected_height=recipe.output_height,
+                    expected_fps=Fraction(recipe.frame_rate_num, recipe.frame_rate_den),
+                    expected_frames=sidecar["frame_count"],
+                    expected_has_audio=sidecar.get("audio") == "PRESERVED_AAC",
+                    expected_recipe_sha256=recipe.content_sha256(),
+                    expected_output_sha256=representation.sha256,
                 )
-        except Exception as error:
-            technical_errors.append(f"{shot.shot_id}: {error}")
+                metrics["gate"] = "technical_qa"
+                metrics["shot_id"] = shot.shot_id
+                technical_metrics.append(metrics)
+                if metrics["status"] != "PASS":
+                    technical_errors.append(
+                        f"technical quality failed: {shot.shot_id}: {metrics['reasons']}"
+                    )
+            except Exception as error:
+                technical_errors.append(f"{shot.shot_id}: {error}")
 
         # Split spatial vs planar validation strictly by authoritative projection domain
         shot_rules = {
@@ -439,33 +455,43 @@ def validate_project(project: UEPProject) -> Dict:
             rule_verdicts.append(shot_rules)
             continue
 
-        visual_checked = True
-        try:
-            if source_suffix == ".mp4":
-                with EquirectangularSphericalStream(source_path) as stream:
-                    metrics = validate_stream_render(stream, camera, recipe, output_path)
-            else:
-                if sidecar is None:
-                    raise sidecar_error
-                metrics = _visual_metrics(
-                    source_path,
-                    output_path,
-                    camera,
-                    recipe,
-                    sidecar["frame_count"],
-                )
-                metrics["gate"] = "visual_parity"
-                metrics["status"] = (
-                    "PASS" if metrics["mean_absolute_error"] <= metrics["threshold"] else "FAIL"
-                )
+        known_visual = known_quality.get("visual")
+        if known_visual:
+            visual_checked = True
+            metrics = dict(known_visual)
             metrics["shot_id"] = shot.shot_id
             visual_metrics.append(metrics)
-            shot_rules["spherical_seam_and_reprojection"] = metrics["status"]
-            if metrics["status"] != "PASS":
+            shot_rules["spherical_seam_and_reprojection"] = metrics.get("status", "UNCHECKED")
+            if metrics.get("status") != "PASS":
                 visual_errors.append(f"visual parity failed: {shot.shot_id}")
-        except Exception as error:
-            shot_rules["spherical_seam_and_reprojection"] = "FAIL"
-            visual_errors.append(f"{shot.shot_id}: {error}")
+        else:
+            visual_checked = True
+            try:
+                if source_suffix == ".mp4":
+                    with EquirectangularSphericalStream(source_path) as stream:
+                        metrics = validate_stream_render(stream, camera, recipe, output_path)
+                else:
+                    if sidecar is None:
+                        raise sidecar_error
+                    metrics = _visual_metrics(
+                        source_path,
+                        output_path,
+                        camera,
+                        recipe,
+                        sidecar["frame_count"],
+                    )
+                    metrics["gate"] = "visual_parity"
+                    metrics["status"] = (
+                        "PASS" if metrics["mean_absolute_error"] <= metrics["threshold"] else "FAIL"
+                    )
+                metrics["shot_id"] = shot.shot_id
+                visual_metrics.append(metrics)
+                shot_rules["spherical_seam_and_reprojection"] = metrics["status"]
+                if metrics["status"] != "PASS":
+                    visual_errors.append(f"visual parity failed: {shot.shot_id}")
+            except Exception as error:
+                shot_rules["spherical_seam_and_reprojection"] = "FAIL"
+                visual_errors.append(f"{shot.shot_id}: {error}")
         rule_verdicts.append(shot_rules)
 
     perceptual_gate = (

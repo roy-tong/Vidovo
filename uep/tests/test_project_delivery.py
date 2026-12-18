@@ -169,3 +169,32 @@ def test_project_validation_does_not_pass_perceptual_qa_without_metrics(tmp_path
 
     assert proof["gates"]["perceptual_qa"] == "UNCHECKED"
     assert proof["gates"]["editorial_qa"] == "UNCHECKED"
+
+
+def test_validate_project_reuses_current_shot_measurements_without_redoing_media(tmp_path, monkeypatch):
+    from uep.validation import validate_project
+
+    project = _mp4_project(tmp_path)
+    baseline = validate_project(project)
+    shot_id = project.shots()[0].shot_id
+    measured = {
+        "shot_id": shot_id,
+        "quality": {
+            "status": "PASS",
+            "technical": baseline["technical_metrics"][0],
+            "visual": baseline["visual_metrics"][0],
+            "perceptual": {"status": "UNCHECKED"},
+        },
+    }
+
+    def unexpected_media_validation(*args, **kwargs):
+        raise AssertionError("media validation must be reused from current shot measurements")
+
+    monkeypatch.setattr("uep.validation.validate_mp4_output", unexpected_media_validation)
+    monkeypatch.setattr("uep.validation.validate_stream_render", unexpected_media_validation)
+    proof = validate_project(project, measured_shots=[measured])
+
+    assert proof["gates"]["technical_qa"] == "PASS"
+    assert proof["gates"]["visual_parity"] == "PASS"
+    assert proof["technical_metrics"][0]["shot_id"] == shot_id
+    assert proof["visual_metrics"][0]["shot_id"] == shot_id

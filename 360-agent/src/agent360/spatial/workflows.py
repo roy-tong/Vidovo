@@ -533,7 +533,7 @@ def _persist_render_checkpoint(
     ]
     project.save_extension(NAMESPACE, "shot_plans", payload)
     proof = validated_proof or (
-        validate_project(project) if full_qa else _shot_checkpoint_proof(project, shots)
+        validate_project(project, measured_shots=shots) if full_qa else _shot_checkpoint_proof(project, shots)
     )
     proof = _overlay_shot_perceptual_qa(proof, shots)
     required_gates = ("schema_integrity", "structural_roundtrip", "technical_qa", "visual_parity")
