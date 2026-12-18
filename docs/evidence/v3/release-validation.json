@@ -3,7 +3,7 @@
   "version": "1.24.0",
   "date": "2026-12-18",
   "scope": "LOCAL_ENGINEERING_CANDIDATE",
-  "working_tree": "UNCOMMITTED",
+  "working_tree": "COMMITTED_7B5781B_WITH_VALIDATION_DOC_UPDATE",
   "environment": {
     "python": "3.12.16",
     "uep": "1.24.0",
@@ -12,9 +12,25 @@
     "mcp": "1.30.0",
     "platform": "macOS arm64 Apple M4"
   },
-  "full_suite_status": "PENDING_FINAL_EXCLUSIVE_RUN",
+  "full_suite_status": "PASS",
+  "editable": {
+    "uep_passed": 413,
+    "uep_skipped": 1,
+    "vidovo_passed": 744,
+    "vidovo_skipped": 7,
+    "failed": 0,
+    "tested_commit": "7b5781b",
+    "commands": [
+      "python -m pytest uep/tests",
+      "python -m pytest 360-agent/tests"
+    ]
+  },
   "architecture_and_schema_tests": {
     "passed": 20,
+    "failed": 0
+  },
+  "brand_glossary_tests": {
+    "passed": 9,
     "failed": 0
   },
   "fresh_wheel": {
@@ -41,29 +57,31 @@
   "artifacts": {
     "uep_wheel": {
       "filename": "uep-1.24.0-py3-none-any.whl",
-      "sha256": "04d4df61525909fcfc2b6b05ee756ccc11031c7bc5fdf60f5f97e150d30deb6b",
-      "bytes": 302126
+      "sha256": "0835dae6fa6c1d4609fad0b8b53f57c506598a64b9ebc24df056916363ae60f9",
+      "bytes": 302916
     },
     "uep_sdist": {
       "filename": "uep-1.24.0.tar.gz",
-      "sha256": "ec69c02a4ea96bdd505412558eb5c308e691607f964753798f62e7e886b78c3d",
-      "bytes": 326028
+      "sha256": "94205c6ca349fbf6c635d3d2edbe73aebd390fb426f14bf6689f40c262c1ded8",
+      "bytes": 327464
     },
     "vidovo_wheel": {
       "filename": "vidovo-1.24.0-py3-none-any.whl",
-      "sha256": "10352b86abdc229a49ad73cde56f84385f6f31c3925084ff412174fcd5bf4f5a",
-      "bytes": 672233
+      "sha256": "66636e68c3b7aba488b0e3e17ce89abe68c2760a33a4d283caa4691081fc7487",
+      "bytes": 674325
     },
     "vidovo_sdist": {
       "filename": "vidovo-1.24.0.tar.gz",
-      "sha256": "7c5b3fedf5affd5b90150848d4e81b6e19ab771eecd2a5fe7a61900a7b3faf76",
-      "bytes": 759243
+      "sha256": "c1a585733bcf073707027b5e785c2613eb4de46dca4fb9ec5bc920c18259eb3f",
+      "bytes": 762338
     },
     "twine_check": "4/4 PASS"
   },
   "real_footage": {
     "gopro_probe": "docs/evidence/v3/gopro-real-probe.json",
-    "long_11min_spatial_status": "RUNNING"
+    "long_11min_spatial_status": "PARTIAL_TECHNICAL_DELIVERY_WITH_EDITORIAL_GAPS",
+    "long_11min_delivery": "docs/evidence/v3/perf-001-real-delivery.json",
+    "long_11min_independent_reel_qc": "PASS"
   },
   "external_gates": {
     "real_gold": "BLOCKED",

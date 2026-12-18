@@ -24,11 +24,12 @@ V3 creative-state, evidence-driven cinematography and production-reliability rel
 
 ## Validation
 
-- Architecture guards and schema registry coverage: 20 tests passed.
+- Agent full suite: **744 passed / 7 skipped**; UEP full suite: **413 passed / 1 skipped**.
+- Architecture guards and schema registry coverage: 20 tests passed; brand glossary consistency: 9 tests passed.
 - Focused V3 creative, cinematography, storyboard, provenance, execution and real-rendering regressions passed.
 - Real GoPro MAX container probe: `docs/evidence/v3/gopro-real-probe.json`.
 - Real 667.299-second 5.7K source: 23 analysis segments and a 3-shot, 10.911-second reel with independent QC PASS; two motion/sampling editorial gaps remain (`docs/evidence/v3/perf-001-real-delivery.json`).
-- Final full-suite counts, wheel hashes and real-footage receipts are recorded in `docs/evidence/v3/` after the release verification run.
+- Final full-suite counts, wheel hashes and real-footage receipts are recorded in `docs/evidence/v3/release-validation.json`.
 
 ## External gates
 
