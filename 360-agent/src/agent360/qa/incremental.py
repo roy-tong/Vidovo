@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 from typing import Any, Literal, Optional, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +19,7 @@ class RenderNodeState(BaseModel):
     engine: Literal["SPATIAL", "PLANAR"]
     recipe_fingerprint: str
     output_path: Optional[str] = None
+    output_sha256: Optional[str] = None
     status: Literal["DIRTY", "CACHED_VALID", "RENDERED"] = "DIRTY"
 
 
@@ -33,14 +35,73 @@ class IncrementalRenderPlan(BaseModel):
     nodes: dict[str, RenderNodeState] = Field(default_factory=dict)
 
 
+def _file_sha256(path: Optional[str]) -> Optional[str]:
+    if not path:
+        return None
+    candidate = Path(path).expanduser()
+    if not candidate.is_file():
+        return None
+    digest = hashlib.sha256()
+    try:
+        with candidate.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 def shot_render_fingerprint(shot: CandidateShotV2, output_config: Optional[dict[str, Any]] = None) -> str:
     payload = {
+        "fingerprint_version": 2,
         "shot_id": shot.shot_id,
         "asset_id": shot.asset_id,
+        "source_path": shot.source_path,
+        "source_sha256": _file_sha256(shot.source_path),
+        "projection_ref": shot.projection_ref,
         "engine": shot.engine,
         "source_range": shot.source_range.model_dump(mode="json"),
+        "edit_span": shot.edit_span.model_dump(mode="json") if shot.edit_span else None,
         "framing_recipe": shot.framing_recipe.model_dump(mode="json", by_alias=True) if shot.framing_recipe else None,
         "motion_recipe": shot.motion_recipe.model_dump(mode="json", by_alias=True) if shot.motion_recipe else None,
+        "audio": {"has_dialogue": shot.has_dialogue, "audio_peak_db": shot.audio_peak_db},
+        "output_config": output_config or {},
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def clip_render_fingerprint(
+    shot: CandidateShotV2,
+    clip: Any,
+    output_config: Optional[dict[str, Any]] = None,
+) -> str:
+    payload = {
+        "take_recipe": shot_render_fingerprint(shot, output_config=output_config),
+        "clip_id": clip.clip_id,
+        "take_id": clip.take_id,
+        "pinned_take_revision": clip.pinned_take_revision,
+        "edit_trim": clip.edit_trim.model_dump(mode="json"),
+        "speed": clip.speed,
+        "audio": clip.audio,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def timeline_assembly_fingerprint(clips: Sequence[Any], output_config: Optional[dict[str, Any]] = None) -> str:
+    payload = {
+        "clips": [
+            {
+                "clip_id": clip.clip_id,
+                "clip_revision": clip.revision,
+                "take_id": clip.take_id,
+                "pinned_take_revision": clip.pinned_take_revision,
+                "timeline_range": clip.timeline_range.model_dump(mode="json"),
+                "transition": clip.transition,
+            }
+            for clip in clips
+        ],
         "output_config": output_config or {},
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -73,6 +134,8 @@ class IncrementalRenderDAG:
                 and prev.recipe_fingerprint == fp
                 and prev.status in ("CACHED_VALID", "RENDERED")
                 and prev.output_path
+                and prev.output_sha256
+                and prev.output_sha256 == _file_sha256(prev.output_path)
             ):
                 reused.append(shot.shot_id)
                 nodes[shot.shot_id] = prev.model_copy(update={"status": "CACHED_VALID"})
@@ -102,5 +165,6 @@ class IncrementalRenderDAG:
             engine=shot.engine,
             recipe_fingerprint=shot_render_fingerprint(shot, output_config=output_config),
             output_path=output_path,
+            output_sha256=_file_sha256(output_path),
             status="RENDERED",
         )

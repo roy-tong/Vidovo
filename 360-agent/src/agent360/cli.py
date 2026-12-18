@@ -19,7 +19,7 @@ from uep.backends import (
     render_openosv_sphere,
 )
 from uep.cli import inspect_path
-from uep.diagnostics import benchmark_stream, probe_media, render_clip, render_frame
+from uep.diagnostics import benchmark_stream, probe_media, probe_projection_media, render_clip, render_frame
 from uep.discovery import write_candidate_pool
 from uep.ingest import write_asset_registry
 from uep.media import EquirectangularSphericalStream
@@ -762,6 +762,8 @@ def probe_command(source: Path = typer.Argument(..., exists=True)) -> None:
         report = probe_insv_studio(source)
     elif suffix == ".osv":
         report = probe_openosv(source)
+    elif suffix == ".360":
+        report = probe_projection_media(source)
     else:
         report = probe_media(source)
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))

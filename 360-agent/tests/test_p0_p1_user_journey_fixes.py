@@ -236,6 +236,8 @@ def test_multi_angle_switch_changes_rendered_camera_and_preserves_unchanged_shot
         assert code == 200
         rendered_opts = prev_payload["events"][ev_id]
         assert all(opt.get("preview_url") for opt in rendered_opts)
+        assert all(opt.get("source_sha256") and opt.get("preview_camera_sha256") for opt in rendered_opts)
+        assert all(opt.get("preview_render_recipe_sha256") for opt in rendered_opts)
         with urllib.request.urlopen(f"{base}{rendered_opts[0]['preview_url']}", timeout=15) as resp:
             assert resp.status == 200
             assert len(resp.read()) > 500
@@ -288,9 +290,34 @@ def test_multi_angle_switch_changes_rendered_camera_and_preserves_unchanged_shot
         service.close()
 
 
-def test_rider_vs_road_prompts_produce_distinct_cameras_and_frames(tmp_path: Path) -> None:
+def test_rider_vs_road_prompts_produce_distinct_cameras_and_frames(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "ride_prompt_sphere.mp4"
     create_synthetic_video(source, width=256, height=128, frame_rate=10, duration_ns=2_000_000_000)
+
+    from agent360.multi_angle_runtime import preferred_viewpoint_for_intent
+
+    original_resolver = preferred_viewpoint_for_intent
+
+    def resolve_with_synthetic_road_observation(intent, graph, target_subject, source_range_ns):
+        resolved = original_resolver(intent, graph, target_subject, source_range_ns)
+        if getattr(intent, "viewpoint_preference", None) == "road_pov":
+            return {
+                "shot_id": "observed_road",
+                "scheme": "road_pov",
+                "yaw_deg": 180.0,
+                "pitch_deg": -4.0,
+                "roll_deg": 0.0,
+                "hfov_deg": 94.0,
+                "allow_off_subject": True,
+                "evidence_status": "OBSERVED",
+                "evidence_refs": ["synthetic_road_observation"],
+            }
+        return resolved
+
+    monkeypatch.setattr(
+        "agent360.edit_pipeline.preferred_viewpoint_for_intent",
+        resolve_with_synthetic_road_observation,
+    )
 
     def _run_prompt(prompt: str, name: str) -> dict:
         job = JobManifest(
@@ -314,3 +341,24 @@ def test_rider_vs_road_prompts_produce_distinct_cameras_and_frames(tmp_path: Pat
     f_rider = _mean_first_frame(Path(rider_shot["output"]))
     f_road = _mean_first_frame(Path(road_shot["output"]))
     assert float(np.mean(np.abs(f_rider - f_road))) > 5.0
+
+
+def test_road_prompt_without_observed_road_does_not_silently_use_rider_camera(tmp_path: Path) -> None:
+    source = tmp_path / "road_without_evidence.mp4"
+    create_synthetic_video(source, width=256, height=128, frame_rate=10, duration_ns=2_000_000_000)
+    workspace = tmp_path / "road_without_evidence"
+    job = JobManifest(
+        job_id="job_road_without_evidence",
+        mode="edit",
+        source_directory=str(source),
+        task="只看前方道路，保留弯道",
+        output=OutputTarget(aspect_ratio="9:16", target_duration_seconds=4, include_uep=False),
+    )
+
+    result = execute_spatial_edit(job, workspace, lambda: False, lambda *a: None)
+
+    assert result["status"] == "PARTIAL"
+    render_results = json.loads(
+        (workspace / "project.uep" / "receipts" / "render_results.json").read_text(encoding="utf-8")
+    )
+    assert render_results["shots"] == []

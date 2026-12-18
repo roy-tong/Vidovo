@@ -98,6 +98,8 @@ def test_cam001_multi_expression_proposals_and_physics_boundary():
         (0.0, 0.0, 1.0),
         subject_velocity_yaw_deg_s=24.0,
         secondary_direction_xyz=(-0.7, 0.0, -0.7),
+        pov_direction_xyz=(0.0, 0.0, -1.0),
+        reveal_direction_xyz=(1.0, 0.0, 0.0),
         scene_profile="ski",
         aspect_ratio="16:9",
     )

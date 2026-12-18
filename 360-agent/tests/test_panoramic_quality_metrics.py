@@ -158,6 +158,14 @@ def test_plan_from_storyboard_drives_director_v2(tmp_path: Path):
         },
         "boundary": "Storyboard planning only; desktop host and editorial acceptance remain separate.",
     }
+    media_path = tmp_path / "storyboard-source.mp4"
+    media_path.write_bytes(b"storyboard media fixture")
+    for index, shot in enumerate(doc["shots"]):
+        shot["media"] = [{
+            "path": str(media_path),
+            "asset_id": "asset_storyboard",
+            "source_range_ns": [index * 8_000_000_000, (index + 1) * 8_000_000_000],
+        }]
     token_payload = {
         "schema": CONFIRMATION_SCHEMA,
         "project_id": doc["source"]["project_id"],

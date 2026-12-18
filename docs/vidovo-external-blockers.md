@@ -60,3 +60,9 @@ v1.6.0–v1.7.0 增加定点修复、进程中断恢复、本地镜头偏好画�
 - `learn-camera` 是本地具名偏好记录，不是 DATA-001 授权、训练数据或商业验证。
 - `task-result` 的 `partial_result` 是业务验收未记录，不是验收通过。
 - 真实 Gold Set、VLM A–E、10 分钟/1 小时素材、NLE 宿主、GPU、法务和真实用户仍按上表保持 Blocked/Partial/UNCHECKED。
+
+## V3 实测补记（2026-12-18）
+
+- GoPro MAX `GS010350.360` 已完成真实容器探针：4096×1344 HEVC、30000/1001 fps、86.45 秒，识别为 `CUBEMAP / CONFIRMED / UNSTITCHED`，源 SHA-256 为 `85973fcb722643df7d7ec897f3ab1c86ed0d46b6bdb8320d7e8d38a675c9fd31`。证据：`docs/evidence/v3/gopro-real-probe.json`。这只解除“没有真实 GoPro 容器探针”的缺口；EAC 拼接、渲染质量与 Gold 验收仍未完成。
+- 非标准有理帧率 `19999000/667299` 的 179 帧整数纳秒时长曾阻断 OTIO 组装；生产时间线、参考渲染和视觉校验已统一使用 `TimeBase.ns_to_frame_rounded`，严格数学转换仍保留 `ns_to_frame_exact`。回归：`uep/tests/test_temporal.py`。
+- 本机仍未发现 Premiere / Resolve；CapCut 复杂工程、双人 Gold、真人 MOS、1 小时素材、Windows/NVIDIA GPU 对照、真实用户与分发许可状态不因上述探针或代码回归改变。

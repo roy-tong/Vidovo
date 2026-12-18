@@ -56,6 +56,20 @@ class FlatClip:
     score: float
 
 
+def _candidate_for_flat_clip(candidates: dict, clip: FlatClip):
+    exact = candidates.get((clip.asset.asset_id, clip.start_ns, clip.end_ns))
+    if exact is not None:
+        return exact
+    return next(
+        (
+            candidate
+            for (asset_id, start_ns, _end_ns), candidate in candidates.items()
+            if asset_id == clip.asset.asset_id and start_ns == clip.start_ns
+        ),
+        None,
+    )
+
+
 def _safe_id(value: str) -> str:
     cleaned = "".join(character if character.isalnum() or character in "_-" else "_" for character in value)
     return cleaned.strip("_")[:48] or "flat"
@@ -457,6 +471,8 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
     planar_engine = PlanarHighlightEngine()
     repair_controller = TargetedRepairController(planar_engine=planar_engine)
     candidates_by_asset = {}
+    planar_candidate_pool = []
+    planar_candidates_by_range = {}
     planar_documents = []
     transform_by_range: dict[tuple[str, int, int], PlanarTransformGraph] = {}
     for asset in assets:
@@ -483,6 +499,8 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         for idx, cand in enumerate(best_per_event.values()):
             s_ns = max(0, min(asset.duration_ns - 1, cand.source_range.start_ns))
             e_ns = max(s_ns + 1, min(asset.duration_ns, cand.source_range.end_ns))
+            planar_candidate_pool.append(cand)
+            planar_candidates_by_range[(asset.asset_id, s_ns, e_ns)] = cand
             ptg = ptg_by_shot.get(f"ptg_{cand.shot_id}")
             if ptg is not None:
                 transform_by_range[(asset.asset_id, s_ns, e_ns)] = ptg
@@ -528,6 +546,8 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         if cancelled():
             return {"status": "PARTIAL", "error": "cancelled", "artifacts": [], "receipt_refs": []}
         shot_id = f"flat_{index + 1:03d}"
+        source_candidate = _candidate_for_flat_clip(planar_candidates_by_range, clip)
+        candidate_id = source_candidate.shot_id if source_candidate is not None else f"flat_candidate_{index + 1:03d}"
         output = workspace / "renders" / f"{shot_id}.mp4"
         rendered = _render_clip(clip, output, frame_rate, width, height)
         matched_ptg = transform_by_range.get((clip.asset.asset_id, clip.start_ns, clip.end_ns))
@@ -616,7 +636,7 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
             {
                 "shot_id": shot_id,
                 "clip_instance_id": f"clip_{shot_id}",
-                "candidate_id": f"flat_candidate_{index + 1:03d}",
+                "candidate_id": candidate_id,
                 "local_candidate_id": f"flat_candidate_{index + 1:03d}",
                 "review_id": f"{clip.asset.asset_id}:flat_{index + 1:03d}",
                 "spherical_source": str(clip.asset.path),
@@ -635,7 +655,7 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
         )
         candidates_for_review.append(
             {
-                "candidate_id": f"flat_candidate_{index + 1:03d}",
+                "candidate_id": candidate_id,
                 "event": {"type": "flat_visual_change", "description": "Planar highlight segment"},
                 "source_range_ns": [clip.start_ns, clip.end_ns],
                 "status": "SELECTED",
@@ -689,10 +709,17 @@ def execute_planar_edit(job: JobManifest, workspace: Path, cancelled, report) ->
     }
     from agent360.director_v2.production_bridge import audit_rendered_shots_with_director
 
+    selected_planar_candidates = []
+    for clip in clips:
+        candidate = _candidate_for_flat_clip(planar_candidates_by_range, clip)
+        if candidate is not None:
+            selected_planar_candidates.append(candidate)
     director_audit = audit_rendered_shots_with_director(
         shots,
         job=job,
         renders_dir=workspace / "renders",
+        selected_candidates=selected_planar_candidates or None,
+        candidate_pool=planar_candidate_pool or None,
     )
     render_result = {
         "status": "DELIVERED",

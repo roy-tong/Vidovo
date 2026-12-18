@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from uep.diagnostics import probe_media
+from uep.diagnostics import probe_delivery_media, probe_media
 
 
 def _check(check_id: str, status: str, detail: str) -> dict:
@@ -34,6 +34,17 @@ def qc_report(
         }
     try:
         probe = probe_media(path)
+    except ValueError:
+        try:
+            probe = probe_delivery_media(path)
+        except Exception as exc:  # noqa: BLE001 - QC must report, not crash
+            return {
+                "schema": "org.ovolab.vidovo.delivery-qc/1",
+                "source": str(path),
+                "status": "FAIL",
+                "checks": [_check("probe", "FAIL", f"{type(exc).__name__}: {exc}"[:300])],
+                "gates": {"editorial": "UNCHECKED", "platform": "UNCHECKED"},
+            }
     except Exception as exc:  # noqa: BLE001 - QC must report, not crash
         return {
             "schema": "org.ovolab.vidovo.delivery-qc/1",

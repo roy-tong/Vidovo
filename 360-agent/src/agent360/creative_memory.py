@@ -52,6 +52,7 @@ class PersonalCreativeMemoryStore:
             },
             "task_overrides": {},
             "objective_quality_records": {},
+            "preference_events": [],
         }
 
     def load(self) -> dict[str, Any]:
@@ -111,8 +112,48 @@ class PersonalCreativeMemoryStore:
             raise ValueError(f"invalid preference domain: {domain!r}; expected one of {sorted(valid)}")
         data = self.load()
         data["long_term_memory"][domain].update(updates)
+        data.setdefault("preference_events", []).append(
+            {
+                "action": "update",
+                "domain": domain,
+                "keys": sorted(updates),
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
         self._save(data)
         return data["long_term_memory"][domain]
+
+    def remove_domain_preference(self, domain: str, key: str) -> bool:
+        valid = {"content_preferences", "cinematography_preferences", "editing_preferences", "audio_preferences"}
+        if domain not in valid:
+            raise ValueError(f"invalid preference domain: {domain!r}")
+        data = self.load()
+        removed = data["long_term_memory"][domain].pop(key, None) is not None
+        if removed:
+            data.setdefault("preference_events", []).append(
+                {
+                    "action": "remove",
+                    "domain": domain,
+                    "keys": [key],
+                    "recorded_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            self._save(data)
+        return removed
+
+    def delete_authorized_person(self, person_id: str) -> bool:
+        data = self.load()
+        removed = data["long_term_memory"]["people_memory"].pop(person_id, None) is not None
+        if removed:
+            self._save(data)
+        return removed
+
+    def clear_task_override(self, task_id: str) -> bool:
+        data = self.load()
+        removed = data["task_overrides"].pop(task_id, None) is not None
+        if removed:
+            self._save(data)
+        return removed
 
     def record_shot_decision(
         self,
@@ -172,8 +213,22 @@ class PersonalCreativeMemoryStore:
         return {
             "long_term_memory": lt,
             "task_override": overrides,
+            "effective_content": {**lt["content_preferences"], **overrides.get("content", {})},
             "effective_cinematography": {**lt["cinematography_preferences"], **overrides.get("cinematography", {})},
             "effective_editing": {**lt["editing_preferences"], **overrides.get("editing", {})},
             "effective_audio": {**lt["audio_preferences"], **overrides.get("audio", {})},
+            "preference_provenance": {
+                domain: {
+                    key: ("task_override" if key in overrides.get(override_key, {}) else "long_term_memory")
+                    for key in set(lt[domain]).union(overrides.get(override_key, {}))
+                }
+                for domain, override_key in (
+                    ("content_preferences", "content"),
+                    ("cinematography_preferences", "cinematography"),
+                    ("editing_preferences", "editing"),
+                    ("audio_preferences", "audio"),
+                )
+            },
+            "preference_events": list(data.get("preference_events") or []),
             "negative_preferences": list(lt["negative_preferences"]),
         }

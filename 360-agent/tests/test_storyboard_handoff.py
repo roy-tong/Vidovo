@@ -13,7 +13,10 @@ from agent360.storyboard import (
     CONFIRMATION_SCHEMA,
     SCHEMA,
     load_storyboard,
+    plan_from_storyboard,
     shot_payloads,
+    storyboard_material_report,
+    storyboard_shots_to_candidates,
     validate_storyboard,
 )
 
@@ -127,3 +130,49 @@ def test_rejects_a_handoff_without_approval_or_with_forged_signature():
     # Wrong HMAC secret must be rejected
     with pytest.raises(ValueError, match="signature"):
         validate_storyboard(_signed_handoff(), secret=b"fedcba9876543210fedcba9876543210")
+
+
+def test_storyboard_without_real_media_is_blocked_and_creates_no_candidates(tmp_path: Path):
+    document = _signed_handoff()
+    report = storyboard_material_report(document)
+    candidates = storyboard_shots_to_candidates(document)
+
+    assert candidates == []
+    assert len(report["material_gaps"]) == 2
+    assert all("media_reference_missing" in gap["reasons"] for gap in report["material_gaps"])
+    assert all(slot["program_range_ns"] != slot["source_range_ns"] for slot in report["intent_slots"])
+
+    path = tmp_path / "handoff.json"
+    path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+    plan = plan_from_storyboard(path, secret=TEST_SECRET)
+    assert plan["delivery_status"] == "BLOCKED"
+    assert plan["auto_render_allowed"] is False
+    assert plan["director_plan"] is None
+
+
+def test_storyboard_media_uses_source_time_and_marks_unknown_quality(tmp_path: Path):
+    document = _signed_handoff()
+    media = tmp_path / "real-media.mp4"
+    media.write_bytes(b"local media fixture")
+    document["shots"][0]["media"] = [
+        {
+            "path": str(media),
+            "asset_id": "asset_real",
+            "source_range_ns": [5_000_000_000, 9_000_000_000],
+            "evidence_refs": ["media-observation-1"],
+        }
+    ]
+
+    candidates = storyboard_shots_to_candidates(document)
+    assert len(candidates) == 1
+    candidate = candidates[0]
+    assert candidate.source_range.start_ns == 5_000_000_000
+    assert candidate.source_range.end_ns == 9_000_000_000
+    assert candidate.motion_recipe.keyframes[0].media_time_ns == 5_000_000_000
+    assert candidate.event_value == 0.0 and candidate.shot_quality == 0.0
+    assert candidate.field_provenance["event_value"] == "UNKNOWN"
+    assert candidate.quality_evidence_refs == ["media-observation-1"]
+
+    report = storyboard_material_report(document)
+    assert report["intent_slots"][0]["program_range_ns"] != report["intent_slots"][0]["source_range_ns"]
+    assert len(report["material_gaps"]) == 1

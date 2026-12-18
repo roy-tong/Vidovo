@@ -1,0 +1,95 @@
+{
+  "schema": "vidovo.release-validation/1",
+  "version": "1.24.0",
+  "date": "2026-12-18",
+  "scope": "LOCAL_ENGINEERING_CANDIDATE",
+  "working_tree": "COMMITTED_7B5781B_WITH_VALIDATION_DOC_UPDATE",
+  "environment": {
+    "python": "3.12.16",
+    "uep": "1.24.0",
+    "vidovo": "1.24.0",
+    "pydantic": "2.14.4",
+    "mcp": "1.30.0",
+    "platform": "macOS arm64 Apple M4"
+  },
+  "full_suite_status": "PASS",
+  "editable": {
+    "uep_passed": 413,
+    "uep_skipped": 1,
+    "vidovo_passed": 744,
+    "vidovo_skipped": 7,
+    "failed": 0,
+    "tested_commit": "7b5781b",
+    "commands": [
+      "python -m pytest uep/tests",
+      "python -m pytest 360-agent/tests"
+    ]
+  },
+  "architecture_and_schema_tests": {
+    "passed": 20,
+    "failed": 0
+  },
+  "brand_glossary_tests": {
+    "passed": 9,
+    "failed": 0
+  },
+  "fresh_wheel": {
+    "dependency_check": "PASS",
+    "vidovo_version": "1.24.0",
+    "creative_runtime_import": "PASS",
+    "execution_trace_import": "PASS",
+    "doctor_status": "READY_FOR_LOCAL_VALIDATION",
+    "quickstart": {
+      "status": "PASS",
+      "mp4": "GENERATED",
+      "resolve_otio": "GENERATED",
+      "premiere_xml": "GENERATED",
+      "capcut_draft": "GENERATED",
+      "schema_integrity": "PASS",
+      "structural_roundtrip": "PASS",
+      "technical_qa": "PASS",
+      "visual_parity": "PASS",
+      "perceptual_qa": "UNCHECKED",
+      "editorial_qa": "UNCHECKED",
+      "host_verification": "UNCHECKED"
+    }
+  },
+  "artifacts": {
+    "uep_wheel": {
+      "filename": "uep-1.24.0-py3-none-any.whl",
+      "sha256": "0835dae6fa6c1d4609fad0b8b53f57c506598a64b9ebc24df056916363ae60f9",
+      "bytes": 302916
+    },
+    "uep_sdist": {
+      "filename": "uep-1.24.0.tar.gz",
+      "sha256": "94205c6ca349fbf6c635d3d2edbe73aebd390fb426f14bf6689f40c262c1ded8",
+      "bytes": 327464
+    },
+    "vidovo_wheel": {
+      "filename": "vidovo-1.24.0-py3-none-any.whl",
+      "sha256": "66636e68c3b7aba488b0e3e17ce89abe68c2760a33a4d283caa4691081fc7487",
+      "bytes": 674325
+    },
+    "vidovo_sdist": {
+      "filename": "vidovo-1.24.0.tar.gz",
+      "sha256": "c1a585733bcf073707027b5e785c2613eb4de46dca4fb9ec5bc920c18259eb3f",
+      "bytes": 762338
+    },
+    "twine_check": "4/4 PASS"
+  },
+  "real_footage": {
+    "gopro_probe": "docs/evidence/v3/gopro-real-probe.json",
+    "long_11min_spatial_status": "PARTIAL_TECHNICAL_DELIVERY_WITH_EDITORIAL_GAPS",
+    "long_11min_delivery": "docs/evidence/v3/perf-001-real-delivery.json",
+    "long_11min_independent_reel_qc": "PASS"
+  },
+  "external_gates": {
+    "real_gold": "BLOCKED",
+    "human_blind_mos": "BLOCKED",
+    "one_hour_footage": "BLOCKED",
+    "premiere_resolve_host": "BLOCKED",
+    "windows_nvidia_gpu": "BLOCKED",
+    "real_user_acceptance": "BLOCKED",
+    "distribution_license": "REVIEW_REQUIRED"
+  }
+}

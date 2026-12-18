@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Optional, Sequence
 
 from agent360.director_v2.creative_director import CreativeBrief, build_causal_creative_brief
+from agent360.creative import CreativeProjectStore
 from agent360.director_v2.intent import EditIntentContractV2, parse_edit_intent_v2
 from agent360.director_v2.rhythm_and_sound import FiveAxisRhythmAndSoundPlan, plan_five_axis_rhythm_timeline
 from agent360.director_v2.sequence_groups import ShotGroupSequencePlan, plan_shot_groups
@@ -99,6 +100,7 @@ def _synthesize_candidate_from_rendered_shot(shot: dict[str, Any], idx: int) -> 
             return str(inherited.get(field) or PROVENANCE_UNKNOWN)
         return default
 
+    execution_recipe_provenance = PROVENANCE_MEASURED if shot.get("camera") or rec else PROVENANCE_DEFAULTED
     prov: dict[str, str] = {
         "event_value": _prov("event_value", present="event_value" in shot),
         "shot_quality": _prov("shot_quality", present="shot_quality" in shot),
@@ -107,10 +109,9 @@ def _synthesize_candidate_from_rendered_shot(shot: dict[str, Any], idx: int) -> 
         "shot_roles": PROVENANCE_DEFAULTED,
         "information_complexity": PROVENANCE_MEASURED if measured else PROVENANCE_DEFAULTED,
         "motion_energy": PROVENANCE_MEASURED if measured else PROVENANCE_DEFAULTED,
-        # Recipes below are synthesized for the audit; the plan's own recipe is
-        # not what the legacy renderer recorded.
-        "framing_recipe": PROVENANCE_DEFAULTED,
-        "motion_recipe": PROVENANCE_DEFAULTED,
+        # Recipes are decoded from the actual execution record when available.
+        "framing_recipe": execution_recipe_provenance,
+        "motion_recipe": execution_recipe_provenance,
     }
 
     if engine == "PLANAR":
@@ -319,6 +320,12 @@ def audit_rendered_shots_with_director(
         json.dumps(color_match_plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
+    creative_store = CreativeProjectStore(renders_dir.parent)
+    for candidate in active_cands:
+        creative_store.ensure_candidate(candidate)
+    creative_project_path = renders_dir.parent / "creative_project.json"
+    job.stage_refs["creative_project"] = str(creative_project_path)
+
     return {
         "creative_brief": eff_brief,
         "shot_group_plan": eff_groups,
@@ -328,4 +335,5 @@ def audit_rendered_shots_with_director(
         "color_match_plan": color_match_plan,
         "pixel_enriched_candidates": pixel_enriched_cands,
         "rework_comparison": rework_comparison,
+        "creative_project_revision": creative_store.load().revision,
     }

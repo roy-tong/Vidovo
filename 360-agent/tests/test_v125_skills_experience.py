@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from agent360.editing_skills.registry import CODE_SKILL_MAP, retirement_candidates, skill_utilization
+from agent360.editing_skills.registry import CODE_SKILL_MAP, EditingSkillRegistry, retirement_candidates, skill_utilization
 from agent360.experience import experience_summary, read_editing_experience, record_editing_experience
 
 
@@ -44,3 +44,17 @@ def test_editing_experience_is_local_immutable_and_descriptive(tmp_path: Path) -
     assert summary["by_revision_kind"] == {"reframe": 1, "trim": 1}
     assert "never applied" in summary["boundary"]
     assert experience_summary(tmp_path / "elsewhere")["status"] == "empty"
+
+
+def test_each_editing_skill_exposes_verifiable_decision_policy() -> None:
+    registry = EditingSkillRegistry.load_default()
+    policies = [registry.decision_policy(skill.skill_id) for skill in registry.all_skills]
+    assert len(policies) == 31
+    assert all(policy["applicability"] and policy["trigger"] and policy["constraints"] for policy in policies)
+    assert all(policy["exceptions"] and policy["expected_benefit"] and policy["evaluation"] for policy in policies)
+    hard = registry.decision_policy("cinematography/panoramic-reframing")
+    soft = registry.decision_policy("cinematography/camera-motion")
+    assert hard["status"] == "DEFAULT_ENABLED"
+    assert soft["status"] == "EXPERIMENTAL"
+    ablated = registry.with_ablation(disabled_skill_ids=["cinematography/camera-motion"])
+    assert ablated.decision_policy("cinematography/camera-motion")["status"] == "DISABLED_FOR_ABLATION"

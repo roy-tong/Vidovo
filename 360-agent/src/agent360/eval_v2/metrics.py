@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Literal, Optional, Sequence
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,11 +39,78 @@ class MetricsModel(BaseModel):
 class ProductExperienceMetrics(MetricsModel):
     first_pass_acceptance: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     human_edit_distance: Optional[float] = Field(default=None, ge=0.0)
+    time_to_first_usable_shot_s: Optional[float] = Field(default=None, ge=0.0)
     time_to_accepted_output_s: Optional[float] = Field(default=None, ge=0.0)
     high_value_event_retention: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     autonomous_completion_rate: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     targeted_repair_success: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     cost_per_accepted_video_usd: Optional[float] = Field(default=None, ge=0.0)
+
+
+class TaskExecutionRecord(MetricsModel):
+    task_id: str
+    path: Literal["discover", "reframe", "story", "direct"]
+    submitted_at: datetime
+    first_usable_at: Optional[datetime] = None
+    accepted_at: Optional[datetime] = None
+    accepted: bool = False
+    human_minutes: Optional[float] = Field(default=None, ge=0.0)
+    model_calls: int = Field(default=0, ge=0)
+    model_cost_usd: Optional[float] = Field(default=None, ge=0.0)
+    rerender_count: int = Field(default=0, ge=0)
+    revision_count: int = Field(default=0, ge=0)
+    critical_failure_count: int = Field(default=0, ge=0)
+
+
+def _mean(values: Sequence[float]) -> Optional[float]:
+    return round(sum(values) / len(values), 4) if values else None
+
+
+def _wilson_interval(successes: int, total: int) -> Optional[list[float]]:
+    if total <= 0:
+        return None
+    z = 1.959963984540054
+    proportion = successes / total
+    denominator = 1.0 + z * z / total
+    center = (proportion + z * z / (2 * total)) / denominator
+    margin = z * ((proportion * (1 - proportion) / total + z * z / (4 * total * total)) ** 0.5) / denominator
+    return [round(max(0.0, center - margin), 4), round(min(1.0, center + margin), 4)]
+
+
+def summarize_task_experience(records: Sequence[TaskExecutionRecord]) -> dict[str, Any]:
+    rows = list(records)
+    first_usable = [
+        (row.first_usable_at - row.submitted_at).total_seconds()
+        for row in rows
+        if row.first_usable_at is not None
+    ]
+    accepted = [
+        (row.accepted_at - row.submitted_at).total_seconds()
+        for row in rows
+        if row.accepted and row.accepted_at is not None
+    ]
+    human_minutes = [row.human_minutes for row in rows if row.human_minutes is not None]
+    observed_costs = [row.model_cost_usd for row in rows if row.model_cost_usd is not None]
+    accepted_count = sum(1 for row in rows if row.accepted)
+    return {
+        "record_kind": "task_experience_summary",
+        "status": "MEASURED" if rows else "UNCHECKED",
+        "sample_count": len(rows),
+        "time_to_first_usable_shot_s": {"mean": _mean(first_usable), "sample_count": len(first_usable)},
+        "time_to_accepted_output_s": {"mean": _mean(accepted), "sample_count": len(accepted)},
+        "acceptance_rate": round(accepted_count / len(rows), 4) if rows else None,
+        "acceptance_rate_wilson95": _wilson_interval(accepted_count, len(rows)),
+        "human_minutes": {"mean": _mean(human_minutes), "sample_count": len(human_minutes)},
+        "model_calls_total": sum(row.model_calls for row in rows),
+        "model_cost_usd_total": round(sum(observed_costs), 4) if observed_costs else None,
+        "model_cost_status": (
+            "MEASURED" if rows and len(observed_costs) == len(rows)
+            else ("PARTIAL" if observed_costs else "UNCHECKED")
+        ),
+        "rerender_count_total": sum(row.rerender_count for row in rows),
+        "revision_count_total": sum(row.revision_count for row in rows),
+        "critical_failure_count": sum(row.critical_failure_count for row in rows),
+    }
 
 
 class ReleaseReadinessReport(MetricsModel):

@@ -13,7 +13,7 @@ UEP_METADATA_KEY = "org.ovolab.uep"
 
 def _rational_time(media_time_ns: int, representation: Representation) -> otio.opentime.RationalTime:
     time_base = TimeBase(num=representation.frame_rate_den, den=representation.frame_rate_num)
-    frame = time_base.ns_to_frame_exact(media_time_ns)
+    frame = time_base.ns_to_frame_rounded(media_time_ns)
     rate = representation.frame_rate_num / representation.frame_rate_den
     return otio.opentime.RationalTime(frame, rate)
 

@@ -3,7 +3,7 @@
 Supports BOTH global multi-turn revisions (e.g. "把刚才滑雪的视频剪得更有速度感，但不要有大幅旋转。
 保留我女儿挥手的画面，把其他重复的滑行镜头删掉，最后输出一个 30 秒的竖屏版本。") AND surgical
 conversational Direct-mode instructions from Section 10:
-- "第2个镜头不要跟着我，转过去看看海" -> targets ordinal 2, switches to environment_view (+75 deg yaw)
+- "第2个镜头不要跟着我，转过去看看海" -> targets ordinal 2 and requires observed sea-direction evidence
 - "把这个镜头保留久一点 / 延长2秒" -> extends single-shot edit_span without disturbing sibling shots
 - "前面太平了，增加一点节奏，换成两短一长，但是别用花哨的转场" -> sets two_short_one_long + minimal_transitions
 - "我更喜欢孩子的自然反应，不要全是风景" -> prioritizes child + reaction_view
@@ -19,6 +19,7 @@ from typing import Any, Literal, Optional, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from agent360.creative import CreativeLockError, CreativeProjectStore
 from agent360.cinematography.event_camera import plan_event_synchronized_camera
 from agent360.director_v2.global_optimizer import optimize_global_sequence
 from agent360.director_v2.intent import parse_edit_intent_v2
@@ -33,6 +34,23 @@ from agent360.v2.contracts import CandidateShotV2, TimeRangeV2, resolve_three_sp
 from agent360.v2.recipes import QuaternionKeyframe, QuaternionTrajectory, ViewpointRecipe
 
 REVISION_SCHEMA = "vidovo.task-revision/1"
+
+
+class RevisionTargetError(ValueError):
+    """A local revision was not applied because its target is unknown or ambiguous."""
+
+
+class RevisionConflictError(ValueError):
+    pass
+
+
+class RevisionLockError(ValueError):
+    pass
+
+
+class RevisionEvidenceError(ValueError):
+    pass
+
 
 _CN_NUM_MAP = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -58,6 +76,9 @@ class RevisionPlan(BaseModel):
     pitch_delta_deg: Optional[float] = None
     hfov_delta_deg: Optional[float] = None
     viewpoint_role: Optional[str] = None
+    environment_query: Optional[str] = None
+    requires_spatial_evidence: bool = False
+    evidence_refs: list[str] = Field(default_factory=list)
     motion_adjustment: Optional[Literal["hold_static", "slow_down_motion", "add_hold_dwell"]] = None
     shot_duration_delta_sec: Optional[float] = None
     rhythm_formula_override: Optional[str] = None
@@ -148,6 +169,7 @@ def parse_revision_instruction(instruction: str) -> RevisionPlan:
     pitch_delta: Optional[float] = None
     hfov_delta: Optional[float] = None
     vp_role: Optional[str] = None
+    environment_query: Optional[str] = None
 
     m_deg = re.search(r"(?:往|向)?(左|右|上|下)[^0-9]{0,4}(\d+)\s*(?:度|deg)", lower)
     if m_deg:
@@ -163,10 +185,10 @@ def parse_revision_instruction(instruction: str) -> RevisionPlan:
         actions.append(f"reaim_{dir_tok}:{deg_val}deg")
     else:
         if any(k in lower for k in ("不要跟着我", "别跟着我", "转过去看", "看看海", "看看风景", "看周围", "look at the sea", "look around")):
-            yaw_delta = 75.0
             vp_role = "environment_view"
             hfov_delta = 12.0
-            actions.append("switch_viewpoint:environment_view(+75deg)")
+            environment_query = "sea" if any(k in lower for k in ("海", "sea")) else "environment"
+            actions.append(f"request_observed_viewpoint:{environment_query}")
         elif any(k in lower for k in ("往右转", "向右转", "往右看", "向右看", "pan right", "look right")):
             yaw_delta = 35.0
             actions.append("yaw_delta:+35.0deg")
@@ -304,12 +326,43 @@ def parse_revision_instruction(instruction: str) -> RevisionPlan:
         pitch_delta_deg=pitch_delta,
         hfov_delta_deg=hfov_delta,
         viewpoint_role=vp_role,
+        environment_query=environment_query,
+        requires_spatial_evidence=environment_query is not None,
         motion_adjustment=motion_adj,
         shot_duration_delta_sec=shot_dur_delta,
         rhythm_formula_override=rhythm_override,
         disable_tiny_planet=no_tiny_planet,
         minimal_transitions=min_trans,
         actions_summary=actions or ["general_semantic_refinement"],
+    )
+
+
+def _resolve_semantic_viewpoint(
+    shot: CandidateShotV2,
+    rev_plan: RevisionPlan,
+    spatial_evidence: Optional[dict[str, Any]],
+) -> RevisionPlan:
+    if not rev_plan.requires_spatial_evidence:
+        return rev_plan
+    if not isinstance(shot.framing_recipe, ViewpointRecipe):
+        raise RevisionEvidenceError("planar footage cannot create a new physical observation direction")
+    evidence = spatial_evidence or {}
+    shot_evidence = evidence.get(shot.shot_id) or evidence.get(shot.event_id) or {}
+    target = shot_evidence.get(rev_plan.environment_query or "environment") if isinstance(shot_evidence, dict) else None
+    if not isinstance(target, dict) or target.get("yaw_deg") is None:
+        raise RevisionEvidenceError(
+            f"observed direction for {rev_plan.environment_query!r} is unavailable; no revision was applied"
+        )
+    yaw_delta = _wrap_yaw(float(target["yaw_deg"]) - shot.framing_recipe.yaw_deg)
+    pitch_delta = rev_plan.pitch_delta_deg
+    if target.get("pitch_deg") is not None:
+        pitch_delta = float(target["pitch_deg"]) - shot.framing_recipe.pitch_deg
+    return rev_plan.model_copy(
+        update={
+            "yaw_delta_deg": yaw_delta,
+            "pitch_delta_deg": pitch_delta,
+            "evidence_refs": [str(item) for item in (target.get("evidence_refs") or [])],
+        }
     )
 
 
@@ -425,6 +478,25 @@ def _apply_local_shot_surgery(shot: CandidateShotV2, rev_plan: RevisionPlan) -> 
     return updated
 
 
+def _assert_changed_shots_unlocked(
+    store: CreativeProjectStore,
+    previous: Optional[dict[str, Any]],
+    final_shots: Sequence[CandidateShotV2],
+) -> None:
+    previous_shots = (previous.get("state") or {}).get("shots") if previous else None
+    if not previous_shots:
+        return
+    final_by_id = {shot.shot_id: shot for shot in final_shots}
+    for raw in previous_shots:
+        old = CandidateShotV2.model_validate(raw)
+        new = final_by_id.get(old.shot_id)
+        if new is None or new != old:
+            try:
+                store.assert_shot_mutable(old.shot_id)
+            except CreativeLockError as error:
+                raise RevisionLockError(str(error)) from error
+
+
 def apply_semantic_revision(
     *,
     workspace: Path,
@@ -432,11 +504,19 @@ def apply_semantic_revision(
     candidate_pool: Sequence[CandidateShotV2],
     prior_render_nodes: Optional[dict[str, RenderNodeState]] = None,
     base_output_config: Optional[dict[str, Any]] = None,
+    target_shot_id: Optional[str] = None,
+    base_version_id: Optional[str] = None,
+    dry_run: bool = False,
+    spatial_evidence: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """AG-001 & UX-02: Execute a semantic NL revision, compute incremental dirty DAG, and persist new version."""
     rev_plan = parse_revision_instruction(instruction)
     version_store = TaskVersionStore(workspace)
+    creative_store = CreativeProjectStore(workspace)
     prev_ver = version_store.current()
+    if base_version_id is not None and (prev_ver is None or prev_ver.get("version_id") != base_version_id):
+        actual = prev_ver.get("version_id") if prev_ver else None
+        raise RevisionConflictError(f"stale base_version_id: expected {base_version_id}, current {actual}")
     prev_output_cfg = dict((prev_ver.get("state") or {}).get("output_config") or {}) if prev_ver else {}
     output_cfg = {**prev_output_cfg, **(base_output_config or {})}
     if rev_plan.aspect_ratio:
@@ -448,7 +528,7 @@ def apply_semantic_revision(
     output_cfg.setdefault("aspect_ratio", "16:9")
 
     is_surgical_local = (
-        rev_plan.target_shot_ordinal is not None
+        (rev_plan.target_shot_ordinal is not None or target_shot_id is not None)
         and rev_plan.aspect_ratio is None
         and rev_plan.target_duration_seconds is None
         and rev_plan.pace is None
@@ -459,7 +539,7 @@ def apply_semantic_revision(
     )
 
     # Surgical Direct-mode single-shot path: modify ONLY the targeted shot, leaving sibling shots untouched!
-    if is_surgical_local and candidate_pool:
+    if is_surgical_local:
         prev_shots_raw = (prev_ver.get("state") or {}).get("shots") if prev_ver else None
         if prev_shots_raw:
             base_seq = [CandidateShotV2.model_validate(s) for s in prev_shots_raw]
@@ -470,9 +550,31 @@ def apply_semantic_revision(
         else:
             base_seq = list(candidate_pool)
 
-        ord_val = rev_plan.target_shot_ordinal or 1
-        target_idx = (len(base_seq) - 1) if ord_val < 0 else max(0, min(len(base_seq) - 1, ord_val - 1))
+        if not base_seq:
+            raise RevisionTargetError("local revision target is unavailable: no shots in the current version")
+        if target_shot_id is not None:
+            matches = [index for index, shot in enumerate(base_seq) if shot.shot_id == target_shot_id]
+            if len(matches) != 1:
+                raise RevisionTargetError(
+                    f"target_shot_id {target_shot_id!r} matched {len(matches)} shots; no revision was applied"
+                )
+            target_idx = matches[0]
+        else:
+            ord_val = rev_plan.target_shot_ordinal or 1
+            if ord_val == -1:
+                target_idx = len(base_seq) - 1
+            elif 1 <= ord_val <= len(base_seq):
+                target_idx = ord_val - 1
+            else:
+                raise RevisionTargetError(
+                    f"shot ordinal {ord_val} out of range for {len(base_seq)} shots; no revision was applied"
+                )
+        try:
+            creative_store.assert_shot_mutable(base_seq[target_idx].shot_id)
+        except CreativeLockError as error:
+            raise RevisionLockError(str(error)) from error
         final_shots = list(base_seq)
+        rev_plan = _resolve_semantic_viewpoint(base_seq[target_idx], rev_plan, spatial_evidence)
         final_shots[target_idx] = _apply_local_shot_surgery(final_shots[target_idx], rev_plan)
 
         intent_local = parse_edit_intent_v2(
@@ -497,23 +599,33 @@ def apply_semantic_revision(
             "incremental_render_plan": inc_plan.model_dump(mode="json", by_alias=True),
             "film_critic": fc_rep.model_dump(mode="json", by_alias=True),
         }
-        version_entry = version_store.record_version(
-            prompt=instruction,
-            state=version_state,
-            revision_plan=rev_plan.model_dump(mode="json"),
-            note=", ".join(rev_plan.actions_summary),
-        )
+        version_entry = None
+        creative_revision = None
+        if not dry_run:
+            version_entry = version_store.record_version(
+                prompt=instruction,
+                state=version_state,
+                revision_plan=rev_plan.model_dump(mode="json"),
+                note=", ".join(rev_plan.actions_summary),
+            )
+            for shot in final_shots:
+                creative_store.ensure_candidate(shot)
+            creative_revision = creative_store.load().revision
         return {
             "schema": REVISION_SCHEMA,
-            "version_id": version_entry["version_id"],
-            "parent_version_id": version_entry["parent_version_id"],
+            "version_id": version_entry["version_id"] if version_entry else None,
+            "parent_version_id": version_entry["parent_version_id"] if version_entry else (prev_ver or {}).get("version_id"),
+            "target_shot_id": base_seq[target_idx].shot_id,
+            "base_version_id": base_version_id,
+            "dry_run": dry_run,
+            "creative_project_revision": creative_revision,
             "revision_plan": rev_plan.model_dump(mode="json"),
             "output_config": output_cfg,
             "selected_shot_ids": [s.shot_id for s in final_shots],
             "reused_shot_ids": inc_plan.reused_shot_ids,
             "dirty_shot_ids": inc_plan.dirty_shot_ids,
             "timeline_dirty": inc_plan.timeline_dirty,
-            "rework_outcome": "SURGICAL_LOCAL_APPLIED",
+            "rework_outcome": "DRY_RUN" if dry_run else "SURGICAL_LOCAL_APPLIED",
             "film_critic_verdict": fc_rep.verdict,
             "film_critic_mos9": fc_rep.mos9.mean_mos,
             "creative_brief": brief.model_dump(mode="json", by_alias=True),
@@ -597,6 +709,7 @@ def apply_semantic_revision(
         skill_registry=reg,
     )
     final_shots = ml_rework.revised_shots
+    _assert_changed_shots_unlocked(creative_store, prev_ver, final_shots)
 
     dag = IncrementalRenderDAG(prior_render_nodes)
     inc_plan = dag.diff(final_shots, output_config=output_cfg)
@@ -609,24 +722,34 @@ def apply_semantic_revision(
         "incremental_render_plan": inc_plan.model_dump(mode="json", by_alias=True),
         "film_critic": ml_rework.final_report.model_dump(mode="json", by_alias=True),
     }
-    version_entry = version_store.record_version(
-        prompt=instruction,
-        state=version_state,
-        revision_plan=rev_plan.model_dump(mode="json"),
-        note=", ".join(rev_plan.actions_summary),
-    )
+    version_entry = None
+    creative_revision = None
+    if not dry_run:
+        version_entry = version_store.record_version(
+            prompt=instruction,
+            state=version_state,
+            revision_plan=rev_plan.model_dump(mode="json"),
+            note=", ".join(rev_plan.actions_summary),
+        )
+        for shot in final_shots:
+            creative_store.ensure_candidate(shot)
+        creative_revision = creative_store.load().revision
 
     return {
         "schema": REVISION_SCHEMA,
-        "version_id": version_entry["version_id"],
-        "parent_version_id": version_entry["parent_version_id"],
+        "version_id": version_entry["version_id"] if version_entry else None,
+        "parent_version_id": version_entry["parent_version_id"] if version_entry else (prev_ver or {}).get("version_id"),
+        "target_shot_id": target_shot_id,
+        "base_version_id": base_version_id,
+        "dry_run": dry_run,
+        "creative_project_revision": creative_revision,
         "revision_plan": rev_plan.model_dump(mode="json"),
         "output_config": output_cfg,
         "selected_shot_ids": [s.shot_id for s in final_shots],
         "reused_shot_ids": inc_plan.reused_shot_ids,
         "dirty_shot_ids": inc_plan.dirty_shot_ids,
         "timeline_dirty": inc_plan.timeline_dirty,
-        "rework_outcome": rework["outcome"],
+        "rework_outcome": "DRY_RUN" if dry_run else rework["outcome"],
         "film_critic_verdict": ml_rework.final_report.verdict,
         "film_critic_mos9": ml_rework.final_report.mos9.mean_mos,
         "creative_brief": brief.model_dump(mode="json", by_alias=True),

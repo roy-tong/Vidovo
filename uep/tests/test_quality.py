@@ -71,3 +71,13 @@ def test_quality_validator_detects_black_frames(tmp_path):
 
     assert report["status"] == "FAIL"
     assert report["unexpected_black_frames"] == 5
+
+
+def test_fps_validation_allows_container_rounding_but_rejects_real_rate_mismatch():
+    from uep.quality import _fps_matches
+
+    expected = Fraction(19999000, 667299)
+    container_rounded = Fraction(890291, 29706)
+    assert _fps_matches(container_rounded, expected)
+    assert not _fps_matches(Fraction(30), expected)
+    assert not _fps_matches(Fraction(25), expected)

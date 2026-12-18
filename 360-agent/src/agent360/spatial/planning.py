@@ -48,8 +48,17 @@ class QualityConstraints(PlanningModel):
 
 
 class ShotIntent(PlanningModel):
+    intent_id: Optional[str] = None
+    event_id: Optional[str] = None
     target_subject: str
     narrative_intent: str = "highlight"
+    expression_goal: str = ""
+    required_phases: list[str] = Field(default_factory=list)
+    shot_scale_intent: Optional[str] = None
+    motion_purpose: str = ""
+    duration_range_ns: Optional[Tuple[int, int]] = None
+    style: dict = Field(default_factory=dict)
+    preference_refs: list[str] = Field(default_factory=list)
     camera_action: CameraAction
     aspect_ratio: Literal["16:9", "9:16"] = "16:9"
     framing_constraints: FramingConstraints = Field(default_factory=FramingConstraints)

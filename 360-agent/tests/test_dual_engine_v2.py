@@ -479,7 +479,7 @@ def test_unified_director_sequences_by_narrative_not_engine_and_deduplicates():
 # --- R6 Quality Gates, Bounded Repair & Incremental Render DAG ---
 
 
-def test_qa_gates_repair_loop_and_incremental_render_dag():
+def test_qa_gates_repair_loop_and_incremental_render_dag(tmp_path):
     # Build a planar shot with clipped subject & fast pan to trigger bounded repair
     bad_shot = CandidateShotV2(
         shot_id="pl_bad",
@@ -520,9 +520,13 @@ def test_qa_gates_repair_loop_and_incremental_render_dag():
 
     # Incremental Render DAG marks only modified shot dirty
     dag = IncrementalRenderDAG()
-    dag.mark_rendered(result.shot, "/tmp/pl_bad.mp4")
+    first_output = tmp_path / "pl_bad.mp4"
+    first_output.write_bytes(b"rendered pl_bad")
+    dag.mark_rendered(result.shot, str(first_output))
     second_shot = result.shot.model_copy(update={"shot_id": "pl_good"})
-    dag.mark_rendered(second_shot, "/tmp/pl_good.mp4")
+    second_output = tmp_path / "pl_good.mp4"
+    second_output.write_bytes(b"rendered pl_good")
+    dag.mark_rendered(second_shot, str(second_output))
     diff = dag.diff([edited, second_shot])
     assert diff.reused_shot_ids == ["pl_good"]
     assert diff.dirty_shot_ids == ["pl_bad"]

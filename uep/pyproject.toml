@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uep"
-version = "1.23.1"
+version = "1.24.0"
 description = "Universal Editing Protocol runtime"
 readme = "README.md"
 license = { text = "MIT" }

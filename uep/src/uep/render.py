@@ -47,7 +47,7 @@ def render_shot(
     if recipe.output_width % 2 or recipe.output_height % 2:
         raise ValueError("yuv420p output requires even width and height")
     time_base = TimeBase(num=recipe.frame_rate_den, den=recipe.frame_rate_num)
-    frame_count = time_base.ns_to_frame_exact(recipe.rendered_duration_ns)
+    frame_count = time_base.ns_to_frame_rounded(recipe.rendered_duration_ns)
     recipe_hash = recipe.content_sha256()
     sidecar_path = output_path.with_suffix(output_path.suffix + ".json")
 

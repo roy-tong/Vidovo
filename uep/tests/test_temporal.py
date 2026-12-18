@@ -67,3 +67,32 @@ def test_time_map_keeps_audio_optional():
     assert time_map.audio is None
     assert time_map.imu is None
     assert time_map.status == "UNCHECKED"
+
+
+def test_av_probed_rational_rate_uses_rounded_integer_ns_in_otio():
+    from uep.project import Representation
+    from uep.timeline import _rational_time
+
+    time_base = TimeBase(num=667299, den=19999000)
+    duration_ns = 5_972_624_681
+    assert time_base.frame_to_ns(179) == duration_ns
+    assert time_base.ns_to_frame_rounded(duration_ns) == 179
+    with pytest.raises(ValueError, match="not frame-aligned"):
+        time_base.ns_to_frame_exact(duration_ns)
+    with pytest.raises(ValueError, match="not frame-aligned"):
+        time_base.ns_to_frame_rounded(duration_ns + 5_000_000)
+
+    representation = Representation(
+        representation_id="representation_real_rate",
+        asset_id="asset_real_rate",
+        kind="rendered_shot",
+        uri="file:///tmp/real-rate.mp4",
+        sha256="0" * 64,
+        duration_ns=duration_ns,
+        width=1920,
+        height=1080,
+        frame_rate_num=19999000,
+        frame_rate_den=667299,
+    )
+    rational = _rational_time(duration_ns, representation)
+    assert rational.value == 179

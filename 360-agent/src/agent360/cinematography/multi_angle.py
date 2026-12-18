@@ -69,13 +69,16 @@ def plan_multi_expression_proposals(
     *,
     subject_velocity_yaw_deg_s: float = 0.0,
     secondary_direction_xyz: Optional[tuple[float, float, float]] = None,
+    environment_direction_xyz: Optional[tuple[float, float, float]] = None,
+    pov_direction_xyz: Optional[tuple[float, float, float]] = None,
+    reveal_direction_xyz: Optional[tuple[float, float, float]] = None,
     scene_profile: str = "default",
     aspect_ratio: str = "16:9",
     source_dimensions: tuple[int, int] = (5760, 2880),
     output_dimensions: tuple[int, int] = (1920, 1080),
     is_static_event: bool = False,
 ) -> list[CinematographyProposal]:
-    """CAM-001: Produce 3-5 genuinely differentiated cinematography expressions for one 360° event."""
+    """CAM-001: Produce 2-5 evidence-supported, differentiated expressions for one 360° event."""
     base_yaw, base_pitch = direction_to_yaw_pitch_deg(primary_direction_xyz)
     # Lead room offset in the direction the subject is moving (clamped to +/-12 deg)
     lead_sign = 1.0 if subject_velocity_yaw_deg_s > 2.0 else (-1.0 if subject_velocity_yaw_deg_s < -2.0 else 0.0)
@@ -89,7 +92,7 @@ def plan_multi_expression_proposals(
             "scale": "WS",
             "vp_type": "environmental_view",
             "motion": "static" if is_static_event else "pan_tilt",
-            "yaw": _normalize_yaw(base_yaw + 18.0 + lead_room * 0.5),
+            "yaw": _normalize_yaw(base_yaw + lead_room * 0.5),
             "pitch": max(-35.0, min(35.0, base_pitch + 4.0)),
             "hfov": 102.0,
             "lead": round(lead_room * 0.5, 2),
@@ -132,6 +135,29 @@ def plan_multi_expression_proposals(
         },
     ]
 
+    if environment_direction_xyz is not None:
+        env_yaw, env_pitch = direction_to_yaw_pitch_deg(environment_direction_xyz)
+        env_spec = next(item for item in specs if item["style"] == "environmental_expression")
+        env_spec["yaw"] = env_yaw
+        env_spec["pitch"] = max(-35.0, min(35.0, env_pitch))
+    if pov_direction_xyz is not None:
+        pov_yaw, pov_pitch = direction_to_yaw_pitch_deg(pov_direction_xyz)
+        pov_spec = next(item for item in specs if item["style"] == "immersive_pov_expression")
+        pov_spec["yaw"] = pov_yaw
+        pov_spec["pitch"] = max(-35.0, min(30.0, pov_pitch))
+    else:
+        specs = [item for item in specs if item["style"] != "immersive_pov_expression"]
+    if reveal_direction_xyz is not None:
+        reveal_yaw, reveal_pitch = direction_to_yaw_pitch_deg(reveal_direction_xyz)
+        reveal_spec = next(item for item in specs if item["style"] == "landscape_reveal_expression")
+        reveal_spec["yaw"] = reveal_yaw
+        reveal_spec["pitch"] = max(-20.0, min(40.0, reveal_pitch))
+    else:
+        specs = [item for item in specs if item["style"] != "landscape_reveal_expression"]
+    if is_static_event:
+        for spec in specs:
+            spec["motion"] = "static"
+
     if secondary_direction_xyz is not None:
         syaw, spitch = direction_to_yaw_pitch_deg(secondary_direction_xyz)
         specs.append(
@@ -141,7 +167,7 @@ def plan_multi_expression_proposals(
                 "angle": "back",
                 "scale": "MCU",
                 "vp_type": "reaction_view",
-                "motion": "attention_switch",
+                "motion": "static" if is_static_event else "attention_switch",
                 "yaw": _normalize_yaw(syaw),
                 "pitch": max(-35.0, min(35.0, spitch)),
                 "hfov": 60.0,

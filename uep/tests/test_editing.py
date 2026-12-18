@@ -1,4 +1,5 @@
 from fractions import Fraction
+from pathlib import Path
 
 import av
 
@@ -63,3 +64,21 @@ def test_target_duration_does_not_pad_or_repeat():
 
 def test_source_range_is_frame_aligned():
     assert aligned_source_range((250_000_000, 900_000_000), Fraction(4)) == (250_000_000, 1_000_000_000)
+
+
+def test_assemble_reel_supports_relative_output_path(tmp_path, monkeypatch):
+    source = tmp_path / "sphere.mp4"
+    create_synthetic_video(source, width=128, height=64, frame_rate=5, duration_ns=1_000_000_000)
+    plan = build_shot_plan(
+        {"candidate_id": "candidate_relative", "asset_id": "asset_001", "source_range_ns": [0, 400_000_000]},
+        _camera(),
+        Fraction(5),
+    )
+    shot = render_shot(source, _camera(), plan, tmp_path / "clip.mp4")
+    monkeypatch.chdir(tmp_path)
+
+    result = assemble_reel([shot], Path("relative-reel.mp4"))
+
+    assert result.output_path.is_absolute()
+    assert result.output_path.is_file()
+    assert result.shot_count == 1

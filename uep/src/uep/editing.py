@@ -208,6 +208,7 @@ def assemble_reel(
     selected, reason = select_shots_for_target(shots, target_duration_ns)
     if not selected:
         raise ValueError("no selected shots for highlight reel")
+    output_path = output_path.expanduser().resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     content_paths = [
         _shot_content_for_reel(shot, output_path.parent / "reel_segments", index)

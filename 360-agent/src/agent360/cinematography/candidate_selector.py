@@ -47,6 +47,33 @@ STYLE_INTENT_AFFINITY: dict[str, dict[str, float]] = {
 }
 
 
+def pareto_proposal_ids(ranked: Sequence[dict[str, Any]]) -> list[str]:
+    def metrics(item: dict[str, Any]) -> tuple[float, ...]:
+        scores = item["scores"]
+        return (
+            float(scores["framing"]),
+            float(scores["smoothness"]),
+            float(scores["visibility"] if scores["visibility"] is not None else 0.0),
+            float(scores["sampling_quality"]),
+            float(scores["style_alignment"]),
+        )
+
+    front: list[str] = []
+    for item in ranked:
+        values = metrics(item)
+        dominated = False
+        for other in ranked:
+            if other is item:
+                continue
+            other_values = metrics(other)
+            if all(a >= b for a, b in zip(other_values, values)) and any(a > b for a, b in zip(other_values, values)):
+                dominated = True
+                break
+        if not dominated:
+            front.append(str(item["proposal_id"]))
+    return front
+
+
 def evaluate_and_rank_proposals(
     proposals: Sequence[CinematographyProposal],
     start_ns: int,
@@ -59,6 +86,7 @@ def evaluate_and_rank_proposals(
     preferred_style: Optional[str] = None,
     preview_renderer: Optional[Callable[[CinematographyProposal, Any], Optional[str]]] = None,
     aesthetic_critic: Optional[Callable[[CinematographyProposal, Optional[str]], float]] = None,
+    min_follow_subject_visibility: float = 0.95,
 ) -> dict[str, Any]:
     """CAM-004: Build phase trajectories, optional low-res previews, and independently rank proposals."""
     affinity_map = STYLE_INTENT_AFFINITY.get(scene_profile, STYLE_INTENT_AFFINITY["default"])
@@ -92,6 +120,17 @@ def evaluate_and_rank_proposals(
         vis_term = vis if vis is not None else 0.70
         base_score = 0.28 * frm + 0.24 * smooth + 0.24 * vis_term + 0.12 * sampling + 0.12 * style_fit
         total_score = (0.65 * base_score + 0.35 * critic_aesthetic) if critic_aesthetic is not None else base_score
+        requires_follow_visibility = prop.expressive_style in ("action_expression", "immersive_pov_expression")
+        eligible = (
+            vis >= min_follow_subject_visibility
+            if requires_follow_visibility and vis is not None
+            else (False if requires_follow_visibility and subject_track else None)
+        )
+        rejection_reasons = (
+            [f"subject_visibility_below_{min_follow_subject_visibility:.2f}"]
+            if eligible is False
+            else []
+        )
 
         ranked.append(
             {
@@ -101,6 +140,8 @@ def evaluate_and_rank_proposals(
                 "angle_choice": prop.angle_choice,
                 "recommended_motion": prop.recommended_motion,
                 "composite_score": round(total_score, 4),
+                "eligible": eligible,
+                "rejection_reasons": rejection_reasons,
                 "scores": {
                     "framing": frm,
                     "smoothness": smooth,
@@ -116,13 +157,16 @@ def evaluate_and_rank_proposals(
         )
 
     ranked.sort(key=lambda item: item["composite_score"], reverse=True)
-    selected = ranked[0] if ranked else None
+    selected = next((item for item in ranked if item["eligible"] is not False), None)
+    pareto_ids = pareto_proposal_ids(ranked)
     return {
         "schema": "vidovo.proposal-ranking/1",
         "event_id": proposals[0].event_id if proposals else "",
         "scene_profile": scene_profile,
         "selected_proposal_id": selected["proposal_id"] if selected else None,
         "ranked_proposals": ranked,
+        "pareto_proposal_ids": pareto_ids,
+        "rejected_proposal_ids": [item["proposal_id"] for item in ranked if item["eligible"] is False],
         "boundary": (
             "Proposal ranking uses independent geometric framing/smoothness/visibility checks "
             "and optional critic feedback; human blind preference remains the final editorial bar."
