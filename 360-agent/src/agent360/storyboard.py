@@ -419,3 +419,96 @@ def plan_from_storyboard(
         "delivery_status": "PLANNED" if not material["material_gaps"] else ("PARTIAL" if candidates else "BLOCKED"),
         "director_plan": sequence_plan.model_dump(mode="json", by_alias=True) if sequence_plan else None,
     }
+
+
+def _file_sha256(path: Path) -> tuple[str, int]:
+    hasher = hashlib.sha256()
+    size = 0
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(65536)
+            if not chunk:
+                break
+            hasher.update(chunk)
+            size += len(chunk)
+    return f"sha256:{hasher.hexdigest()}", size
+
+
+def build_folovo_media_result(
+    *,
+    job_id: str,
+    storyboard_handoff_id: str,
+    take_exports: List[Dict[str, Any]],
+    base_dir: Optional[str | Path] = None,
+    host_verified: bool = False,
+    project_id: str = "",
+) -> Dict[str, Any]:
+    """Package rendered Vidovo Take/shot outputs with real file SHA-256 digests for Folovo.
+
+    Reads every local deliverable file to compute its canonical ``sha256:<64 hex>``
+    digest and fails closed if any referenced file is missing. Emits the exact
+    structure consumed by ``ovo_acceptance.handoff_pipeline.vidovo_to_folovo``.
+    """
+    clean_job = str(job_id or "").strip()
+    clean_sb = str(storyboard_handoff_id or "").strip()
+    if not clean_job:
+        raise ValueError("job_id is required")
+    if not clean_sb:
+        raise ValueError("storyboard_handoff_id is required")
+    if not take_exports:
+        raise ValueError("take_exports requires at least one rendered deliverable")
+
+    root = Path(base_dir).expanduser().resolve() if base_dir is not None else None
+    deliverables: List[Dict[str, Any]] = []
+    bindings: List[Dict[str, Any]] = []
+
+    for idx, item in enumerate(take_exports, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"take export {idx} must be a dict")
+        raw_path = str(item.get("path") or item.get("ref") or "").strip()
+        if not raw_path:
+            raise ValueError(f"take export {idx} requires path")
+        resolved = Path(raw_path).expanduser()
+        if not resolved.is_absolute() and root is not None:
+            resolved = (root / resolved).resolve()
+        if not resolved.is_file():
+            raise FileNotFoundError(f"take export {idx} file does not exist: {resolved}")
+
+        digest, size_bytes = _file_sha256(resolved)
+        asset_id = str(item.get("asset_id") or f"vid-asset-{idx:02d}").strip()
+        stored_path = raw_path if root is not None and not Path(raw_path).is_absolute() else str(resolved)
+        entry: Dict[str, Any] = {
+            "asset_id": asset_id,
+            "path": stored_path,
+            "kind": str(item.get("kind") or "video").strip().lower(),
+            "sha256": digest,
+            "size_bytes": size_bytes,
+        }
+        for opt in ("shot_id", "take_id", "revision", "mime"):
+            if item.get(opt) is not None and str(item.get(opt)).strip():
+                entry[opt] = str(item[opt]).strip()
+        deliverables.append(entry)
+
+        target_slide = str(item.get("slide_id") or item.get("target_slide") or "").strip()
+        if target_slide:
+            binding: Dict[str, Any] = {
+                "asset_id": asset_id,
+                "target_kind": "slide",
+                "target_id": target_slide,
+            }
+            if entry.get("shot_id"):
+                binding["shot_id"] = entry["shot_id"]
+            if item.get("claim_ids"):
+                binding["claim_ids"] = [str(c).strip() for c in item["claim_ids"] if str(c or "").strip()]
+            bindings.append(binding)
+
+    payload: Dict[str, Any] = {
+        "job_id": clean_job,
+        "project_id": str(project_id or clean_job).strip(),
+        "storyboard_handoff_id": clean_sb,
+        "host_verified": bool(host_verified),
+        "deliverables": deliverables,
+    }
+    if bindings:
+        payload["bindings"] = bindings
+    return payload

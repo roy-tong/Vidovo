@@ -115,3 +115,25 @@ def export_project_delivery(project: UEPProject, output_directory: Path) -> dict
             "receipt": receipt.model_dump(mode="json", by_alias=True),
         }
     return {"project": project, "proof": proof, "exports": exports}
+
+
+def reconcile_project_shots(project: UEPProject, shot_ids: Iterable[str]) -> None:
+    """Drop bindings/representations for replaced shots and rebuild the timeline."""
+    keep = set(shot_ids)
+    shot_map_path = project.path / "bindings" / "shot_media_map.json"
+    payload = json.loads(shot_map_path.read_text(encoding="utf-8"))
+    payload["shots"] = [shot for shot in payload.get("shots", []) if shot.get("shot_id") in keep]
+    shot_map_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    representations_path = project.path / "assets" / "representations.json"
+    payload = json.loads(representations_path.read_text(encoding="utf-8"))
+    payload["representations"] = [
+        rep
+        for rep in payload.get("representations", [])
+        if rep.get("kind") != "rendered_shot"
+        or str(rep.get("representation_id", "")).removeprefix("representation_") in keep
+    ]
+    representations_path.write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+    )
+    build_timeline(project)

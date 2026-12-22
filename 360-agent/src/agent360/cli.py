@@ -33,10 +33,13 @@ from agent360.ipd.cli import build_ipd_app
 from agent360.runtime import create_job_service, default_runtime_root
 from agent360.jobs import OutputTarget
 
-app = typer.Typer(help="AI Native Virtual Cinematography Agent", no_args_is_help=True)
-app.add_typer(build_ipd_app(), name="ipd")
+app = typer.Typer(
+    help="Vidovo — Open-Source 3D Spatial Cinematography Engine & Headless UEP NLE Compiler (CLI + MCP)",
+    no_args_is_help=True,
+)
+app.add_typer(build_ipd_app(), name="ipd", hidden=True)
 app.add_typer(highlight_app, name="highlight")
-app.add_typer(business_app, name="business")
+app.add_typer(business_app, name="business", hidden=True)
 app.add_typer(preferences_app, name="preferences")
 app.add_typer(keyframes_app, name="keyframes")
 
@@ -758,14 +761,22 @@ def ingest_command(
 @app.command("probe")
 def probe_command(source: Path = typer.Argument(..., exists=True)) -> None:
     suffix = source.suffix.lower()
-    if suffix == ".insv":
-        report = probe_insv_studio(source)
-    elif suffix == ".osv":
-        report = probe_openosv(source)
-    elif suffix == ".360":
-        report = probe_projection_media(source)
-    else:
-        report = probe_media(source)
+    try:
+        if suffix == ".insv":
+            report = probe_insv_studio(source)
+        elif suffix == ".osv":
+            report = probe_openosv(source)
+        elif suffix == ".360":
+            report = probe_projection_media(source)
+        else:
+            report = probe_media(source)
+    except Exception as exc:  # noqa: BLE001 - probe failure is a report, not a traceback
+        report = {
+            "schema": "uep.media-probe/1",
+            "source": str(source.resolve()),
+            "status": "UNSUPPORTED",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 

@@ -315,6 +315,8 @@ class WebAppRoutesMixin:
                 reviewed_document=HighlightDocument.model_validate(doc_data),
                 preferred_shots=preferred_shots,
                 multi_angle_catalog=catalog.get("events") if isinstance(catalog, dict) else None,
+                explicit_decisions=payload.get("decisions") if isinstance(payload.get("decisions"), dict) else None,
+                resequence=bool(payload.get("resequence", False)),
             )
         except ValueError as error:
             raise HttpError(400, str(error)) from error

@@ -422,31 +422,58 @@ def render_openosv_sphere_frames(
     executable = osvtool_executable()
     output_directory.mkdir(parents=True, exist_ok=True)
     output_pattern = output_directory / "%05d.png"
-    command = [
-        str(executable),
-        "render",
-        str(source_path.resolve()),
-        "--mode",
-        "equirect",
-        "--size",
-        output_size,
-        "--stab",
-        "off",
-        "--color",
-        "709",
-        "--device",
-        device,
-        "--out",
-        str(output_pattern),
-        "--range",
-        f"0-{frame_count - 1}",
-    ]
-    result = (
-        _run(command, timeout=1800, env=_openosv_environment(), cancelled=cancelled)
-        if cancelled is not None
-        else _run(command, timeout=1800, env=_openosv_environment())
-    )
     expected = [output_directory / f"{index:05d}.png" for index in range(frame_count)]
+    chunk_size = max(1, int(os.environ.get("VIDOVO_OSV_FRAME_CHUNK", "120")))
+    chunk_timeout = max(30, int(os.environ.get("VIDOVO_OSV_CHUNK_TIMEOUT", "600")))
+    stdout_parts: list[str] = []
+    stderr_parts: list[str] = []
+    for chunk_start in range(0, frame_count, chunk_size):
+        chunk_end = min(frame_count, chunk_start + chunk_size) - 1
+        chunk_expected = expected[chunk_start:chunk_end + 1]
+        command = [
+            str(executable),
+            "render",
+            str(source_path.resolve()),
+            "--mode",
+            "equirect",
+            "--size",
+            output_size,
+            "--stab",
+            "off",
+            "--color",
+            "709",
+            "--device",
+            device,
+            "--out",
+            str(output_pattern),
+            "--range",
+            f"{chunk_start}-{chunk_end}",
+        ]
+        last_error: Exception | None = None
+        for _attempt in range(2):
+            for path in chunk_expected:
+                path.unlink(missing_ok=True)
+            try:
+                result = (
+                    _run(command, timeout=chunk_timeout, env=_openosv_environment(), cancelled=cancelled)
+                    if cancelled is not None
+                    else _run(command, timeout=chunk_timeout, env=_openosv_environment())
+                )
+            except subprocess.TimeoutExpired as error:
+                last_error = error
+                continue
+            stdout_parts.append(result.stdout or "")
+            stderr_parts.append(result.stderr or "")
+            missing = [path.name for path in chunk_expected if not path.is_file()]
+            if not missing:
+                break
+            last_error = RuntimeError(
+                "osvtool missing expected frames: " + ", ".join(missing[:10])
+            )
+        else:
+            raise RuntimeError(
+                f"osvtool stalled or failed on frames {chunk_start}-{chunk_end}: {last_error}"
+            )
     created = sorted(output_directory.glob("*.png"))
     if created != expected:
         missing = [path.name for path in expected if not path.is_file()]
@@ -460,8 +487,8 @@ def render_openosv_sphere_frames(
         "operation": "equirect_frame_sequence",
         "frame_count": frame_count,
         "frames": [str(path) for path in expected],
-        "stdout": result.stdout,
-        "stderr": result.stderr,
+        "stdout": "".join(stdout_parts),
+        "stderr": "".join(stderr_parts),
     }
 
 

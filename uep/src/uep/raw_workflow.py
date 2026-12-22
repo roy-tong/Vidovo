@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from fractions import Fraction
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -16,6 +18,7 @@ import av
 import imageio_ffmpeg
 
 from uep.backends import (
+    _workspace_root,
     ProcessCancelledError,
     extract_openosv_imu,
     probe_insv_studio,
@@ -354,7 +357,29 @@ def process_raw_asset(
         )
     (output_directory / "probe.json").write_text(json.dumps(probe, indent=2) + "\n", encoding="utf-8")
 
-    sphere = output_directory / "sphere-1440.mp4"
+    proxy_path = None
+    proxy_uri = asset.companion_uris.get("proxy")
+    if proxy_uri:
+        candidate = _path_from_uri(proxy_uri).resolve()
+        if candidate.is_file():
+            try:
+                with av.open(str(candidate)) as proxy_container:
+                    if proxy_container.streams.video:
+                        proxy_video = proxy_container.streams.video[0]
+                        proxy_fps = Fraction(proxy_video.average_rate)
+                        proxy_frames = proxy_video.frames
+                        proxy_width = proxy_video.width
+                        proxy_height = proxy_video.height
+                        if (
+                            proxy_width == proxy_height * 2
+                            and proxy_frames > 0
+                            and proxy_frames == render_frame_count
+                            and abs(float(proxy_fps) - frame_rate) < 0.01
+                        ):
+                            proxy_path = candidate
+            except Exception:
+                proxy_path = None
+    sphere = proxy_path or output_directory / "sphere-1440.mp4"
     codec = default_video_codec()
     ffmpeg = ffmpeg_identity()
     descriptor = {
@@ -372,50 +397,79 @@ def process_raw_asset(
         **ffmpeg,
     }
     sphere_started = time.perf_counter_ns()
-    if not _source_sidecar_matches(sphere, descriptor):
-        temporary_sphere = sphere.with_name(f".{sphere.stem}.tmp{sphere.suffix}")
+    if proxy_path is None and not _source_sidecar_matches(sphere, descriptor):
+        cache_key = hashlib.sha256(
+            json.dumps(descriptor, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()[:32]
+        cache_env = os.environ.get("VIDOVO_CACHE_DIR")
+        cache_root = Path(cache_env) if cache_env else sphere.parent
+        cache_path = (cache_root / f"{cache_key}.mp4") if cache_env else sphere
+        cache_root.mkdir(parents=True, exist_ok=True)
         try:
-            if asset.brand == "insta360":
-                insv_kwargs = {
-                    "source_sha256": source_sha256,
-                    "backend_version": probe["backend_version"],
-                    "codec": codec,
-                }
-                if cancelled is not None:
-                    insv_kwargs["cancelled"] = cancelled
-                _render_insv_sphere(
-                    source,
-                    temporary_sphere,
-                    render_frame_count,
-                    frame_rate,
-                    **insv_kwargs,
-                )
+            if cache_env and cache_path.is_file():
+                try:
+                    descriptor["sphere_sha256"] = sha256_file(cache_path)
+                except OSError:
+                    descriptor["sphere_sha256"] = None
+                if descriptor["sphere_sha256"] is not None:
+                    if sphere.is_symlink() or sphere.exists():
+                        sphere.unlink()
+                    sphere.symlink_to(cache_path)
+                    _write_sphere_sidecar(sphere, descriptor, backend)
             else:
-                if cancelled is not None:
-                    _render_openosv_sphere(
-                        source,
-                        temporary_sphere,
-                        render_frame_count,
-                        frame_rate,
-                        codec,
-                        cancelled=cancelled,
+                temporary_cache = cache_path.with_name(f".{cache_path.stem}.tmp{cache_path.suffix}")
+                try:
+                    if asset.brand == "insta360":
+                        insv_kwargs = {
+                            "source_sha256": source_sha256,
+                            "backend_version": probe["backend_version"],
+                            "codec": codec,
+                        }
+                        if cancelled is not None:
+                            insv_kwargs["cancelled"] = cancelled
+                        _render_insv_sphere(
+                            source,
+                            temporary_cache,
+                            render_frame_count,
+                            frame_rate,
+                            **insv_kwargs,
+                        )
+                    else:
+                        if cancelled is not None:
+                            _render_openosv_sphere(
+                                source,
+                                temporary_cache,
+                                render_frame_count,
+                                frame_rate,
+                                codec,
+                                cancelled=cancelled,
+                            )
+                        else:
+                            _render_openosv_sphere(
+                                source,
+                                temporary_cache,
+                                render_frame_count,
+                                frame_rate,
+                                codec,
+                            )
+                    descriptor["sphere_sha256"] = sha256_file(temporary_cache)
+                    os.replace(temporary_cache, cache_path)
+                    _write_sphere_sidecar(cache_path, descriptor, backend)
+                    if cache_env:
+                        if sphere.is_symlink() or sphere.exists():
+                            sphere.unlink()
+                        sphere.symlink_to(cache_path)
+                    _write_sphere_sidecar(sphere, descriptor, backend)
+                finally:
+                    temporary_cache.unlink(missing_ok=True)
+                    temporary_cache.with_suffix(temporary_cache.suffix + ".json").unlink(
+                        missing_ok=True
                     )
-                else:
-                    _render_openosv_sphere(
-                        source,
-                        temporary_sphere,
-                        render_frame_count,
-                        frame_rate,
-                        codec,
-                    )
-            descriptor["sphere_sha256"] = sha256_file(temporary_sphere)
-            os.replace(temporary_sphere, sphere)
-            _write_sphere_sidecar(sphere, descriptor, backend)
-        finally:
-            temporary_sphere.unlink(missing_ok=True)
-            temporary_sphere.with_suffix(temporary_sphere.suffix + ".json").unlink(
-                missing_ok=True
-            )
+        except Exception:
+            # A cache failure must not poison the next job or leave a partial workspace.
+            if sphere.is_symlink() and not sphere.exists():
+                sphere.unlink()
+            raise
     sphere_ns = time.perf_counter_ns() - sphere_started
 
     if asset.brand == "insta360":
@@ -458,6 +512,7 @@ def process_raw_asset(
         "brand": asset.brand,
         "backend": backend,
         "source": str(source),
+        "analysis_source": "companion_proxy" if proxy_path is not None else backend,
         "source_sha256": source_sha256,
         "source_unchanged": sha256_file(source) == source_sha256,
         "sphere": str(sphere),

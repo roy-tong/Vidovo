@@ -417,8 +417,14 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
         workspace_asset = workspace / asset.asset_id
         if asset.brand in ("dji", "insta360"):
             raw_receipt = process_raw_asset(
-                asset, workspace_asset, frame_count=None, render_diagnostic=False
+                asset,
+                workspace_asset,
+                frame_count=None,
+                render_diagnostic=False,
+                cancelled=cancelled,
             )
+            if cancelled():
+                return {"status": "PARTIAL", "artifacts": artifacts, "receipt_refs": receipts}
             receipts.append(str(workspace_asset / "workflow-receipt.json"))
             spherical = Path(raw_receipt["sphere"])
         else:
@@ -427,6 +433,14 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
                 "source_sha256": sha256_file(spherical),
                 "sphere": str(spherical),
             }
+        raw_source_path = Path(raw_receipt["source"]) if raw_receipt.get("source") else None
+        raw_source_uri = (
+            raw_source_path.resolve().as_uri()
+            if raw_source_path is not None
+            and raw_source_path.is_file()
+            and raw_source_path.suffix.lower() in (".osv", ".insv")
+            else None
+        )
         checked_report("DISCOVER", 0.4)
         analysis = analyze_spherical_asset(
             spherical,
@@ -452,6 +466,7 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
             tracking_report=tracking,
             graph_id=f"graph_{asset.asset_id}",
             source_uri=spherical.resolve().as_uri(),
+            raw_source_uri=raw_source_uri,
         )
         if job.mode == "discovery":
             project = UEPProject.create(
@@ -499,6 +514,54 @@ def execute_edit_job(job: JobManifest, workspace: Path, cancelled, report) -> di
                 "viewport_evidence",
                 evidence.model_dump(mode="json", by_alias=True),
             )
+            # Also persist highlight_plan & multi_angle_options so discovery-only jobs immediately
+            # support multi-angle previewing and selective rendering without /highlight 404.
+            try:
+                from agent360.edit_pipeline_highlight import _build_highlight_document, _highlight_plan_artifact
+                from agent360.intent import parse_edit_intent
+                from agent360.multi_angle_runtime import build_multi_angle_options_for_event
+
+                disc_intent = parse_edit_intent(job.task or "", job.preferences or {}, job.output)
+                hl_doc = _build_highlight_document(graph=graph, pool=pool, intent=disc_intent)
+                hl_ref = _highlight_plan_artifact(
+                    graph=graph,
+                    pool=pool,
+                    intent=disc_intent,
+                    workspace_asset=workspace_asset,
+                    key=asset.asset_id,
+                    project=project,
+                    document=hl_doc,
+                )
+                artifacts.append(hl_ref)
+                events_opts: dict[str, list[dict]] = {}
+                for ev in hl_doc.events:
+                    ev_shots = [s for s in hl_doc.shots if s.event_id == ev.event_id]
+                    base_yaw = float(ev_shots[0].viewpoint.yaw_deg) if ev_shots else 0.0
+                    base_pitch = float(ev_shots[0].viewpoint.pitch_deg) if ev_shots else 0.0
+                    events_opts[ev.event_id] = build_multi_angle_options_for_event(
+                        event_id=ev.event_id,
+                        source_range_ns=ev.source_range_ns,
+                        base_yaw_deg=base_yaw,
+                        base_pitch_deg=base_pitch,
+                        existing_shots=ev_shots,
+                    )
+                catalog_path = workspace_asset / "multi_angle_options.json"
+                catalog_path.write_text(
+                    json.dumps(
+                        {
+                            "asset_id": hl_doc.asset_id,
+                            "spherical_source": str(spherical.resolve()),
+                            "aspect_ratio": job.output.aspect_ratio or "9:16",
+                            "events": events_opts,
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
             artifacts.extend(
                 [
                     ArtifactRef(

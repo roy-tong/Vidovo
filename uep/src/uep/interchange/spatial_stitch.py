@@ -22,11 +22,81 @@ from uep.backends import (
     insv_studio_executable,
     osvtool_executable,
     render_insv_sphere_frame,
+    render_openosv_sphere,
     render_openosv_sphere_frames,
 )
 from uep.encoding import default_video_codec, video_encoder_arguments
 
 RAW_SPHERICAL_SUFFIXES = {".insv", ".osv"}
+
+
+def render_raw_sphere_window(
+    source_path: Path,
+    output_path: Path,
+    *,
+    start_ns: int,
+    end_ns: int,
+    frame_rate,
+    sphere_width: int = 5760,
+    work_dir: Path | None = None,
+    source_frame_count: int | None = None,
+) -> tuple[Path, int]:
+    """Render a high-resolution equirectangular window from an `.insv`/`.osv` source.
+
+    Returns ``(rendered_mp4_path, window_start_ns)``. The MP4 begins at
+    ``window_start_ns`` so a caller can render absolute camera times by seeking
+    at ``media_time_ns - window_start_ns``.
+    """
+    import math
+
+    source_path = Path(source_path).resolve()
+    output_path = Path(output_path).resolve()
+    if end_ns <= start_ns:
+        raise ValueError("sphere render window must be positive")
+    fps = max(1e-9, float(frame_rate.numerator) / float(frame_rate.denominator))
+    if sphere_width < 2 or sphere_width % 2:
+        raise ValueError("sphere width must be a positive even number")
+    sphere_height = sphere_width // 2
+    suffix = source_path.suffix.lower()
+
+    if suffix == ".osv":
+        osvtool_executable()
+        start_frame = max(0, math.floor(start_ns * fps / 1_000_000_000))
+        end_frame = max(start_frame, math.ceil(end_ns * fps / 1_000_000_000) - 1)
+        if source_frame_count is not None:
+            if source_frame_count <= 0:
+                raise ValueError("source frame count must be positive")
+            end_frame = min(end_frame, source_frame_count - 1)
+        render_openosv_sphere(
+            source_path,
+            output_path,
+            f"{sphere_width}x{sphere_height}",
+            f"{start_frame}-{end_frame}",
+            "auto",
+        )
+        return output_path, round(start_frame / fps * 1_000_000_000)
+
+    if suffix == ".insv":
+        insv_studio_executable()
+        work_dir = Path(work_dir or output_path.parent)
+        stitched, _backend, window_start_ns = stitch_raw_spherical_to_equirect(
+            source_path,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            handle_before_ns=0,
+            handle_after_ns=0,
+            fps_num=frame_rate.numerator,
+            fps_den=frame_rate.denominator,
+            work_dir=work_dir,
+            index=0,
+            sphere_width=sphere_width,
+        )
+        if stitched.resolve() != output_path:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(stitched), str(output_path))
+        return output_path, window_start_ns
+
+    raise BackendUnavailable(f"unsupported raw spherical suffix: {suffix}")
 
 
 def stitch_raw_spherical_to_equirect(

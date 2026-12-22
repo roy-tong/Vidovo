@@ -57,6 +57,8 @@ class ShotPixelVerificationReport(BaseModel):
     underexposed_ratio: float = Field(ge=0.0, le=1.0)
     sharpness_var: float = Field(ge=0.0)
     edge_stretch_ratio: float = Field(ge=0.0)
+    max_horizon_tilt_deg: float = Field(default=0.0, ge=0.0)
+    horizon_tilt_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     nadir_intrusion_detected: bool = False
     technical_hard_error: bool = False
     #: Union of measured defects and proxy risks, kept for rework routing.
@@ -140,8 +142,14 @@ def verify_rendered_mp4_pixels(
     under_list: list[float] = []
     sharp_list: list[float] = []
     stretch_ratios: list[float] = []
+    horizon_tilts: list[tuple[float, float]] = []
+
+    from uep.horizon import estimate_image_horizon_tilt_deg
 
     for rgb in frames:
+        hz = estimate_image_horizon_tilt_deg(rgb)
+        if hz.get("status") != "UNCHECKED":
+            horizon_tilts.append((float(hz.get("abs_tilt_deg", 0.0)), float(hz.get("confidence", 0.0))))
         arr = rgb.astype(np.float32)
         luma = (0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]) * (100.0 / 255.0)
         m_ire = float(np.mean(luma))
@@ -182,6 +190,9 @@ def verify_rendered_mp4_pixels(
     under_r = round(sum(under_list) / n, 4)
     sharp = round(sum(sharp_list) / n, 3)
     stretch = round(sum(stretch_ratios) / n, 3)
+    confident_tilts = [(t, c) for t, c in horizon_tilts if c >= 0.45]
+    max_tilt_deg = round(max((t for t, _ in confident_tilts), default=0.0), 2)
+    max_tilt_conf = round(max((c for _, c in confident_tilts), default=0.0), 4)
 
     flags: list[str] = []
     hard_err = False
@@ -200,6 +211,11 @@ def verify_rendered_mp4_pixels(
         and isinstance(candidate.framing_recipe, ViewpointRecipe)
         and candidate.framing_recipe.projection_mode == "stereographic"
     )
+    if not is_creative and max_tilt_conf >= 0.55 and max_tilt_deg >= 15.0:
+        flags.append("severe_horizon_tilt")
+        hard_err = True
+    elif not is_creative and max_tilt_conf >= 0.45 and max_tilt_deg >= 8.0:
+        flags.append("horizon_tilt_warning")
     has_human = candidate is not None and (
         bool(candidate.subject_ids) or any(c in candidate.categories for c in ("emotion", "interaction", "dialogue"))
     )
@@ -244,6 +260,8 @@ def verify_rendered_mp4_pixels(
         underexposed_ratio=under_r,
         sharpness_var=sharp,
         edge_stretch_ratio=stretch,
+        max_horizon_tilt_deg=max_tilt_deg,
+        horizon_tilt_confidence=max_tilt_conf,
         nadir_intrusion_detected=nadir_intrusion,
         technical_hard_error=hard_err,
         detected_risk_flags=flags,

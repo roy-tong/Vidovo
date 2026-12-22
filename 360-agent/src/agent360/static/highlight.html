@@ -314,7 +314,11 @@ function renderMultiAngleSection(eventId, shots) {
       card.appendChild(body);
       card.onclick = () => {
         state.preferredShots[eventId] = opt.shot_id;
-        render(state.document);
+        // Preserve playhead & playing state by toggling CSS classes in place instead of recreating videos.
+        for (const sibling of strip.querySelectorAll(".angle-card")) {
+          sibling.classList.toggle("chosen", sibling.getAttribute("data-shot-id") === opt.shot_id);
+        }
+        refreshSummary();
       };
       strip.appendChild(card);
     }
@@ -410,29 +414,34 @@ function highlightCard(highlight) {
   const card = el("section", { class: "event", id: "event-" + highlight.event_id });
   const header = el("header");
   const left = el("div");
-  left.appendChild(el("h3", {}, highlight.highlight_id + " · " + (event.description || event.event_id)));
+  const rangeText = event.source_range_ns
+    ? seconds(event.source_range_ns[0]) + "–" + seconds(event.source_range_ns[1])
+    : "";
+  left.appendChild(el("h3", {}, (event.description || "精彩瞬间") + (rangeText ? " · " + rangeText : "")));
   header.appendChild(left);
   const right = el("div");
   right.className = "chips";
   const selection = decisionFor(highlight.highlight_id);
   right.appendChild(badge(selection));
-  if (highlight.event_value) right.appendChild(el("span", { class: "badge score" }, "value " + Number(highlight.event_value.score || 0).toFixed(2) + " · " + (highlight.event_value.grade || "")));
-  right.appendChild(el("span", { class: "badge warn" }, event.event_id || "event"));
   header.appendChild(right);
   card.appendChild(header);
 
+  const techDetails = el("details", { style: "margin-top:6px" });
+  techDetails.appendChild(el("summary", { class: "muted", style: "cursor:pointer;font-size:12px" }, "查看工程明细（ID / 评分 / 置信度）"));
   const meta = [
-    event.source_range_ns ? "range " + seconds(event.source_range_ns[0]) + "–" + seconds(event.source_range_ns[1]) : "",
+    "highlight=" + highlight.highlight_id,
+    "event=" + (event.event_id || ""),
+    highlight.event_value ? "value=" + Number(highlight.event_value.score || 0).toFixed(2) + "(" + (highlight.event_value.grade || "") + ")" : "",
     event.scene_profile ? "scene=" + event.scene_profile : "",
     event.renderability ? "renderability=" + event.renderability : "",
+    event.confidence !== undefined ? "confidence=" + Number(event.confidence).toFixed(2) : "",
     (event.subjects || []).map(subject => subject.label || subject.subject_id || subject.object_id).join(", "),
   ].filter(Boolean).join(" · ");
-  card.appendChild(el("p", { class: "muted" }, meta));
-
+  techDetails.appendChild(el("p", { class: "muted", style: "font-size:12px;margin:6px 0" }, meta));
   const chips = el("div", { class: "chips" });
   for (const category of event.categories || []) chips.appendChild(el("span", { class: "chip" }, category));
-  if (event.confidence !== undefined) chips.appendChild(el("span", { class: "chip" }, "confidence " + Number(event.confidence).toFixed(2)));
-  card.appendChild(chips);
+  techDetails.appendChild(chips);
+  card.appendChild(techDetails);
 
   if (event.source_range_ns) {
     const rangeRow = el("div", { class: "row" });
@@ -451,12 +460,14 @@ function highlightCard(highlight) {
     rangeRow.append(start, end, applyRange, exclude);
     const matchedPreview = previewArtifactForEvent(event);
     if (matchedPreview) {
+      // Independent shot clips start at t=0 of the trimmed clip; avoid seeking past clip duration with raw source time.
+      const seekSec = matchedPreview.is_reel ? 0 : 0;
       const preview = el("a", {
         class: "chip",
-        href: matchedPreview.url + "#t=" + (event.source_range_ns[0] / 1e9).toFixed(2),
+        href: matchedPreview.url + "#t=" + seekSec.toFixed(2),
         target: "_blank",
         rel: "noopener",
-      }, "Open preview (" + matchedPreview.artifact_id + ") @ " + seconds(event.source_range_ns[0]));
+      }, "Open preview (" + matchedPreview.artifact_id + ")");
       rangeRow.appendChild(preview);
     }
     card.appendChild(rangeRow);

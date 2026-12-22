@@ -13,13 +13,24 @@ from agent360.review import apply_shot_decisions, modify_shot_candidate, plans_t
 from agent360.review_report import write_shot_plan_review
 from agent360.spatial.critic import evaluate_render_perceptual_qa
 from agent360.spatial.graph import SpatialGraph
-from agent360.spatial.planning import ShotCandidatePlan, compile_camera_trajectory, generate_viewpoint_candidates
+from agent360.spatial.cinematography import assess_sampling
+from agent360.spatial.planning import (
+    ShotCandidatePlan,
+    compile_camera_trajectory,
+    evaluate_subject_completeness,
+    generate_viewpoint_candidates,
+)
 from agent360.spatial.render import build_render_recipe_for_plan
-from uep.horizon import apply_horizon_leveling
+from uep.horizon import apply_horizon_leveling, apply_spherical_visual_horizon_leveling
+from uep.interchange.spatial_stitch import render_raw_sphere_window
 from uep.spatial import roll_virtual_camera
 from uep.media import EquirectangularSphericalStream
 from uep.project import RenderRecipe, UEPProject, sha256_file
-from uep.project_delivery import export_project_delivery, register_project_shots
+from uep.project_delivery import (
+    export_project_delivery,
+    reconcile_project_shots,
+    register_project_shots,
+)
 from uep.projection import ProjectionDescriptorV2
 from uep.quality import validate_mp4_output
 from uep.stream_render import render_stream_shot, validate_stream_render
@@ -527,14 +538,20 @@ def _persist_render_checkpoint(
             "review_id": shot.get("review_id"),
             "render_status": shot["render_status"],
             "error": shot.get("error"),
-            "output": shot.get("output"),
-            "sha256": shot.get("sha256"),
+            "output": shot.get("output") if shot["render_status"] == "RENDERED" else None,
+            "sha256": shot.get("sha256") if shot["render_status"] == "RENDERED" else None,
+            "discarded_output": shot.get("discarded_output"),
+            "discarded_sha256": shot.get("discarded_sha256"),
         }
         for shot in shots
     ]
     project.save_extension(NAMESPACE, "shot_plans", payload)
+    if full_qa and successful:
+        reconcile_project_shots(project, [shot["shot_id"] for shot in successful])
     proof = validated_proof or (
-        validate_project(project, measured_shots=shots) if full_qa else _shot_checkpoint_proof(project, shots)
+        validate_project(project, measured_shots=shots)
+        if full_qa and successful
+        else _shot_checkpoint_proof(project, shots)
     )
     proof = _overlay_shot_perceptual_qa(proof, shots)
     required_gates = ("schema_integrity", "structural_roundtrip", "technical_qa", "visual_parity")
@@ -627,9 +644,9 @@ def render_selected_project_shots(
     status = "PARTIAL"
     proof = {}
     receipt_path = str(project.path / "receipts" / "spatial_render_delivery.json")
+    analysis_hashes: dict[str, str] = {}
+    raw_hashes: dict[str, str] = {}
     with ExitStack() as stack:
-        streams = {}
-        source_hashes = {}
         for candidate in selected:
             plan = candidate.plan
             shot = {
@@ -653,15 +670,49 @@ def render_selected_project_shots(
                     raise ValueError("spatial graph has no spherical source URI")
                 source = _path_from_uri(graph.source_uri)
                 shot["spherical_source"] = str(source.resolve())
-                if plan.graph_id not in streams:
-                    streams[plan.graph_id] = stack.enter_context(EquirectangularSphericalStream(source))
-                    source_hashes[plan.graph_id] = sha256_file(source)
-                stream = streams[plan.graph_id]
+                analysis_stream = stack.enter_context(EquirectangularSphericalStream(source))
+                if plan.graph_id not in analysis_hashes:
+                    analysis_hashes[plan.graph_id] = sha256_file(source)
+                source_hash = analysis_hashes[plan.graph_id]
                 camera = compile_camera_trajectory(plan, graph)
                 asset_imu = (horizon_samples_by_asset or {}).get(plan.asset_id)
                 if asset_imu and plan.framing_constraints.horizon == "stable":
-                    camera, horizon_receipt = apply_horizon_leveling(camera, asset_imu)
+                    leveled_camera, horizon_receipt = apply_horizon_leveling(camera, asset_imu)
+                    leveled_completeness = evaluate_subject_completeness(
+                        leveled_camera, plan, graph
+                    )
+                    if leveled_completeness["status"] == "PASS":
+                        camera = leveled_camera
+                        horizon_receipt["subject_completeness"] = leveled_completeness
+                    else:
+                        horizon_receipt["applied"] = False
+                        horizon_receipt["rejected_reason"] = (
+                            "horizon leveling would push the tracked subject out of frame: "
+                            + "; ".join(leveled_completeness.get("issues") or [])
+                        )
                     shot["horizon_leveling"] = horizon_receipt
+                elif plan.framing_constraints.horizon == "stable":
+                    # When IMU is absent (e.g. stitched 360 MP4), fall back to global 360-sphere visual
+                    # sky/ground dipole leveling on full-resolution streams (>= 320px wide).
+                    try:
+                        mid_ns = (plan.source_range_ns[0] + plan.source_range_ns[1]) // 2
+                        mid_frame = analysis_stream.read_frame(mid_ns)
+                        if mid_frame is not None and mid_frame.rgb.shape[1] >= 320:
+                            leveled_camera, horizon_receipt = apply_spherical_visual_horizon_leveling(
+                                camera, mid_frame.rgb
+                            )
+                            if horizon_receipt.get("applied") and float(horizon_receipt.get("tilt_deg", 0.0)) <= 78.0:
+                                leveled_completeness = evaluate_subject_completeness(
+                                    leveled_camera, plan, graph
+                                )
+                                if leveled_completeness["status"] == "PASS":
+                                    camera = leveled_camera
+                                    horizon_receipt["subject_completeness"] = leveled_completeness
+                                else:
+                                    horizon_receipt["applied"] = False
+                            shot["horizon_leveling"] = horizon_receipt
+                    except Exception:
+                        pass
                 if plan.camera_roll_deg:
                     camera = roll_virtual_camera(camera, plan.camera_roll_deg)
                     shot["camera_roll_deg"] = plan.camera_roll_deg
@@ -670,9 +721,9 @@ def render_selected_project_shots(
                     plan,
                     camera,
                     source,
-                    source_hashes[plan.graph_id],
-                    stream.duration_ns,
-                    stream.frame_rate,
+                    source_hash,
+                    analysis_stream.duration_ns,
+                    analysis_stream.frame_rate,
                 )
                 shot["camera"] = camera.model_dump(mode="json", by_alias=True)
                 shot["recipe"] = recipe.model_dump(mode="json", by_alias=True)
@@ -684,6 +735,94 @@ def render_selected_project_shots(
                     f"{output.stem}.{recipe.content_sha256()[:12]}.tmp{output.suffix}"
                 )
                 temporary_sidecar = temporary_output.with_suffix(temporary_output.suffix + ".json")
+                stream = analysis_stream
+                render_offset_ns = 0
+                render_source_sha256 = source_hash
+                raw_source = _path_from_uri(graph.raw_source_uri) if graph.raw_source_uri else None
+                render_width = int(os.environ.get("VIDOVO_RENDER_SPHERE_WIDTH", "5760"))
+                if (
+                    raw_source is not None
+                    and raw_source.suffix.lower() in (".osv", ".insv")
+                    and render_width > analysis_stream.width
+                ):
+                    rendered_start_ns, rendered_end_ns = recipe.rendered_range_ns
+                    if plan.graph_id not in raw_hashes:
+                        raw_hashes[plan.graph_id] = sha256_file(raw_source)
+                    raw_hash = raw_hashes[plan.graph_id]
+                    cache_env = os.environ.get("VIDOVO_CACHE_DIR")
+                    render_dir = (
+                        Path(cache_env) / "render_sources"
+                        if cache_env
+                        else project.path / "spatial" / "render_sources"
+                    )
+                    render_path = render_dir / (
+                        f"{raw_hash[:16]}_{rendered_start_ns}_{rendered_end_ns}_{render_width}.mp4"
+                    )
+                    render_meta_path = render_path.with_suffix(render_path.suffix + ".json")
+                    if render_path.is_file() and render_meta_path.is_file():
+                        render_offset_ns = int(
+                            json.loads(render_meta_path.read_text(encoding="utf-8"))[
+                                "source_time_offset_ns"
+                            ]
+                        )
+                    else:
+                        render_dir.mkdir(parents=True, exist_ok=True)
+                        temporary_render = render_path.with_name(
+                            f".{render_path.stem}.tmp{render_path.suffix}"
+                        )
+                        try:
+                            rendered_path, render_offset_ns = render_raw_sphere_window(
+                                raw_source,
+                                temporary_render,
+                                start_ns=rendered_start_ns,
+                                end_ns=rendered_end_ns,
+                                frame_rate=analysis_stream.frame_rate,
+                                sphere_width=render_width,
+                                work_dir=render_dir,
+                                source_frame_count=round(
+                                    analysis_stream.duration_ns
+                                    * float(analysis_stream.frame_rate)
+                                    / 1_000_000_000
+                                ),
+                            )
+                            os.replace(rendered_path, render_path)
+                        finally:
+                            temporary_render.unlink(missing_ok=True)
+                        render_meta_path.write_text(
+                            json.dumps(
+                                {
+                                    "source_uri": raw_source.as_uri(),
+                                    "source_time_offset_ns": render_offset_ns,
+                                    "source_range_ns": [rendered_start_ns, rendered_end_ns],
+                                    "sphere_width": render_width,
+                                    "sphere_height": render_width // 2,
+                                },
+                                indent=2,
+                            )
+                            + "\n",
+                            encoding="utf-8",
+                        )
+                    stream = stack.enter_context(EquirectangularSphericalStream(render_path))
+                    render_source_sha256 = sha256_file(render_path)
+                    shot["render_source"] = {
+                        "source": str(raw_source),
+                        "path": str(render_path),
+                        "source_time_offset_ns": render_offset_ns,
+                        "width": render_width,
+                        "height": render_width // 2,
+                        "sha256": render_source_sha256,
+                    }
+                    plan = plan.model_copy(
+                        update={
+                            "source_dimensions": (render_width, render_width // 2),
+                            "sampling_qa": assess_sampling(
+                                camera,
+                                (render_width, render_width // 2),
+                                plan.aspect_ratio,
+                            ),
+                        }
+                    )
+                    shot["plan"] = plan.model_dump(mode="json", by_alias=True)
                 reusable = (
                     _reusable_shot(reuse_from_project, plan, recipe)
                     if reuse_from_project is not None and plan.shot_id not in repair_shot_ids
@@ -705,7 +844,17 @@ def render_selected_project_shots(
                         output_sidecar = output.with_suffix(output.suffix + ".json")
                         if output_sidecar.exists():
                             shutil.copy2(output_sidecar, temporary_sidecar)
-                    result = render_stream_shot(stream, camera, recipe, temporary_output)
+                    if render_offset_ns or render_source_sha256 != recipe.asset_sha256:
+                        result = render_stream_shot(
+                            stream,
+                            camera,
+                            recipe,
+                            temporary_output,
+                            source_time_offset_ns=render_offset_ns,
+                            source_sha256=render_source_sha256,
+                        )
+                    else:
+                        result = render_stream_shot(stream, camera, recipe, temporary_output)
                     shot["sha256"] = result.sha256
                     shot["frame_count"] = result.frame_count
                     shot["cached"] = result.cached
@@ -727,7 +876,16 @@ def render_selected_project_shots(
                     technical = {"status": "FAIL", "reasons": [str(error)]}
                 technical["gate"] = "technical_qa"
                 try:
-                    visual = validate_stream_render(stream, camera, recipe, temporary_output)
+                    if render_offset_ns:
+                        visual = validate_stream_render(
+                            stream,
+                            camera,
+                            recipe,
+                            temporary_output,
+                            source_time_offset_ns=render_offset_ns,
+                        )
+                    else:
+                        visual = validate_stream_render(stream, camera, recipe, temporary_output)
                 except Exception as error:
                     visual = {"gate": "visual_parity", "status": "FAIL", "error": str(error)}
                 try:
@@ -769,6 +927,10 @@ def render_selected_project_shots(
                 shot["render_status"] = "FAILED"
                 shot["status"] = "FAILED"
                 shot["error"] = str(error)
+                if shot.get("output") is not None:
+                    shot["discarded_output"] = shot["output"]
+                if shot.get("sha256") is not None:
+                    shot["discarded_sha256"] = shot["sha256"]
                 if "quality" not in shot:
                     shot["quality"] = _failed_quality(str(error))
             finally:

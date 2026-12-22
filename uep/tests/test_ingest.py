@@ -29,3 +29,21 @@ def test_missing_osv_proxy_is_explicit_not_a_decode_failure(tmp_path):
     assert asset.status == "UNCHECKED"
     assert "proxy" in asset.missing_companions
     assert asset.source_uris[0].endswith("CAM_0002.OSV")
+
+
+def test_registry_inventory_records_photos_and_unpaired_proxies(tmp_path):
+    from uep.ingest import write_asset_registry
+
+    (tmp_path / "CAM_0002.OSV").write_bytes(b"osv")
+    (tmp_path / "CAM_0002.LRF").write_bytes(b"lrf")
+    (tmp_path / "CAM_0003.LRF").write_bytes(b"orphan-proxy")
+    (tmp_path / "photo.JPG").write_bytes(b"jpg")
+
+    registry = write_asset_registry(tmp_path)
+
+    import json
+
+    payload = json.loads(registry.read_text(encoding="utf-8"))
+    assert payload["inventory"]["photo_count"] == 1
+    assert payload["inventory"]["unpaired_proxy_count"] == 1
+    assert payload["inventory"]["unpaired_proxies"][0]["path"].endswith("CAM_0003.LRF")

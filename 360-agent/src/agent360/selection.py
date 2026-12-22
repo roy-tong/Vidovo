@@ -103,6 +103,20 @@ def _graph_observations(candidate: dict, graph) -> tuple[int, float]:
     return overlapping, coverage_ratio
 
 
+def _max_subject_radius(candidate: dict, graph) -> float:
+    start_ns, end_ns = candidate["source_range_ns"]
+    return max(
+        (
+            observation.angular_radius_rad
+            for obj in graph.objects
+            for track in obj.tracks
+            for observation in track.observations
+            if start_ns <= observation.media_time_ns < end_ns
+        ),
+        default=0.0,
+    )
+
+
 def editorial_range_for_budget(candidate: dict, target_duration_ns: int | None) -> tuple[int, int] | None:
     start, end = candidate["source_range_ns"]
     editorial = candidate.get("editorial")
@@ -128,6 +142,7 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
             "source_duration_ns": _duration_ns(candidate),
             "graph_observation_count": observation_count,
             "graph_observation_coverage_ratio": coverage_ratio,
+            "max_subject_radius_rad": _max_subject_radius(candidate, graph),
         }
 
     def rank(candidate):
@@ -138,6 +153,8 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
         return (
             -int(bool(editorial and editorial["matches_requested_event"])),
             -(editorial["event_value"] if editorial else -1.0),
+            -float(candidate.get("vlm_score", 0.0)),
+            -candidate_metrics["max_subject_radius_rad"],
             -float(candidate.get("signal_strength", 0)),
             -candidate_metrics["graph_observation_count"],
             duration_key,
@@ -281,6 +298,24 @@ def select_highlights(pool: dict, intent: EditingIntent, graph) -> dict:
         candidate["candidate_id"] for candidate in highlights if candidate.get("requires_downstream_trim")
     ]
     target_duration_ns = intent.target_duration_ns
+    if (
+        len(highlights) == 1
+        and intent.target_duration_ns is not None
+        and intent.max_shots > 1
+    ):
+        only = highlights[0]
+        current_start, current_end = only["source_range_ns"]
+        source_duration_ns = int(selected_pool.get("source_duration_ns") or 0)
+        target_ns = min(intent.target_duration_ns, 15_000_000_000)
+        if current_end - current_start < target_ns and source_duration_ns > current_end - current_start:
+            center = (current_start + current_end) // 2
+            expanded_start = max(0, min(source_duration_ns - target_ns, center - target_ns // 2))
+            expanded_end = min(source_duration_ns, expanded_start + target_ns)
+            if expanded_end - expanded_start > current_end - current_start:
+                only.setdefault("raw_signal_range_ns", [current_start, current_end])
+                only["source_range_ns"] = [expanded_start, expanded_end]
+                only["target_window_expanded"] = True
+                selected_duration_ns = expanded_end - expanded_start
     selected_pool["selected_highlights"] = highlights
     selected_pool["selection_status"] = "INFERRED"
     selected_pool["selection_algorithm_version"] = algorithm_version

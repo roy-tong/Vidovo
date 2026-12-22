@@ -14,6 +14,7 @@ from agent360.highlight.taxonomy import HIGHLIGHT_CATEGORIES, category_for_event
 from agent360.jobs import ArtifactRef
 from agent360.multi_angle_runtime import preferred_viewpoint_from_shot_design
 from agent360.spatial.critic import evaluate_post_render_shot_critic
+from agent360.spatial.cinematography import assess_spherical_hazards
 from agent360.spatial.planning import ShotPlanV2
 from agent360.spatial.workflows import NAMESPACE
 from uep.evaluation import temporal_iou
@@ -229,14 +230,52 @@ def _allowed_camera_action(intent, candidate: dict, editorial, target_subject: s
     return action
 
 
+def _subject_has_panoramic_hazard(graph, subject_id: str, source_range_ns) -> bool:
+    obj = next((item for item in graph.objects if item.object_id == subject_id), None)
+    if obj is None:
+        return False
+    observations = [
+        observation
+        for track in obj.tracks
+        for observation in track.observations
+        if source_range_ns[0] <= observation.media_time_ns < source_range_ns[1]
+    ]
+    if not observations:
+        return False
+    middle = observations[len(observations) // 2]
+    hazards = assess_spherical_hazards(
+        middle.direction_xyz, middle.angular_radius_rad
+    )
+    return bool(hazards["hazards"])
+
+
 def _target_for_candidate(graph, candidate: dict) -> str:
     start_ns, end_ns = candidate.get("planned_source_range_ns", candidate["source_range_ns"])
-    overlaps = []
     editorial = candidate.get("editorial")
     declared_subjects = editorial["subject_ids"] if editorial else []
+    if declared_subjects:
+        # The event carries primary-first subject order. Prefer that order over
+        # observation count so a secondary subject cannot displace the primary one.
+        visible_declared = []
+        for subject_id in declared_subjects:
+            count = sum(
+                start_ns <= observation.media_time_ns < end_ns
+                for obj in graph.objects if obj.object_id == subject_id
+                for track in obj.tracks
+                for observation in track.observations
+            )
+            if count:
+                visible_declared.append(subject_id)
+        if not visible_declared:
+            return "scene_anchor"
+        safe_declared = [
+            subject_id
+            for subject_id in visible_declared
+            if not _subject_has_panoramic_hazard(graph, subject_id, (start_ns, end_ns))
+        ]
+        return (safe_declared or visible_declared)[0]
+    overlaps = []
     for obj in graph.objects:
-        if declared_subjects and obj.object_id not in declared_subjects:
-            continue
         count = sum(
             start_ns <= observation.media_time_ns < end_ns
             for track in obj.tracks
@@ -244,4 +283,11 @@ def _target_for_candidate(graph, candidate: dict) -> str:
         )
         if count:
             overlaps.append((-count, obj.object_id))
-    return min(overlaps)[1] if overlaps else "scene_anchor"
+    if not overlaps:
+        return "scene_anchor"
+    safe = [
+        item
+        for item in overlaps
+        if not _subject_has_panoramic_hazard(graph, item[1], (start_ns, end_ns))
+    ]
+    return min(safe or overlaps)[1]

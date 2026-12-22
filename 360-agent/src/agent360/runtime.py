@@ -795,4 +795,7 @@ class JobService:
 def create_job_service(storage_root: Path) -> JobService:
     from agent360.job_executor import execute_edit_job
 
+    os.environ.setdefault(
+        "VIDOVO_CACHE_DIR", str(_resolve_workspace_root() / ".agent-runtime" / "sphere-cache")
+    )
     return JobService(storage_root, execute_edit_job)

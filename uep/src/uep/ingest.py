@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,6 +22,10 @@ class SourceAsset(BaseModel):
     companion_uris: Dict[str, str] = Field(default_factory=dict)
     missing_companions: List[str] = Field(default_factory=list)
     size_bytes: int
+
+
+def _path_from_uri(uri: str) -> Path:
+    return Path(unquote(urlparse(uri).path))
 
 
 def _asset_id(group_key: str) -> str:
@@ -93,9 +98,9 @@ def discover_single_source(path: Path) -> SourceAsset:
         group_stem = re.sub(r"_\d{2}_(\d+)$", r"_XX_\1", resolved.stem)
         group_key = f"{resolved.parent}:{group_stem}"
         companion_size = sum(
-            Path(uri.removeprefix("file://")).stat().st_size
+            _path_from_uri(uri).stat().st_size
             for uri in companions.values()
-            if uri.startswith("file://") and Path(uri.removeprefix("file://")).is_file()
+            if uri.startswith("file://") and _path_from_uri(uri).is_file()
         )
         return SourceAsset(
             asset_id=_asset_id(f"insta360:{group_key}"),
@@ -143,6 +148,19 @@ def discover_single_source(path: Path) -> SourceAsset:
     raise ValueError(
         f"unsupported single-file panoramic input '{resolved.name}': expected .insv, .osv, .360, .mp4, or .mov"
     )
+
+
+def _is_still_image_container(path: Path) -> bool:
+    try:
+        import av
+
+        with av.open(str(path)) as container:
+            if not container.streams.video:
+                return False
+            video = container.streams.video[0]
+            return video.frames == 0 and video.codec_context.name == "mjpeg"
+    except Exception:
+        return False
 
 
 def discover_media(directory: Path) -> List[SourceAsset]:
@@ -232,6 +250,8 @@ def discover_media(directory: Path) -> List[SourceAsset]:
             )
             continue
         if path.suffix.lower() not in (".mp4", ".mov"):
+            continue
+        if _is_still_image_container(path):
             continue
         assets.append(
             SourceAsset(
@@ -328,12 +348,48 @@ def extract_camera_highlight_markers(source_path: Path) -> List[Dict[str, object
     return markers
 
 
+def _registry_inventory(directory: Path) -> dict:
+    files = [
+        path
+        for path in sorted(directory.rglob("*"))
+        if path.is_file() and not any(part.startswith(".") for part in path.relative_to(directory).parts)
+    ]
+    osv_stems = {path.stem for path in files if path.suffix.lower() == ".osv"}
+    video_stems = osv_stems | {
+        path.stem for path in files if path.suffix.lower() in (".mp4", ".mov")
+    }
+    photos = [
+        {"path": str(path), "size_bytes": path.stat().st_size}
+        for path in files
+        if path.suffix.lower() in (".jpg", ".jpeg", ".png", ".dng", ".insp")
+    ]
+    unpaired_proxies = [
+        {"path": str(path), "size_bytes": path.stat().st_size, "missing": ["primary_osv"]}
+        for path in files
+        if path.suffix.lower() == ".lrf" and path.stem not in video_stems
+    ]
+    still_images = [
+        {"path": str(path), "size_bytes": path.stat().st_size, "reason": "still_image_mjpeg"}
+        for path in files
+        if path.suffix.lower() in (".mp4", ".mov") and _is_still_image_container(path)
+    ]
+    return {
+        "photo_count": len(photos),
+        "photos": photos,
+        "unpaired_proxy_count": len(unpaired_proxies),
+        "unpaired_proxies": unpaired_proxies,
+        "still_image_count": len(still_images),
+        "still_images": still_images,
+    }
+
+
 def write_asset_registry(directory: Path, output_path: Optional[Path] = None) -> Path:
     assets = discover_media(directory)
     destination = output_path or directory / "asset_registry.json"
     payload = {
         "schema": "uep.asset-ingest-registry/1",
         "assets": [asset.model_dump(mode="json", by_alias=True) for asset in assets],
+        "inventory": _registry_inventory(directory),
     }
     destination.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return destination

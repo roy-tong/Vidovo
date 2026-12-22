@@ -192,11 +192,11 @@ def _sky_boundary_tilt(rgb: np.ndarray) -> tuple[float, float] | None:
     sky_frac = float(np.mean(is_sky))
     if not (0.08 <= sky_frac <= 0.85):
         return None
-    # A real sky-to-ground horizon must have materially more sky in the upper half than the lower half;
-    # otherwise vertical bright objects (sunlit road, helmet, wall) on the left/right side mimic a ~70 deg tilt.
+    # A real sky-to-ground horizon can be steeply tilted on tilted action mounts; reject only
+    # when the sky is overwhelmingly at the bottom (upside-down bright floor/road).
     top_sky_frac = float(np.mean(is_sky[: max(1, h // 2), :]))
     bottom_sky_frac = float(np.mean(is_sky[max(1, h // 2) :, :]))
-    if top_sky_frac <= bottom_sky_frac + 0.08:
+    if bottom_sky_frac > top_sky_frac + 0.15:
         return None
     # Measure sky-to-ground boundary orientation from the spatial gradient of the smoothed sky mask.
     sf = is_sky.astype(np.float64)
@@ -228,10 +228,173 @@ def _sky_boundary_tilt(rgb: np.ndarray) -> tuple[float, float] | None:
         tilt_deg -= 180.0
     elif tilt_deg < -90.0:
         tilt_deg += 180.0
-    # Steep near-vertical boundaries (> 55 deg) are vertical foreground edges, not a camera horizon.
-    if abs(tilt_deg) > 55.0:
+    # Allow detecting severe camera roll up to 78 deg when boundary coherence is strong (>= 0.62);
+    # otherwise cap at 55 deg to avoid misreading vertical walls/poles as a horizon.
+    max_tilt = 78.0 if coherence >= 0.62 else 55.0
+    if abs(tilt_deg) > max_tilt:
         return None
     return tilt_deg, min(1.0, coherence)
+
+
+def estimate_spherical_horizon_quaternion(erp_rgb: np.ndarray) -> dict[str, Any]:
+    """Estimate a 3D world-up leveling quaternion from a full 360x180 equirectangular frame.
+
+    Unlike 2D perspective tilt estimation (which breaks past ~55 deg roll), an equirectangular
+    sphere captures the entire sky dome and ground hemisphere simultaneously. Computing the
+    solid-angle-weighted dipole between sky and non-sky unit vectors recovers arbitrary 0-180 deg
+    mounting tilt without requiring IMU telemetry.
+    """
+    if erp_rgb.ndim != 3 or erp_rgb.shape[0] < 16 or erp_rgb.shape[1] < 32:
+        return {
+            "schema": "uep.spherical-horizon/1",
+            "status": "UNAVAILABLE",
+            "method": "spherical_sky_dipole",
+            "tilt_deg": 0.0,
+            "confidence": 0.0,
+            "sky_fraction": 0.0,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0],
+        }
+
+    step = max(1, min(erp_rgb.shape[0], erp_rgb.shape[1]) // 128)
+    small = erp_rgb[::step, ::step].astype(np.float64) / 255.0
+    h, w, _ = small.shape
+    r, g, b = small[..., 0], small[..., 1], small[..., 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    sat = np.divide(mx - mn, mx, out=np.zeros_like(mx), where=mx > 1e-6)
+    is_sky = ((b > r + 0.07) & (b > 0.42)) | ((mx > 0.82) & (sat < 0.15))
+
+    # Build spherical unit direction grid matching uep.reproject optical ERP conventions:
+    # u in [0, 1] -> lon in [-pi, pi], v in [0, 1] -> lat in [-pi/2, +pi/2] (-Y is sky/up, +Y is ground/down).
+    v_coords = (np.arange(h, dtype=np.float64) + 0.5) / h
+    u_coords = (np.arange(w, dtype=np.float64) + 0.5) / w
+    lat = (v_coords - 0.5) * math.pi  # (h,): top row v=0 -> -pi/2 (-Y sky)
+    lon = (u_coords - 0.5) * (2.0 * math.pi)  # (w,)
+    cos_lat = np.cos(lat)[:, None]
+    sin_lat = np.sin(lat)[:, None]
+    sin_lon = np.sin(lon)[None, :]
+    cos_lon = np.cos(lon)[None, :]
+
+    solid_w = np.broadcast_to(np.maximum(1e-6, cos_lat), (h, w))
+    dx = cos_lat * sin_lon
+    dy = np.broadcast_to(sin_lat, (h, w))
+    dz = cos_lat * cos_lon
+
+    total_w = float(np.sum(solid_w))
+    sky_w = float(np.sum(solid_w[is_sky]))
+    ground_mask = ~is_sky
+    ground_w = float(np.sum(solid_w[ground_mask]))
+    sky_frac = sky_w / max(1e-12, total_w)
+
+    if not (0.10 <= sky_frac <= 0.85) or sky_w <= 1e-6 or ground_w <= 1e-6:
+        return {
+            "schema": "uep.spherical-horizon/1",
+            "status": "UNAVAILABLE",
+            "method": "spherical_sky_dipole",
+            "tilt_deg": 0.0,
+            "confidence": 0.0,
+            "sky_fraction": round(sky_frac, 4),
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0],
+        }
+
+    sky_vec = np.array(
+        [
+            float(np.sum(solid_w[is_sky] * dx[is_sky])) / sky_w,
+            float(np.sum(solid_w[is_sky] * dy[is_sky])) / sky_w,
+            float(np.sum(solid_w[is_sky] * dz[is_sky])) / sky_w,
+        ],
+        dtype=np.float64,
+    )
+    ground_vec = np.array(
+        [
+            float(np.sum(solid_w[ground_mask] * dx[ground_mask])) / ground_w,
+            float(np.sum(solid_w[ground_mask] * dy[ground_mask])) / ground_w,
+            float(np.sum(solid_w[ground_mask] * dz[ground_mask])) / ground_w,
+        ],
+        dtype=np.float64,
+    )
+    dipole = sky_vec - ground_vec
+    separation = float(np.linalg.norm(dipole))
+    # For a clean hemisphere split, sky_vec norm ~ 0.5 and ground_vec norm ~ 0.5 -> separation ~ 1.0.
+    confidence = max(0.0, min(1.0, (separation - 0.18) / 0.65))
+    if separation < 0.25 or confidence < 0.25:
+        return {
+            "schema": "uep.spherical-horizon/1",
+            "status": "UNAVAILABLE",
+            "method": "spherical_sky_dipole",
+            "tilt_deg": 0.0,
+            "confidence": round(confidence, 4),
+            "sky_fraction": round(sky_frac, 4),
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0],
+        }
+
+    sky_unit = dipole / separation
+    canonical_sky = np.array([0.0, -1.0, 0.0], dtype=np.float64)
+    tilt_rad = math.acos(max(-1.0, min(1.0, float(np.dot(sky_unit, canonical_sky)))))
+    tilt_deg = math.degrees(tilt_rad)
+    q_level = _quaternion_from_two_vectors(sky_unit, canonical_sky)
+    return {
+        "schema": "uep.spherical-horizon/1",
+        "status": "ESTIMATED",
+        "method": "spherical_sky_dipole",
+        "tilt_deg": round(tilt_deg, 2),
+        "confidence": round(confidence, 4),
+        "sky_fraction": round(sky_frac, 4),
+        "world_up_in_camera": [round(float(v), 5) for v in sky_unit],
+        "quaternion_wxyz": [round(float(v), 6) for v in q_level],
+    }
+
+
+def apply_spherical_visual_horizon_leveling(
+    camera: VirtualCamera,
+    erp_rgb: np.ndarray,
+    *,
+    min_tilt_deg: float = 3.0,
+    max_tilt_deg: float = 78.0,
+    min_confidence: float = 0.55,
+) -> tuple[VirtualCamera, dict[str, Any]]:
+    """Level a VirtualCamera trajectory using 360-sphere visual sky/ground dipole when IMU is absent."""
+    est = estimate_spherical_horizon_quaternion(erp_rgb)
+    if (
+        est["status"] != "ESTIMATED"
+        or est["confidence"] < min_confidence
+        or est["tilt_deg"] < min_tilt_deg
+        or est["tilt_deg"] > max_tilt_deg
+    ):
+        return camera, {
+            "schema": "uep.horizon-leveling/1",
+            "status": "SKIPPED" if est["status"] == "ESTIMATED" else "UNAVAILABLE",
+            "method": "spherical_sky_dipole",
+            "applied": False,
+            "tilt_deg": est["tilt_deg"],
+            "confidence": est["confidence"],
+            "max_correction_deg": 0.0,
+            "mean_correction_deg": 0.0,
+        }
+
+    q_level = normalize_quaternion(est["quaternion_wxyz"])
+    q_inv = quaternion_conjugate(q_level)
+    leveled_keyframes = [
+        VirtualCameraKeyframe(
+            media_time_ns=kf.media_time_ns,
+            quaternion_wxyz=normalize_quaternion(quaternion_multiply(q_inv, kf.quaternion_wxyz)).tolist(),
+            hfov_rad=kf.hfov_rad,
+        )
+        for kf in camera.keyframes
+    ]
+    leveled_camera = camera.model_copy(
+        update={"keyframes": leveled_keyframes, "reference_frame": "horizon"}
+    )
+    return leveled_camera, {
+        "schema": "uep.horizon-leveling/1",
+        "status": "APPLIED",
+        "method": "spherical_sky_dipole",
+        "applied": True,
+        "tilt_deg": est["tilt_deg"],
+        "confidence": est["confidence"],
+        "max_correction_deg": est["tilt_deg"],
+        "mean_correction_deg": est["tilt_deg"],
+    }
 
 
 def estimate_image_horizon_tilt_deg(rgb: np.ndarray) -> dict[str, Any]:

@@ -28,6 +28,7 @@ def _inspect_file(path: Path) -> dict:
     backends = {
         ".insv": ("Insta360 Media SDK", "UNCHECKED"),
         ".osv": ("OpenOSV/osvcut", "UNCHECKED"),
+        ".lrf": ("OpenOSV/osvcut companion proxy", "COMPANION_PROXY"),
         ".mp4": ("FFmpeg", "AVAILABLE"),
         ".mov": ("FFmpeg", "AVAILABLE"),
         ".png": ("Pillow", "AVAILABLE"),
@@ -36,6 +37,21 @@ def _inspect_file(path: Path) -> dict:
         ".fcpxml": ("OpenTimelineIO FCPXML adapter", "AVAILABLE"),
     }
     backend, status = backends.get(suffix, ("none", "UNSUPPORTED"))
+    if suffix in (".mp4", ".mov"):
+        try:
+            import av
+
+            with av.open(str(path)) as container:
+                video = container.streams.video[0] if container.streams.video else None
+                if (
+                    video is not None
+                    and video.codec_context.name == "mjpeg"
+                    and video.frames == 0
+                    and container.duration is None
+                ):
+                    status = "STILL_IMAGE"
+        except Exception:
+            pass
     return {
         "path": str(path),
         "size_bytes": path.stat().st_size,

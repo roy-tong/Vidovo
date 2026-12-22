@@ -56,3 +56,31 @@ def test_probe_gopro_eac_reports_partial_without_equirectangular_assumption(tmp_
     assert report["video"]["width"] == 96
     assert report["video"]["height"] == 64
     assert report["capabilities"]["needs_stitching"] is True
+
+
+def test_probe_reports_flat_mp4_as_planar_without_raising(tmp_path):
+    source = tmp_path / "flat.mp4"
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=gray:s=1280x720:r=25:d=1",
+            "-pix_fmt",
+            "yuv420p",
+            str(source),
+        ],
+        check=True,
+    )
+
+    report = probe_media(source)
+
+    assert report["status"] == "PLANAR"
+    assert report["projection"] == "rectilinear"
+    assert report["video"]["width"] == 1280
+    assert report["video"]["height"] == 720

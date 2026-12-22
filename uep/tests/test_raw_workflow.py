@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -433,3 +434,41 @@ def test_insv_missing_encoded_output_raises_and_keeps_frames(tmp_path, monkeypat
     assert rendered
     assert rendered[0].parent.is_dir()
     assert (rendered[0].parent / "0000.jpg").is_file()
+
+
+def test_dji_raw_uses_matching_companion_proxy_without_stitching(monkeypatch, tmp_path):
+    from uep.synthetic import create_synthetic_video
+
+    source = tmp_path / "source.osv"
+    source.write_bytes(b"raw")
+    proxy = tmp_path / "source.lrf.mp4"
+    create_synthetic_video(proxy, width=128, height=64, frame_rate=25, duration_ns=1_000_000_000)
+    asset = _raw_asset(source, "dji").model_copy(
+        update={"companion_uris": {"proxy": proxy.as_uri()}}
+    )
+
+    monkeypatch.setattr(
+        "uep.raw_workflow.probe_openosv",
+        lambda path: {
+            "backend_version": "0.6.5",
+            "report": {"frameCount": 25, "fps": {"num": 25, "den": 1, "value": 25.0}},
+        },
+    )
+    monkeypatch.setattr(
+        "uep.raw_workflow._render_openosv_sphere",
+        lambda *args, **kwargs: pytest.fail("raw stitch must be skipped when a companion proxy matches"),
+    )
+    monkeypatch.setattr(
+        "uep.raw_workflow.extract_openosv_imu",
+        lambda source, path: path.write_text("imu"),
+    )
+    monkeypatch.setattr(
+        "uep.raw_workflow.OpenOSVSensorStream.from_csv",
+        lambda path: _FakeSensors(),
+    )
+
+    receipt = process_raw_asset(asset, tmp_path / "output", frame_count=None, render_diagnostic=False)
+
+    assert receipt["analysis_source"] == "companion_proxy"
+    assert Path(receipt["sphere"]) == proxy
+    assert not (tmp_path / "output" / "sphere-1440.mp4").exists()

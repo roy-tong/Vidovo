@@ -10,12 +10,12 @@ from agent360.jobs import OutputTarget, ResourceBudget
 from agent360.runtime import create_job_service, default_runtime_root
 from uep.ingest import discover_media
 
-mcp = FastMCP("360 Editing Agent")
+mcp = FastMCP("vidovo")
 _service = None
 
 DEFAULT_MCP_PROFILE = "task"
 MCP_PROFILE_ENV = "VIDOVO_MCP_PROFILE"
-VALID_MCP_PROFILES = ("task", "full")
+VALID_MCP_PROFILES = ("task", "agent", "full")
 
 # Default task-level profile (<= 12 tools) covering the 6 canonical verbs
 # (delegate / status / advance / review / adjust / stop) plus interop essentials.
@@ -54,12 +54,15 @@ def get_all_mcp_tools() -> list[str]:
 
 
 def get_active_mcp_tools(profile: Optional[str] = None) -> list[str]:
+    from agent360.mcp_agent_native import AGENT_PROFILE_TOOLS
+
     active_profile = resolve_mcp_profile(profile)
     all_tools = get_all_mcp_tools()
     if active_profile == "full":
         return all_tools
     registered = set(all_tools)
-    return [name for name in TASK_PROFILE_TOOLS if name in registered]
+    target = AGENT_PROFILE_TOOLS if active_profile == "agent" else TASK_PROFILE_TOOLS
+    return [name for name in target if name in registered]
 
 
 def _service_instance():
@@ -693,6 +696,11 @@ def critique_film_quality(job_id: str) -> dict[str, object]:
     return impl_critique_film_quality(_service_instance(), default_runtime_root(), job_id)
 
 
+from agent360.mcp_agent_native import AGENT_PROFILE_TOOLS, register_agent_native_tools
+
+register_agent_native_tools(mcp, _service_instance, default_runtime_root)
+
+
 def apply_mcp_profile_filter(server=mcp, profile: Optional[str] = None) -> None:
     """Filter tools/list according to VIDOVO_MCP_PROFILE without removing registered callables."""
     manager = getattr(server, '_tool_manager', None)
@@ -705,7 +713,11 @@ def apply_mcp_profile_filter(server=mcp, profile: Optional[str] = None) -> None:
 
     def filtered_list_tools():
         tools = base_list_tools()
-        return tools if resolve_mcp_profile(profile) == 'full' else [t for t in tools if t.name in TASK_PROFILE_TOOLS]
+        resolved = resolve_mcp_profile(profile)
+        if resolved == 'full':
+            return tools
+        allowed = AGENT_PROFILE_TOOLS if resolved == 'agent' else TASK_PROFILE_TOOLS
+        return [t for t in tools if t.name in allowed]
 
     manager.list_tools = filtered_list_tools
 

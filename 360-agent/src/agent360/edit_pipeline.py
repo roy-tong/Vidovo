@@ -54,6 +54,7 @@ from uep.projection import apply_projection_override, detect_projection
 from uep.raw_workflow import _render_gopro_sphere, build_proxy_sphere
 from uep.validation import _path_from_uri
 from uep.vlm import CloudConsent, VLMTaskRouter
+from agent360.vlm_rerank import rerank_pool_with_vlm
 from agent360.multi_angle_runtime import (
     build_multi_angle_option_report,
     build_multi_angle_options_for_event,
@@ -177,6 +178,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         workspace_asset = workspace / "assets" / key
         workspace_asset.mkdir(parents=True, exist_ok=True)
         proxy_first = str(job.preferences.get("proxy_first", "")).strip().lower() in ("1", "true", "yes")
+        raw_receipt: dict = {}
         try:
             if asset.brand == "gopro":
                 spherical = workspace_asset / f"{asset.asset_id}_erp.mp4"
@@ -225,6 +227,18 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
         except ProcessCancelledError:
             return {"status": "CANCELLED", "artifacts": artifacts, "receipt_refs": receipts}
         sphere_sha256 = sha256_file(spherical)
+        raw_source_path = (
+            Path(raw_receipt["source"])
+            if "raw_receipt" in locals() and raw_receipt.get("source") and not proxy_first
+            else None
+        )
+        raw_source_uri = (
+            raw_source_path.resolve().as_uri()
+            if raw_source_path is not None
+            and raw_source_path.is_file()
+            and raw_source_path.suffix.lower() in (".osv", ".insv")
+            else None
+        )
         _ensure_spherical_asset_projection(project, spherical)
         asset_evidence = evidence_assets.get(asset.asset_id)
         if asset_evidence and asset_evidence.sphere_sha256 != sphere_sha256:
@@ -270,6 +284,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             tracking_report=analysis["tracking"],
             graph_id=f"graph_{key}",
             source_uri=spherical.resolve().as_uri(),
+            raw_source_uri=raw_source_uri,
         )
         effective_evidence = evidence
         if asset_evidence is None and (auto_editorial or vlm_guided):
@@ -461,6 +476,14 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
                     highlight_document = _build_highlight_document(graph=graph, pool=pool, intent=intent)
                 except Exception:
                     highlight_document = None
+            if highlight_document is None and vlm_guided and provider.configured:
+                pool = rerank_pool_with_vlm(
+                    pool,
+                    intent,
+                    provider,
+                    workspace_asset=workspace_asset,
+                    receipt_path=workspace_asset / "vlm-rerank.json",
+                )
             if highlight_document is not None and highlight_document.highlights:
                 pool = _select_from_highlight(
                     pool, highlight_document, preferred_shots=preferred_shots_map
@@ -1021,6 +1044,7 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
             status="AVAILABLE",
         )
     )
+    checked_report("QA", 0.85)
     from agent360.director_v2.production_bridge import audit_rendered_shots_with_director
 
     director_audit = audit_rendered_shots_with_director(
@@ -1049,4 +1073,12 @@ def execute_spatial_edit(job: JobManifest, workspace: Path, cancelled, report) -
     )
     result["project_path"] = str(project.path)
     checked_report("VALIDATE", 0.9)
+    checked_report("DELIVER", 1.0)
+    trace_payload = {
+        "schema": "org.ovolab.vidovo.stage-trace/1",
+        "job_id": job.job_id,
+        "entries": stage_trace,
+        "total_elapsed_seconds": round(time.monotonic() - started, 3),
+    }
+    trace_path.write_text(json.dumps(trace_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result

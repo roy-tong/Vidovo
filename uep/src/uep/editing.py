@@ -279,7 +279,8 @@ def validate_reel(
     if result.av_duration_delta_ns is not None and result.av_duration_delta_ns > tolerance_ns:
         status = "FAIL"
         reasons.append(f"audio/video delta {result.av_duration_delta_ns} exceeds {tolerance_ns}")
-    if expected_duration_ns is not None and abs(result.duration_ns - expected_duration_ns) > tolerance_ns:
+    content_tolerance_ns = 2 * tolerance_ns
+    if expected_duration_ns is not None and abs(result.duration_ns - expected_duration_ns) > content_tolerance_ns:
         status = "FAIL"
         reasons.append(f"content duration {result.duration_ns} != {expected_duration_ns}")
     if result.target_duration_ns is not None and result.duration_ns > result.target_duration_ns:

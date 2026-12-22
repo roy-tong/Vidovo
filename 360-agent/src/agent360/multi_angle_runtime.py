@@ -229,13 +229,14 @@ def build_multi_angle_option_report(
             }
         )
 
-    # 2. Road POV requires an observed road direction or an existing natural view.
+    # 2. Road POV requires an explicit observed road direction (never self-attested from heuristic natural shot).
     natural = existing_by_scheme.get("natural")
     road_evidence = evidence.get("road") if isinstance(evidence.get("road"), dict) else {}
-    if natural is not None or road_evidence.get("yaw_deg") is not None:
-        road_yaw = float(road_evidence.get("yaw_deg", natural.viewpoint.yaw_deg if natural is not None else base_yaw_deg))
-        road_pitch = float(road_evidence.get("pitch_deg", natural.viewpoint.pitch_deg if natural is not None else -4.0))
-        road_shot_id = natural.shot_id if natural is not None else f"{event_id}_road_pov"
+    has_observed_road = road_evidence.get("yaw_deg") is not None
+    if has_observed_road:
+        road_yaw = float(road_evidence["yaw_deg"])
+        road_pitch = float(road_evidence.get("pitch_deg", -4.0))
+        road_shot_id = f"{event_id}_road_pov"
         options.append(
             {
                 "shot_id": road_shot_id,
@@ -250,10 +251,33 @@ def build_multi_angle_option_report(
                 "hfov_deg": float(road_evidence.get("hfov_deg", 94.0)),
                 "allow_off_subject": True,
                 "evidence_status": "OBSERVED",
-                "evidence_refs": list(road_evidence.get("evidence_refs") or ([natural.shot_id] if natural else [])),
+                "evidence_refs": list(road_evidence.get("evidence_refs") or ["road_observation"]),
                 "keyframes": _kf_pair(road_yaw, road_pitch, float(road_evidence.get("hfov_deg", 94.0))),
             }
         )
+    elif natural is not None:
+        # Without independent road direction observation, present honestly as an alternate angle.
+        alt_yaw = float(natural.viewpoint.yaw_deg)
+        alt_pitch = float(natural.viewpoint.pitch_deg)
+        options.append(
+            {
+                "shot_id": natural.shot_id,
+                "event_id": event_id,
+                "angle_key": "alternate_view",
+                "scheme": "natural",
+                "label": "备选视角 B",
+                "description": "方向语义未独立确认，提供另一组球面取景供直接看画面选择。",
+                "yaw_deg": round(_wrap_deg(alt_yaw), 2),
+                "pitch_deg": round(alt_pitch, 2),
+                "roll_deg": 0.0,
+                "hfov_deg": float(natural.viewpoint.hfov_deg),
+                "allow_off_subject": True,
+                "evidence_status": "INFERRED",
+                "evidence_refs": [natural.shot_id],
+                "keyframes": _kf_pair(alt_yaw, alt_pitch, float(natural.viewpoint.hfov_deg)),
+            }
+        )
+        rejected.append({"angle_key": "road_pov", "reason": "road_direction_evidence_missing"})
     else:
         rejected.append({"angle_key": "road_pov", "reason": "road_direction_evidence_missing"})
 
@@ -261,6 +285,7 @@ def build_multi_angle_option_report(
     environment_evidence = evidence.get("environment") if isinstance(evidence.get("environment"), dict) else {}
     env_yaw = float(environment_evidence.get("yaw_deg", base_yaw_deg))
     env_pitch = float(environment_evidence.get("pitch_deg", max(-12.0, min(12.0, base_pitch_deg - 2.0))))
+    env_hfov = float(environment_evidence.get("hfov_deg", 100.0))
     options.append(
         {
             "shot_id": f"{event_id}_third_person_env",
@@ -272,19 +297,20 @@ def build_multi_angle_option_report(
             "yaw_deg": round(_wrap_deg(env_yaw), 2),
             "pitch_deg": round(env_pitch, 2),
             "roll_deg": 0.0,
-            "hfov_deg": float(environment_evidence.get("hfov_deg", 100.0)),
+            "hfov_deg": env_hfov,
             "allow_off_subject": True,
-            "evidence_status": "OBSERVED" if environment_evidence or best is not None else "INFERRED",
+            "evidence_status": "OBSERVED" if environment_evidence else "INFERRED",
             "evidence_refs": list(environment_evidence.get("evidence_refs") or ([best.shot_id] if best else [])),
-            "keyframes": _kf_pair(env_yaw, env_pitch, float(environment_evidence.get("hfov_deg", 100.0))),
+            "keyframes": _kf_pair(env_yaw, env_pitch, env_hfov),
         }
     )
 
-    # 4. Reveal requires an observed destination direction.
+    # 4. Reveal requires an observed destination direction distinct from existing static views.
     cinematic = existing_by_scheme.get("cinematic")
     reveal_evidence = evidence.get("reveal") if isinstance(evidence.get("reveal"), dict) else {}
     if cinematic is not None or reveal_evidence.get("end_yaw_deg") is not None:
         reveal_shot_id = cinematic.shot_id if cinematic is not None else f"{event_id}_dynamic_reveal"
+        reveal_start_yaw = float(reveal_evidence.get("start_yaw_deg", base_yaw_deg))
         reveal_end_yaw = float(
             reveal_evidence.get("end_yaw_deg", cinematic.viewpoint.yaw_deg if cinematic is not None else base_yaw_deg)
         )
@@ -294,34 +320,41 @@ def build_multi_angle_option_report(
                 cinematic.viewpoint.pitch_deg if cinematic is not None else max(-10.0, min(15.0, base_pitch_deg + 3.0)),
             )
         )
-        options.append(
-            {
-                "shot_id": reveal_shot_id,
-                "event_id": event_id,
-                "angle_key": "dynamic_reveal",
-                "scheme": "cinematic",
-                "label": "动态拉远揭示",
-                "description": "从主体出发平滑拉远，揭示已有观测证据的空间方向。",
-                "yaw_deg": round(base_yaw_deg, 2),
-                "pitch_deg": round(base_pitch_deg, 2),
-                "end_yaw_deg": round(_wrap_deg(reveal_end_yaw), 2),
-                "end_pitch_deg": round(reveal_end_pitch, 2),
-                "roll_deg": 0.0,
-                "hfov_deg": 68.0,
-                "end_hfov_deg": float(reveal_evidence.get("end_hfov_deg", 104.0)),
-                "allow_off_subject": True,
-                "evidence_status": "OBSERVED",
-                "evidence_refs": list(reveal_evidence.get("evidence_refs") or ([cinematic.shot_id] if cinematic else [])),
-                "keyframes": _kf_pair(
-                    base_yaw_deg,
-                    base_pitch_deg,
-                    68.0,
-                    reveal_end_yaw,
-                    reveal_end_pitch,
-                    float(reveal_evidence.get("end_hfov_deg", 104.0)),
-                ),
-            }
-        )
+        reveal_end_hfov = float(reveal_evidence.get("end_hfov_deg", 104.0))
+        # Guard against near-duplicate start/end framing colliding with third_person_env.
+        start_delta = abs(_wrap_deg(reveal_start_yaw - env_yaw))
+        end_delta = abs(_wrap_deg(reveal_end_yaw - env_yaw))
+        if start_delta < 12.0 and end_delta < 12.0 and not reveal_evidence:
+            rejected.append({"angle_key": "dynamic_reveal", "reason": "redundant_with_environment_view"})
+        else:
+            options.append(
+                {
+                    "shot_id": reveal_shot_id,
+                    "event_id": event_id,
+                    "angle_key": "dynamic_reveal",
+                    "scheme": "cinematic",
+                    "label": "动态拉远揭示",
+                    "description": "从主体出发平滑拉远，揭示已有观测证据的空间方向。",
+                    "yaw_deg": round(_wrap_deg(reveal_start_yaw), 2),
+                    "pitch_deg": round(base_pitch_deg, 2),
+                    "end_yaw_deg": round(_wrap_deg(reveal_end_yaw), 2),
+                    "end_pitch_deg": round(reveal_end_pitch, 2),
+                    "roll_deg": 0.0,
+                    "hfov_deg": 68.0,
+                    "end_hfov_deg": reveal_end_hfov,
+                    "allow_off_subject": True,
+                    "evidence_status": "OBSERVED" if reveal_evidence else "INFERRED",
+                    "evidence_refs": list(reveal_evidence.get("evidence_refs") or ([cinematic.shot_id] if cinematic else [])),
+                    "keyframes": _kf_pair(
+                        reveal_start_yaw,
+                        base_pitch_deg,
+                        68.0,
+                        reveal_end_yaw,
+                        reveal_end_pitch,
+                        reveal_end_hfov,
+                    ),
+                }
+            )
     else:
         rejected.append({"angle_key": "dynamic_reveal", "reason": "reveal_destination_evidence_missing"})
     for option in options:
@@ -376,6 +409,18 @@ def render_multi_angle_previews(
         if end_ns <= start_ns:
             return [dict(item) for item in options]
         fps = stream.frame_rate
+        # Sample one midpoint ERP frame to estimate global 360-sphere visual horizon leveling
+        # so tilted handlebar/selfie-stick mounts are leveled across all candidate angles.
+        from uep.horizon import apply_spherical_visual_horizon_leveling
+
+        mid_erp_rgb: Optional[np.ndarray] = None
+        try:
+            mid_ns = (start_ns + end_ns) // 2
+            mid_frame = stream.read_frame(mid_ns)
+            if mid_frame is not None:
+                mid_erp_rgb = mid_frame.rgb
+        except Exception:
+            mid_erp_rgb = None
         for opt in options:
             if cancelled is not None and cancelled():
                 break
@@ -404,6 +449,22 @@ def render_multi_angle_previews(
                 aspect_ratio=aspect_tuple,
                 keyframes=kfs,
             )
+            horizon_receipt: dict[str, Any] = {"applied": False, "status": "UNAVAILABLE"}
+            if mid_erp_rgb is not None and abs(roll) < 1e-3:
+                cam, horizon_receipt = apply_spherical_visual_horizon_leveling(cam, mid_erp_rgb)
+                if horizon_receipt.get("applied"):
+                    entry["horizon_leveling"] = horizon_receipt
+                    entry["keyframes"] = [
+                        {
+                            "media_time_ns": int(kf.media_time_ns),
+                            "yaw_deg": round(yaw0 if idx == 0 else yaw1, 2),
+                            "pitch_deg": round(pitch0 if idx == 0 else pitch1, 2),
+                            "roll_deg": 0.0,
+                            "hfov_deg": round(math.degrees(kf.hfov_rad), 2),
+                            "quaternion_wxyz": list(kf.quaternion_wxyz),
+                        }
+                        for idx, kf in enumerate(cam.keyframes)
+                    ]
             cam_hash = model_sha256(cam)
             recipe = RenderRecipe(
                 recipe_id=f"preview_{entry['shot_id']}_{cam_hash[:8]}",
@@ -436,6 +497,23 @@ def render_multi_angle_previews(
     return rendered_options
 
 
+def _normalize_viewpoint_dict(pv: dict[str, Any]) -> dict[str, Any]:
+    """Strip volatile preview-only fields before persisting or comparing viewpoints."""
+    cleaned = deepcopy(pv)
+    for preview_field in (
+        "preview_path",
+        "preview_sha256",
+        "preview_range_ns",
+        "source_sha256",
+        "preview_camera_sha256",
+        "preview_render_recipe_sha256",
+        "preview_frame_rate",
+        "preview_url",
+    ):
+        cleaned.pop(preview_field, None)
+    return cleaned
+
+
 def apply_highlight_review_to_project(
     *,
     job,
@@ -443,13 +521,18 @@ def apply_highlight_review_to_project(
     reviewed_document: HighlightDocument,
     preferred_shots: dict[str, str],
     multi_angle_catalog: Optional[dict[str, list[dict[str, Any]]]] = None,
+    explicit_decisions: Optional[dict[str, str]] = None,
+    resequence: bool = False,
 ) -> dict[str, Any]:
-    """Apply reviewed highlight decisions & preferred camera angles with incremental re-rendering.
+    """Apply reviewed highlight decisions & preferred camera angles with strict single-shot isolation.
 
     Reuses unchanged shots byte-for-byte (same SHA-256) and re-renders ONLY shots whose
-    preferred viewpoint or range changed, updating MP4 reel and UEP/NLE project outputs.
+    preferred viewpoint or explicit selection changed. Never overwrites untouched shots with
+    default viewpoints and never silently resequences or mutates untouched shot actions.
     """
+    from agent360.edit_pipeline_highlight import _critic_reports
     from agent360.job_executor import finalize_delivery
+    from agent360.qa.post_render_verifier import verify_rendered_sequence_pixels
     from agent360.review_pipeline import _copy_extensions, _next_version
 
     previous_path = Path(job.stage_refs.get("project_path") or (workspace / "project.uep"))
@@ -464,6 +547,11 @@ def apply_highlight_review_to_project(
     _copy_extensions(previous_project, new_project)
 
     payload = deepcopy(new_project.read_extension(NAMESPACE, "shot_plans"))
+    prev_seq_ext = None
+    try:
+        prev_seq_ext = deepcopy(new_project.read_extension(NAMESPACE, "sequence_plan"))
+    except Exception:
+        prev_seq_ext = None
     shots_by_id = {shot.shot_id: shot for shot in reviewed_document.shots}
     events_by_id = {event.event_id: event for event in reviewed_document.events}
     multi_angle_by_shot: dict[str, dict[str, Any]] = {}
@@ -472,9 +560,12 @@ def apply_highlight_review_to_project(
             if isinstance(opt, dict) and opt.get("shot_id"):
                 multi_angle_by_shot[str(opt["shot_id"])] = opt
 
-    # Map each selected/rejected highlight event to its chosen preferred_viewpoint (if any).
-    selected_event_ranges: list[tuple[str, tuple[int, int], Optional[dict[str, Any]]]] = []
+    # Only collect EXPLICIT angle overrides and EXPLICIT selection changes.
+    # Untouched events MUST NOT get default viewpoints overwritten onto existing clips.
+    explicit_angle_overrides: list[tuple[str, tuple[int, int], dict[str, Any]]] = []
+    explicit_selected_events: list[tuple[str, tuple[int, int], Optional[dict[str, Any]]]] = []
     rejected_event_ranges: list[tuple[int, int]] = []
+    explicit_dec = dict(explicit_decisions or {})
     for hl in reviewed_document.highlights:
         event = events_by_id.get(hl.event_id)
         if event is None:
@@ -482,33 +573,20 @@ def apply_highlight_review_to_project(
         if hl.selection == "rejected":
             rejected_event_ranges.append(event.source_range_ns)
             continue
-        if hl.selection != "selected":
-            continue
         chosen_shot_id = preferred_shots.get(hl.event_id) or preferred_shots.get(hl.highlight_id)
         pv: Optional[dict[str, Any]] = None
         if chosen_shot_id:
             if chosen_shot_id in multi_angle_by_shot:
-                pv = deepcopy(multi_angle_by_shot[chosen_shot_id])
-                for preview_field in (
-                    "preview_path",
-                    "preview_sha256",
-                    "preview_range_ns",
-                    "source_sha256",
-                    "preview_camera_sha256",
-                    "preview_render_recipe_sha256",
-                    "preview_frame_rate",
-                ):
-                    pv.pop(preview_field, None)
+                pv = _normalize_viewpoint_dict(multi_angle_by_shot[chosen_shot_id])
             elif chosen_shot_id in shots_by_id:
-                pv = preferred_viewpoint_from_shot_design(shots_by_id[chosen_shot_id])
-        else:
-            default_shot = next(
-                (s for s in reviewed_document.shots if s.event_id == hl.event_id and s.status == "SELECTED"),
-                None,
-            )
-            if default_shot is not None:
-                pv = preferred_viewpoint_from_shot_design(default_shot)
-        selected_event_ranges.append((hl.event_id, event.source_range_ns, pv))
+                pv = _normalize_viewpoint_dict(preferred_viewpoint_from_shot_design(shots_by_id[chosen_shot_id]))
+        if pv is not None:
+            explicit_angle_overrides.append((hl.event_id, event.source_range_ns, pv))
+        # Only synthesize/add newly selected highlights if explicitly selected in this review payload
+        if hl.selection == "selected" and (
+            hl.highlight_id in explicit_dec or chosen_shot_id is not None
+        ):
+            explicit_selected_events.append((hl.event_id, event.source_range_ns, pv))
 
     from agent360.director import rebuild_sequence_plan
     from agent360.spatial.planning import ShotIntent, build_shot_plan
@@ -529,42 +607,65 @@ def apply_highlight_review_to_project(
     candidates_list = payload.setdefault("candidates", [])
     updated_shot_ids: list[str] = []
     matched_events: set[str] = set()
+    selection_changed = False
 
+    # 1. Apply explicit angle overrides ONLY to matching clips (prefer already-selected clip).
+    for ev_id, ev_range, pv in explicit_angle_overrides:
+        best_entry = None
+        best_score = (False, 0.0)
+        for entry in candidates_list:
+            plan_dict = entry["plan"]
+            if plan_dict.get("asset_id") != reviewed_document.asset_id:
+                continue
+            plan_range = tuple(plan_dict["source_range_ns"])
+            iou = temporal_iou(ev_range, plan_range)
+            if iou < 0.15:
+                continue
+            score = (bool(entry.get("selected")), iou)
+            if score > best_score:
+                best_score = score
+                best_entry = entry
+        if best_entry is not None:
+            plan_dict = best_entry["plan"]
+            matched_events.add(ev_id)
+            if not best_entry.get("selected"):
+                best_entry["selected"] = True
+                selection_changed = True
+            prev_pv = plan_dict.get("preferred_viewpoint")
+            prev_norm = _normalize_viewpoint_dict(prev_pv) if isinstance(prev_pv, dict) else prev_pv
+            if prev_norm != pv:
+                plan_dict["preferred_viewpoint"] = pv
+                plan_dict["plan_revision"] = int(plan_dict.get("plan_revision") or 1) + 1
+                plan_dict["status"] = "HUMAN_VERIFIED"
+                updated_shot_ids.append(plan_dict["shot_id"])
+
+    # 2. Apply explicit rejections ONLY to currently selected shots overlapping rejected ranges.
     for entry in candidates_list:
+        if not entry.get("selected"):
+            continue
         plan_dict = entry["plan"]
         if plan_dict.get("asset_id") != reviewed_document.asset_id:
             continue
         plan_range = tuple(plan_dict["source_range_ns"])
-        best_match = None
-        best_iou = 0.0
-        for ev_id, ev_range, pv in selected_event_ranges:
-            iou = temporal_iou(ev_range, plan_range)
-            if iou > best_iou:
-                best_iou = iou
-                best_match = (ev_id, ev_range, pv)
-        if best_match is not None and best_iou >= 0.15:
-            ev_id, _, pv = best_match
-            if entry.get("selected") or ev_id not in matched_events:
-                entry["selected"] = True
-                matched_events.add(ev_id)
-                if pv is not None:
-                    prev_pv = plan_dict.get("preferred_viewpoint")
-                    if prev_pv != pv:
-                        plan_dict["preferred_viewpoint"] = pv
-                        plan_dict["plan_revision"] = int(plan_dict.get("plan_revision") or 1) + 1
-                        plan_dict["status"] = "HUMAN_VERIFIED"
-                        updated_shot_ids.append(plan_dict["shot_id"])
-        elif entry.get("selected"):
-            if any(temporal_iou(rej_range, plan_range) >= 0.30 for rej_range in rejected_event_ranges):
-                entry["selected"] = False
+        if any(temporal_iou(rej_range, plan_range) >= 0.30 for rej_range in rejected_event_ranges):
+            entry["selected"] = False
+            selection_changed = True
 
-    # Synthesize ShotCandidatePlans for selected highlight events that had no prior candidate plan
-    # (e.g. when HighlightDocument has 5 events while initial auto-edit only planned 3 shots).
+    # 3. Synthesize ShotCandidatePlans ONLY for explicitly selected/overridden events missing from candidates.
     graph = graphs_by_asset.get(reviewed_document.asset_id) or next(iter(graphs_by_asset.values()), None)
     if graph is not None:
         aspect_ratio = job.output.aspect_ratio if job.output.aspect_ratio in ("16:9", "9:16") else "16:9"
-        for ev_id, ev_range, pv in selected_event_ranges:
+        for ev_id, ev_range, pv in explicit_selected_events:
             if ev_id in matched_events:
+                continue
+            already_covered = any(
+                entry.get("selected")
+                and entry["plan"].get("asset_id") == reviewed_document.asset_id
+                and temporal_iou(ev_range, tuple(entry["plan"]["source_range_ns"])) >= 0.15
+                for entry in candidates_list
+            )
+            if already_covered:
+                matched_events.add(ev_id)
                 continue
             intent = ShotIntent(
                 target_subject="scene_anchor",
@@ -599,17 +700,31 @@ def apply_highlight_review_to_project(
             candidates_list.append(cand.model_dump(mode="json", by_alias=True))
             updated_shot_ids.append(plan.shot_id)
             matched_events.add(ev_id)
+            selection_changed = True
 
-    # Rebuild sequence_plan from updated selected candidates so plans_to_render matches current selections.
+    # 4. Preserve sequence order & untouched shot actions! Only rebuild sequence when selection
+    # changed or caller explicitly requests resequence=True, and ALWAYS pin camera actions and
+    # preserve original edit_goal / scene from previous sequence_plan.
     cand_models = [ShotCandidatePlan.model_validate(item) for item in candidates_list]
-    if any(c.selected for c in cand_models):
-        ordered, seq_plan = rebuild_sequence_plan(cand_models)
+    if any(c.selected for c in cand_models) and (resequence or selection_changed or prev_seq_ext is None):
+        orig_goal = str((prev_seq_ext or {}).get("edit_goal") or "balanced")
+        orig_scene = (prev_seq_ext or {}).get("scene")
+        ordered, seq_plan = rebuild_sequence_plan(
+            cand_models,
+            edit_goal=orig_goal,
+            scene=orig_scene,
+            camera_action_pinned=not resequence,
+        )
         apply_sequence_selection(candidates_list, ordered)
         new_project.save_extension(
             NAMESPACE,
             "sequence_plan",
             seq_plan.model_dump(mode="json", by_alias=True),
         )
+    elif prev_seq_ext is not None:
+        # Keep previous sequence_plan intact; update timestamps/revisions only for changed shots.
+        new_project.save_extension(NAMESPACE, "sequence_plan", prev_seq_ext)
+
     new_project.save_extension(NAMESPACE, "shot_plans", payload)
     render_result = render_selected_project_shots(
         new_project,
@@ -617,6 +732,32 @@ def apply_highlight_review_to_project(
         include_nle=job.output.include_uep,
         reuse_from_project=previous_project,
     )
+
+    # 5. Carry forward and recompute quality receipts so revised delivery.json never hides defects.
+    critic_list = _critic_reports(render_result)
+    unresolved = [r["shot_id"] for r in critic_list if r.get("status") != "PASS"]
+    critic_summary = {
+        "status": "PASS" if not unresolved else "PASS_WITH_GAP",
+        "reports": critic_list,
+        "unresolved_shot_ids": unresolved,
+        "rework_receipts": [],
+    }
+    pixel_verification = verify_rendered_sequence_pixels(render_result["shots"])
+    render_result_with_qa = {
+        **render_result,
+        "shot_critic": critic_summary,
+        "pixel_verification": pixel_verification,
+    }
+    # Preserve prior film_critic summary if available in previous workspace delivery.json
+    prior_delivery_path = workspace / "delivery.json"
+    if prior_delivery_path.is_file():
+        try:
+            prior_delivery = json.loads(prior_delivery_path.read_text(encoding="utf-8"))
+            if "film_critic" in prior_delivery:
+                render_result_with_qa["film_critic"] = prior_delivery["film_critic"]
+        except (OSError, json.JSONDecodeError):
+            pass
+
     delivery = finalize_delivery(
         job,
         version_workspace,
@@ -625,7 +766,7 @@ def apply_highlight_review_to_project(
         [],
         [render_result["receipt"]],
         project=new_project,
-        render_result=render_result,
+        render_result=render_result_with_qa,
     )
     reused_ids = [shot["shot_id"] for shot in render_result["shots"] if shot.get("reused")]
     rerendered_ids = [
@@ -646,6 +787,8 @@ def apply_highlight_review_to_project(
         "reused_shot_ids": reused_ids,
         "rerendered_shot_ids": rerendered_ids,
         "shot_hashes": shot_hashes,
+        "shot_critic": critic_summary,
+        "pixel_verification": pixel_verification.model_dump(mode="json", by_alias=True),
         "artifacts": [a.model_dump(mode="json") for a in delivery.get("artifacts", [])],
         "shots": [
             {

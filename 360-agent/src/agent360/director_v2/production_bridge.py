@@ -239,6 +239,12 @@ def audit_rendered_shots_with_director(
     """
     renders_dir = Path(renders_dir)
     renders_dir.mkdir(parents=True, exist_ok=True)
+    rendered_shots = [
+        shot
+        for shot in rendered_shots
+        if shot.get("render_status") == "RENDERED"
+        and Path(str(shot.get("output") or "")).is_file()
+    ]
 
     active_cands = (
         list(selected_candidates)

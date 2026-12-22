@@ -10,7 +10,10 @@ import typer
 
 
 def register_director_cli_commands(app: typer.Typer) -> None:
-    """Register v2.0 / v1.22+ diagnostic and AI Director commands onto the root Typer app."""
+    """Register v2.0 / v1.22+ diagnostic, Agent-Native, and AI Director commands onto the root Typer app."""
+    from agent360.cli_agent_native import register_agent_native_cli_commands
+
+    register_agent_native_cli_commands(app)
 
     @app.command("detect-projection")
     def detect_projection_cli(

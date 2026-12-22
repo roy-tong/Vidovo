@@ -51,6 +51,8 @@ class ObjectTrack(GraphModel):
 class ObjectNode(GraphModel):
     object_id: str
     object_type: str = "UNKNOWN"
+    label: Optional[str] = None
+    confidence: Optional[float] = Field(default=None, ge=0, le=1)
     tracks: List[ObjectTrack] = Field(default_factory=list)
     status: EvidenceStatus = "UNKNOWN"
     provenance: Optional[Provenance] = None
@@ -90,6 +92,7 @@ class SpatialGraph(GraphModel):
     asset_id: str
     source_asset_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     source_uri: Optional[str] = None
+    raw_source_uri: Optional[str] = None
     time_map_version: str
     calibration_version: str
     analysis_recipe_version: str
@@ -169,6 +172,7 @@ def build_spatial_graph_from_tracking(
     calibration_version: str = "coord_v1",
     analysis_recipe_version: str = "analysis_v1",
     source_uri: Optional[str] = None,
+    raw_source_uri: Optional[str] = None,
 ) -> SpatialGraph:
     provenance = Provenance(source="legacy_tracking", analysis_recipe_version=analysis_recipe_version)
     objects = []
@@ -190,8 +194,20 @@ def build_spatial_graph_from_tracking(
             ObjectNode(
                 object_id=track["subject_id"],
                 object_type=track["subject_hint"],
-                tracks=[ObjectTrack(track_id=f"track_{track['subject_id']}", observations=observations)],
-                status="UNKNOWN",
+                label=track.get("label") or track["subject_hint"],
+                confidence=track.get("confidence"),
+                tracks=[
+                    ObjectTrack(
+                        track_id=track.get("track_id") or f"track_{track['subject_id']}",
+                        observations=observations,
+                        association_confidence=track.get("confidence"),
+                    )
+                ],
+                status=(
+                    "OBSERVED"
+                    if any(item["observation_type"] == "DETECTION" for item in track["observations"])
+                    else "UNKNOWN"
+                ),
                 provenance=provenance,
             )
         )
@@ -201,6 +217,7 @@ def build_spatial_graph_from_tracking(
         asset_id=asset_id,
         source_asset_hash=source_asset_hash,
         source_uri=source_uri,
+        raw_source_uri=raw_source_uri,
         time_map_version=time_map_version,
         calibration_version=calibration_version,
         analysis_recipe_version=analysis_recipe_version,

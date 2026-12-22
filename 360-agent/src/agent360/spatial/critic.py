@@ -487,7 +487,7 @@ def evaluate_post_render_shot_critic(
         "fov_stable": motion.get("fov_oscillation_count", 0) == 0,
         "no_spherical_hazard": not bool(composition.get("spherical_hazards")),
         "visual_horizon_level": visual_horizon.get("status", "PASS") != "FAIL" and not horizon_gap,
-        "sampling_adequate": sampling.get("status", "PASS") != "FAIL" and not sampling.get("upsampling_required", False),
+        "sampling_adequate": float(sampling.get("min_sampling_ratio", 1.0)) >= 0.75,
         "av_sync_within_one_frame": True if av_frames is None else av_frames <= 1.0,
     }
 

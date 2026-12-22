@@ -54,6 +54,14 @@ def build_planar_video_filter(
     x0 = max(0, min(source_width - crop_w, int(round((first.cx - first.width / 2.0) * source_width))))
     y0 = max(0, min(source_height - crop_h, int(round((first.cy - first.height / 2.0) * source_height))))
 
+    stab_strength = float(getattr(plan.motion, "stabilization_strength", 0.0) or 0.0)
+    stab_filter = ""
+    if stab_strength >= 0.08:
+        # Bounded FFmpeg deshake edge-mirror stabilization governed by resolution budget
+        rx = max(8, min(48, int(round(stab_strength * 48))))
+        ry = max(8, min(48, int(round(stab_strength * 48))))
+        stab_filter = f"deshake=x=-1:y=-1:w=-1:h=-1:rx={rx}:ry={ry}:edge=mirror,"
+
     if is_dynamic:
         x1 = max(0, min(source_width - crop_w, int(round((last.cx - last.width / 2.0) * source_width))))
         y1 = max(0, min(source_height - crop_h, int(round((last.cy - last.height / 2.0) * source_height))))
@@ -61,12 +69,14 @@ def build_planar_video_filter(
         x_expr = f"max(0\\,min({source_width - crop_w}\\,{x0}+({x1 - x0})*min(1\\,t/{dur_s:.4f})))"
         y_expr = f"max(0\\,min({source_height - crop_h}\\,{y0}+({y1 - y0})*min(1\\,t/{dur_s:.4f})))"
         return (
+            f"{stab_filter}"
             f"crop=w={crop_w}:h={crop_h}:x='{x_expr}':y='{y_expr}',"
             f"scale={w_out}:{h_out}:flags=lanczos,"
             f"fps={fps_str}"
         )
 
     return (
+        f"{stab_filter}"
         f"crop={crop_w}:{crop_h}:{x0}:{y0},"
         f"scale={w_out}:{h_out}:flags=lanczos,"
         f"fps={fps_str}"

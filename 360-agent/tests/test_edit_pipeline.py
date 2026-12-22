@@ -1142,3 +1142,68 @@ def test_director_selection_is_authoritative_for_render_order():
     assert [candidate.plan.shot_id for candidate in rendered] == [
         cut.shot_id for cut in sequence_plan.cuts
     ]
+
+
+def _two_subject_graph():
+    def observations(prefix, count):
+        return [
+            Observation(
+                observation_id=f"{prefix}_obs_{index}",
+                media_time_ns=index * 100_000_000,
+                direction_xyz=[0, 0, 1],
+                observation_type="DETECTION",
+                status="OBSERVED",
+                provenance={"source": "fixture", "analysis_recipe_version": "v1"},
+            )
+            for index in range(count)
+        ]
+
+    return SpatialGraph(
+        graph_id="graph_two",
+        graph_revision=1,
+        asset_id="asset_two",
+        source_asset_hash="a" * 64,
+        time_map_version="time_v1",
+        calibration_version="coord_v1",
+        analysis_recipe_version="analysis_v1",
+        created_at="2026-12-06T00:00:00Z",
+        objects=[
+            ObjectNode(
+                object_id="subject_primary",
+                tracks=[ObjectTrack(track_id="track_primary", observations=observations("primary", 2))],
+                status="OBSERVED",
+            ),
+            ObjectNode(
+                object_id="subject_secondary",
+                tracks=[ObjectTrack(track_id="track_secondary", observations=observations("secondary", 6))],
+                status="OBSERVED",
+            ),
+        ],
+    )
+
+
+def test_target_candidate_prefers_declared_event_subject_order():
+    from agent360.edit_pipeline_highlight import _target_for_candidate
+
+    graph = _two_subject_graph()
+    target = _target_for_candidate(
+        graph,
+        {
+            "source_range_ns": [0, 600_000_000],
+            "editorial": {"subject_ids": ["subject_primary", "subject_secondary"]},
+        },
+    )
+
+    assert target == "subject_primary"
+
+
+def test_shot_plan_anchor_status_uses_observed_track():
+    from agent360.spatial.planning import ShotIntent, build_shot_plan
+
+    plan = build_shot_plan(
+        _two_subject_graph(),
+        ShotIntent(target_subject="subject_primary", camera_action="Follow"),
+        source_range_ns=(0, 600_000_000),
+    )
+
+    assert plan.anchor_status == "OBSERVED"

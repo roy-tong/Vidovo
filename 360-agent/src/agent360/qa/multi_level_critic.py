@@ -46,6 +46,7 @@ EditErrorCode = Literal[
     "E15",
     "E16",
     "E17",
+    "E18",
 ]
 
 ALL_EDIT_ERROR_CODES: tuple[EditErrorCode, ...] = (
@@ -66,6 +67,7 @@ ALL_EDIT_ERROR_CODES: tuple[EditErrorCode, ...] = (
     "E15",
     "E16",
     "E17",
+    "E18",
 )
 
 ERROR_CODE_DEFINITIONS: dict[EditErrorCode, dict[str, str]] = {
@@ -85,6 +87,7 @@ ERROR_CODE_DEFINITIONS: dict[EditErrorCode, dict[str, str]] = {
     "E14": {"level": "L4", "name": "emotion_mismatch", "zh": "情绪失配", "criterion": "配乐、剪辑节奏或运镜与用户表达意图相违背"},
     "E15": {"level": "L4", "name": "personal_significance_lost", "zh": "个人意义丢失", "criterion": "遗漏用户明确重视的人物或核心事件"},
     "E16": {"level": "L4", "name": "effect_overload", "zh": "效果堆砌", "criterion": "不必要的小行星特效、转场音效堆砌干扰内容"},
+    "E18": {"level": "L4", "name": "cross_modal_mismatch", "zh": "跨模态冲突", "criterion": "场景情绪氛围与运镜速度或音频强度明显违和"},
 }
 
 
@@ -265,7 +268,18 @@ def evaluate_shot_critic_l2(
             )
         )
 
-    # E02: Human Distortion & Nadir Selfie-Stick Intrusion
+    # E02: Human Distortion, Nadir Selfie-Stick Intrusion & Severe Horizon Tilt
+    if "severe_horizon_tilt" in shot.risk_flags:
+        findings.append(
+            EditDefectFinding(
+                code="E02",
+                level="L2",
+                severity="error",
+                shot_ids=[shot.shot_id],
+                message=f"{shot.shot_id}: rendered horizon is severely tilted (>= 15 deg)",
+                remedy="Apply IMU or spherical visual horizon leveling before rendering",
+            )
+        )
     if _skill_enforced(skill_registry, "cinematography/composition", active_context_tags):
         has_person = bool(shot.subject_ids) or any(c in shot.categories for c in ("emotion", "interaction", "dialogue"))
         if isinstance(shot.framing_recipe, ViewpointRecipe):
@@ -663,28 +677,21 @@ def evaluate_film_critic_l4(
             )
         )
 
-    # E17: Defaulted Evidence — quality fields on the active sequence are engineering
-    # placeholders (DEFAULTED) or of unknown origin (UNKNOWN). They keep the
-    # pipeline running, but a report that still carries them cannot pass.
+    # E17: Defaulted Evidence
     defaulted_shots = sorted({
-        s.shot_id
-        for s in shots
+        s.shot_id for s in shots
         if any(s.field_provenance.get(field) in ("DEFAULTED", "UNKNOWN") for field in QUALITY_EVIDENCE_FIELDS)
     })
     if defaulted_shots:
-        l4_findings.append(
-            EditDefectFinding(
-                code="E17",
-                level="L4",
-                severity="warning",
-                shot_ids=defaulted_shots,
-                message=(
-                    f"{len(defaulted_shots)} shot(s) carry DEFAULTED/UNKNOWN event_value, shot_quality, "
-                    "roles or dynamics; those values are not measured evidence"
-                ),
-                remedy="Re-measure from source/rendered pixels or import the planner's own provenance before judging quality",
-            )
-        )
+        l4_findings.append(EditDefectFinding(
+            code="E17", level="L4", severity="warning", shot_ids=defaulted_shots,
+            message=f"{len(defaulted_shots)} shot(s) carry DEFAULTED/UNKNOWN quality evidence",
+            remedy="Re-measure from source/rendered pixels before judging quality",
+        ))
+    # E18: Cross-Modal Consistency (Scene/Emotion x Camera Motion x Audio Intensity)
+    from agent360.qa.cross_modal_critic import detect_cross_modal_mismatch_e18
+    for item in detect_cross_modal_mismatch_e18(shots, brief, rhythm_plan):
+        l4_findings.append(EditDefectFinding(**item))  # type: ignore[arg-type]
 
     # Aggregate L1..L5 scores
     pool_roles_count = len({r for c in pool for r in infer_editorial_roles(c)})
@@ -732,6 +739,8 @@ def evaluate_film_critic_l4(
         veto_reasons.append("E15_cherished_subject_or_event_lost")
     if "E14" in has_code:
         veto_reasons.append("E14_severe_emotional_intent_mismatch")
+    if any("severe_horizon_tilt" in s.risk_flags for s in shots):
+        veto_reasons.append("E02_severe_horizon_tilt")
 
     hard_veto = len(veto_reasons) > 0
     if hard_veto or any(f.severity == "error" for f in all_findings):
@@ -758,6 +767,9 @@ def evaluate_film_critic_l4(
     )
 
     overall = round(0.15 * l1_score + 0.25 * l2_score + 0.25 * l3_score + 0.25 * l4_score + 0.10 * l5_score, 2)
+    if hard_veto:
+        # Non-compensatory cap: a vetoed sequence must never report an A/B-grade score like 86.02.
+        overall = min(overall, 59.0)
     return MultiLevelFilmCriticReport(
         verdict=verdict,
         overall_score=overall,

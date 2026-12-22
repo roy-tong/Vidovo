@@ -12,6 +12,7 @@ import pytest
 from agent360.storyboard import (
     CONFIRMATION_SCHEMA,
     SCHEMA,
+    build_folovo_media_result,
     load_storyboard,
     plan_from_storyboard,
     shot_payloads,
@@ -176,3 +177,41 @@ def test_storyboard_media_uses_source_time_and_marks_unknown_quality(tmp_path: P
     report = storyboard_material_report(document)
     assert report["intent_slots"][0]["program_range_ns"] != report["intent_slots"][0]["source_range_ns"]
     assert len(report["material_gaps"]) == 1
+
+
+def test_build_folovo_media_result_computes_real_sha256_and_fails_on_missing_file(tmp_path: Path):
+    clip = tmp_path / "renders" / "take-s01.mp4"
+    clip.parent.mkdir(parents=True, exist_ok=True)
+    clip.write_bytes(b"rendered vidovo take bytes")
+    expected = "sha256:" + hashlib.sha256(b"rendered vidovo take bytes").hexdigest()
+
+    result = build_folovo_media_result(
+        job_id="vid-job-99",
+        storyboard_handoff_id="folovo-demo-D1-storyboard",
+        base_dir=tmp_path,
+        take_exports=[
+            {
+                "asset_id": "A-S01",
+                "path": "renders/take-s01.mp4",
+                "kind": "mp4",
+                "shot_id": "S01",
+                "take_id": "take-2",
+                "slide_id": "03",
+                "claim_ids": ["C01"],
+            }
+        ],
+    )
+    assert result["deliverables"][0]["sha256"] == expected
+    assert result["deliverables"][0]["size_bytes"] == len(b"rendered vidovo take bytes")
+    assert result["host_verified"] is False
+    assert result["bindings"] == [
+        {"asset_id": "A-S01", "target_kind": "slide", "target_id": "03", "shot_id": "S01", "claim_ids": ["C01"]}
+    ]
+
+    with pytest.raises(FileNotFoundError):
+        build_folovo_media_result(
+            job_id="vid-job-100",
+            storyboard_handoff_id="folovo-demo-D1-storyboard",
+            base_dir=tmp_path,
+            take_exports=[{"path": "renders/missing.mp4", "shot_id": "S01"}],
+        )

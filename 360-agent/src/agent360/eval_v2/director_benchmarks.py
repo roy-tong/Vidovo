@@ -324,6 +324,18 @@ def build_e01_e16_positive_negative_corpus() -> dict[EditErrorCode, dict[str, An
             "pool": base_pool,
             "required_subjects": [],
         },
+        # E18 is a cross-modal consistency guard: calm/warm intent paired with violent camera whip.
+        "E18": {
+            "negative_shots": [
+                _make_benchmark_shot("neg_e18", "ev18", angular_speed_deg_s=58.0, motion_type="reveal", easing="linear"),
+            ],
+            "positive_shots": [
+                _make_benchmark_shot("pos_e18", "ev18", angular_speed_deg_s=6.0, motion_type="static", easing="hold"),
+            ],
+            "brief": std_brief.model_copy(update={"pacing_curve": "contemplative", "subject_domain": "family_memory"}),
+            "pool": base_pool,
+            "required_subjects": [],
+        },
     }
 
 

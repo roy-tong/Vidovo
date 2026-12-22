@@ -209,11 +209,14 @@ def render_stream_shot(
     motion_blur_samples: int = 1,
     shutter_angle_deg: float = 180.0,
     color_config: Optional[ColorDeliveryConfig] = None,
+    source_time_offset_ns: int = 0,
+    source_sha256: Optional[str] = None,
 ) -> RenderResult:
     output_path = output_path.resolve()
     if stream.source_path == output_path:
         raise ValueError("render output cannot overwrite its source")
-    if sha256_file(stream.source_path) != recipe.asset_sha256:
+    expected_source_sha256 = source_sha256 or recipe.asset_sha256
+    if sha256_file(stream.source_path) != expected_source_sha256:
         raise ValueError("render recipe source hash does not match the input stream")
     if model_sha256(camera) != recipe.virtual_camera_sha256:
         raise ValueError("render recipe camera hash does not match the virtual camera")
@@ -238,10 +241,17 @@ def render_stream_shot(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     start_ns, end_ns = recipe.rendered_range_ns
-    if end_ns > stream.duration_ns:
+    if source_time_offset_ns < 0:
+        raise ValueError("source time offset cannot be negative")
+    if start_ns < source_time_offset_ns:
+        raise ValueError("render range starts before the shifted source")
+    duration_tolerance_ns = frame_duration_ns // 2
+    if end_ns - source_time_offset_ns > stream.duration_ns + duration_tolerance_ns:
         raise ValueError(
-            f"render range ends at {end_ns} ns, beyond source duration {stream.duration_ns} ns"
+            f"render range ends at {end_ns} ns, beyond shifted source duration "
+            f"{stream.duration_ns + source_time_offset_ns} ns"
         )
+    seek_ns = start_ns - source_time_offset_ns
     rate = f"{recipe.frame_rate_num}/{recipe.frame_rate_den}"
     color_args = build_color_ffmpeg_args(color_config) if color_config is not None else None
     pixel_fmt = color_args["pixel_format"] if color_args is not None else recipe.pixel_format
@@ -269,7 +279,7 @@ def render_stream_shot(
         command.extend(
             [
                 "-ss",
-                f"{start_ns / 1_000_000_000:.9f}",
+                f"{seek_ns / 1_000_000_000:.9f}",
                 "-i",
                 str(stream.source_path),
                 "-map",
@@ -286,7 +296,7 @@ def render_stream_shot(
         command.extend(
             [
                 "-ss",
-                f"{start_ns / 1_000_000_000:.9f}",
+                f"{seek_ns / 1_000_000_000:.9f}",
                 "-t",
                 f"{src_duration_s:.9f}",
                 "-i",
@@ -350,16 +360,21 @@ def render_stream_shot(
     command.extend(["-movflags", "+faststart", str(output_path)])
 
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    source_frames = stream.iter_frames(start_ns=start_ns, end_ns=end_ns)
-    current = stream.read_frame(start_ns)
+    iteration_start_ns = seek_ns
+    iteration_end_ns = end_ns - source_time_offset_ns
+    source_frames = stream.iter_frames(start_ns=iteration_start_ns, end_ns=iteration_end_ns)
+    current = stream.read_frame(iteration_start_ns)
     following = next(source_frames, None)
-    while following is not None and following.media_time_ns <= start_ns:
+    while following is not None and following.media_time_ns <= iteration_start_ns:
         current = following
         following = next(source_frames, None)
     try:
         for offset_ns in source_offsets_ns:
             media_time_ns = start_ns + offset_ns
-            while following is not None and following.media_time_ns <= media_time_ns:
+            while (
+                following is not None
+                and following.media_time_ns <= media_time_ns - source_time_offset_ns
+            ):
                 current = following
                 following = next(source_frames, None)
             frame = _render_frame_with_motion_blur(
@@ -425,6 +440,8 @@ def validate_stream_render(
     camera: VirtualCamera,
     recipe: RenderRecipe,
     output_path: Path,
+    *,
+    source_time_offset_ns: int = 0,
 ) -> dict:
     time_base = TimeBase(num=recipe.frame_rate_den, den=recipe.frame_rate_num)
     expected_count = time_base.ns_to_frame_rounded(recipe.rendered_duration_ns)
@@ -458,7 +475,7 @@ def validate_stream_render(
     errors = []
     for index in indices:
         media_time_ns = start_ns + time_base.frame_to_ns(index)
-        source_frame = stream.read_frame(media_time_ns)
+        source_frame = stream.read_frame(media_time_ns - source_time_offset_ns)
         pose = camera.at(media_time_ns)
         expected = render_perspective(
             source_frame.rgb,

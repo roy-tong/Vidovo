@@ -220,9 +220,10 @@ def test_multi_angle_switch_changes_rendered_camera_and_preserves_unchanged_shot
         ev_id = events[0]["event_id"]
         angle_opts = hl_payload["multi_angle_options"][ev_id]
         assert len(angle_opts) == 4
+        # Without explicit observed road-direction evidence, the 2nd angle is honestly labeled alternate_view
         assert {o["angle_key"] for o in angle_opts} == {
             "rider_follow",
-            "road_pov",
+            "alternate_view",
             "third_person_env",
             "dynamic_reveal",
         }
@@ -244,7 +245,7 @@ def test_multi_angle_switch_changes_rendered_camera_and_preserves_unchanged_shot
 
         # 3. Pick angle A (rider_follow) and apply -> export version v2
         rider_opt = next(o for o in angle_opts if o["angle_key"] == "rider_follow")
-        road_opt = next(o for o in angle_opts if o["angle_key"] == "road_pov")
+        road_opt = next(o for o in angle_opts if o["angle_key"] in ("road_pov", "alternate_view"))
         hl_id = hl_payload["document"]["highlights"][0]["highlight_id"]
 
         code, _ = _http_json(

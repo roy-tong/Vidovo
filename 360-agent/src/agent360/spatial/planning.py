@@ -140,6 +140,30 @@ def _safe_identifier(value: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_") or "unknown"
 
 
+def _anchor_status(
+    graph: SpatialGraph,
+    target_subject: str,
+    source_range_ns: Optional[Tuple[int, int]],
+) -> str:
+    if target_subject == "scene_anchor":
+        return "UNKNOWN"
+    obj = next((item for item in graph.objects if item.object_id == target_subject), None)
+    if obj is None:
+        return "UNKNOWN"
+    start_ns, end_ns = source_range_ns or (0, 1 << 62)
+    statuses = {
+        observation.status
+        for track in obj.tracks
+        for observation in track.observations
+        if start_ns <= observation.media_time_ns <= end_ns
+    }
+    if statuses & {"OBSERVED", "HUMAN_VERIFIED"}:
+        return "OBSERVED"
+    if "INFERRED" in statuses:
+        return "INFERRED"
+    return "UNKNOWN"
+
+
 def build_shot_plan(
     graph: SpatialGraph,
     intent: ShotIntent,
@@ -197,7 +221,9 @@ def build_shot_plan(
         editorial=editorial,
         confidence=confidence,
         anchor_type="scene_anchor" if is_scene_anchor else "subject",
-        anchor_status="UNKNOWN",
+        anchor_status=(
+            "UNKNOWN" if is_scene_anchor else _anchor_status(graph, intent.target_subject, (start_ns, end_ns))
+        ),
         anchor_provenance="candidate_anchor" if is_scene_anchor else "spatial_graph",
         scene_direction_xyz=(scene_direction_xyz or (0, 0, 1)) if is_scene_anchor else None,
         narrative_intent=intent.narrative_intent,
@@ -213,6 +239,20 @@ def build_shot_plan(
 LEAD_ROOM_RAD = math.radians(12)
 MAX_SLERP_STEP_RAD = math.radians(15)
 COMPLETENESS_SAMPLE_COUNT = 2048
+
+
+def _decimate_subject_observations(
+    observations: list[Observation], min_interval_ns: int = 800_000_000,
+) -> list[Observation]:
+    if len(observations) <= 2:
+        return observations
+    result = [observations[0]]
+    for observation in observations[1:-1]:
+        if observation.media_time_ns - result[-1].media_time_ns >= min_interval_ns:
+            result.append(observation)
+    if observations[-1] is not result[-1]:
+        result.append(observations[-1])
+    return result
 
 
 def _subject_observations(plan: ShotPlanV2, graph: SpatialGraph) -> list[Observation]:
@@ -232,10 +272,18 @@ def _subject_observations(plan: ShotPlanV2, graph: SpatialGraph) -> list[Observa
 
 
 def _alpha_beta_smooth_directions(
-    observations: list[Observation], alpha: float = 0.55, beta: float = 0.15,
+    observations: list[Observation], alpha: float = 0.10, beta: float = 0.005,
 ) -> list[np.ndarray]:
     """Predictive alpha-beta tracker on the unit sphere to suppress jitter and overshoot."""
     raw = [np.asarray(obs.direction_xyz, dtype=np.float64) for obs in observations]
+    if len(raw) >= 9:
+        averaged = []
+        for index in range(len(raw)):
+            window = raw[max(0, index - 4): min(len(raw), index + 5)]
+            mean = np.mean(np.stack(window), axis=0)
+            norm = float(np.linalg.norm(mean))
+            averaged.append(mean / norm if norm > 1e-9 else raw[index])
+        raw = averaged
     if len(raw) <= 2:
         return raw
     pos = raw[0].copy()
@@ -275,7 +323,7 @@ def _lead_room_directions(plan: ShotPlanV2, observations: list[Observation]) -> 
     directions = [np.asarray(observation.direction_xyz, dtype=np.float64) for observation in observations]
     if plan.camera_action in ("Static", "Zoom"):
         return [directions[0]] * len(directions)
-    if plan.editorial and plan.camera_action == "Follow":
+    if plan.camera_action == "Follow":
         directions = _alpha_beta_smooth_directions(observations)
     if plan.framing_constraints.motion_direction_space != "preserve":
         return directions
@@ -292,6 +340,9 @@ def _lead_room_directions(plan: ShotPlanV2, observations: list[Observation]) -> 
         tangent /= norm
         # Adaptive lead room scaled mildly by motion magnitude, bounded within [6 deg, 15 deg].
         lead_rad = LEAD_ROOM_RAD if not plan.editorial else min(math.radians(15.0), max(math.radians(6.0), norm * 0.45))
+        # Large subjects already fill the frame; extra lead room pushes them over an edge.
+        if observations[index].angular_radius_rad >= math.radians(17.0):
+            lead_rad = 0.0
         result.append(
             current * math.cos(lead_rad) + tangent * math.sin(lead_rad)
         )
@@ -657,6 +708,8 @@ def compile_camera_trajectory(plan: ShotPlanV2, graph: SpatialGraph) -> VirtualC
         raise ValueError("shot plan and spatial graph revisions do not match")
     start_ns, end_ns = plan.source_range_ns
     observations = _subject_observations(plan, graph)
+    if plan.camera_action == "Follow" and len(observations) > 20:
+        observations = _decimate_subject_observations(observations)
     explicit_viewpoint = isinstance(plan.preferred_viewpoint, dict) and bool(plan.preferred_viewpoint)
     if explicit_viewpoint:
         keyframes = _compile_preferred_viewpoint_keyframes(plan, plan.preferred_viewpoint, observations)

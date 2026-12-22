@@ -35,14 +35,27 @@ def test_default_profile_is_task_with_at_most_12_tools(monkeypatch):
     assert set(active) == expected
 
 
-def test_full_profile_exposes_all_44_tools(monkeypatch):
+def test_agent_profile_exposes_14_symmetric_primitives(monkeypatch):
+    monkeypatch.setenv(mcp_server.MCP_PROFILE_ENV, "agent")
+
+    assert mcp_server.resolve_mcp_profile() == "agent"
+    active = mcp_server.get_active_mcp_tools()
+    assert len(active) == 14
+    assert "peek_spatial_view" in active
+    assert "triage_footage" in active
+    assert "apply_shot_patch" in active
+    assert "critique_film_quality" in active
+    assert "convert_project" in active
+
+
+def test_full_profile_exposes_all_tools(monkeypatch):
     monkeypatch.setenv(mcp_server.MCP_PROFILE_ENV, "full")
 
     assert mcp_server.resolve_mcp_profile() == "full"
     all_tools = mcp_server.get_all_mcp_tools()
     active = mcp_server.get_active_mcp_tools()
-    assert len(all_tools) == 48
-    assert len(active) == 48
+    assert len(all_tools) >= 53
+    assert len(active) == len(all_tools)
     assert set(mcp_server.TASK_PROFILE_TOOLS) < set(active)
 
 
@@ -53,9 +66,13 @@ def test_fastmcp_list_tools_respects_profile_dynamically(monkeypatch):
     assert len(task_names) == 12
     assert set(task_names) == set(mcp_server.TASK_PROFILE_TOOLS)
 
+    monkeypatch.setenv(mcp_server.MCP_PROFILE_ENV, "agent")
+    agent_tools = asyncio.run(mcp_server.mcp.list_tools())
+    assert len(agent_tools) == 14
+
     monkeypatch.setenv(mcp_server.MCP_PROFILE_ENV, "full")
     full_tools = asyncio.run(mcp_server.mcp.list_tools())
-    assert len(full_tools) == 48
+    assert len(full_tools) >= 53
 
     monkeypatch.setenv(mcp_server.MCP_PROFILE_ENV, "task")
     back_to_task = asyncio.run(mcp_server.mcp.list_tools())

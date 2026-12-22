@@ -341,16 +341,15 @@ def test_wp6_editing_skills_catalog_exceptions_and_ablation() -> None:
 
 def test_wp7_e01_e16_corpus_mos9_veto_bounded_rework_benchmarks_and_cli() -> None:
     assert len(BILIBILI_18_KNOWLEDGE_INDEX) == 18
-    # E01-E16 are the corpus-backed defect codes; E17 (defaulted evidence) is a
-    # provenance guard raised by the critic itself and has no corpus entry.
-    assert len(ALL_EDIT_ERROR_CODES) == 17
-    assert ALL_EDIT_ERROR_CODES[-1] == "E17"
+    # E01-E16 are the corpus-backed defect codes; E17 (defaulted evidence) & E18 (cross-modal mismatch)
+    assert len(ALL_EDIT_ERROR_CODES) == 18
+    assert ALL_EDIT_ERROR_CODES[-1] == "E18"
 
-    # 17/17 negative recall & 17/17 positive specificity (E17 = defaulted evidence)
+    # 18/18 negative recall & 18/18 positive specificity
     corpus_res = verify_positive_negative_corpus()
     assert corpus_res["verdict"] == "PASS", corpus_res["failures"]
-    assert corpus_res["negative_recall_count"] == 17
-    assert corpus_res["positive_specificity_count"] == 17
+    assert corpus_res["negative_recall_count"] == 18
+    assert corpus_res["positive_specificity_count"] == 18
 
     # Non-compensatory MOS9 hard-fail veto on missing cherished person (E15) + local rework recovery
     corpus = build_e01_e16_positive_negative_corpus()

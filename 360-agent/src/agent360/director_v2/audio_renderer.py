@@ -64,13 +64,86 @@ def snap_cut_durations_to_beats(
     return result
 
 
+def build_audio_cleaning_filter(
+    *,
+    highpass_hz: int = 80,
+    denoise_nf_db: float = -25.0,
+    compress: bool = True,
+    limit: bool = True,
+    target_lufs: Optional[float] = -14.0,
+    true_peak_db: float = -1.5,
+) -> str:
+    """Build deterministic FFmpeg voice/sync-audio cleaning & loudness normalization chain."""
+    parts: list[str] = []
+    if highpass_hz > 0:
+        parts.append(f"highpass=f={int(highpass_hz)}")
+    if denoise_nf_db < 0:
+        parts.append(f"afftdn=nf={float(denoise_nf_db):.1f}")
+    if compress:
+        parts.append("acompressor=threshold=-18dB:ratio=3:attack=10:release=120")
+    if limit:
+        parts.append("alimiter=limit=0.92")
+    if target_lufs is not None:
+        parts.append(f"loudnorm=I={float(target_lufs):.1f}:TP={float(true_peak_db):.1f}:LRA=11")
+    return ",".join(parts) if parts else "anull"
+
+
+def clean_and_normalize_audio(
+    input_path: Path,
+    output_path: Path,
+    *,
+    highpass_hz: int = 80,
+    denoise_nf_db: float = -25.0,
+    target_lufs: float = -14.0,
+    true_peak_db: float = -1.5,
+) -> dict[str, Any]:
+    """Run deterministic voice/audio cleaning (wind highpass, afftdn denoise, limiter, loudnorm)."""
+    src = Path(input_path).resolve()
+    dst = Path(output_path).resolve()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    af = build_audio_cleaning_filter(
+        highpass_hz=highpass_hz,
+        denoise_nf_db=denoise_nf_db,
+        target_lufs=target_lufs,
+        true_peak_db=true_peak_db,
+    )
+    cmd = [
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(src),
+        "-vn",
+        "-af",
+        af,
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        str(dst),
+    ]
+    subprocess.run(cmd, check=True)
+    return {
+        "schema": "vidovo.audio-clean-receipt/1",
+        "input_path": str(src),
+        "output_path": str(dst),
+        "filter_chain": af,
+        "target_lufs": target_lufs,
+        "status": "CLEANED" if dst.is_file() and dst.stat().st_size > 0 else "FAILED",
+    }
+
+
 def build_jl_cut_and_ducking_filtergraph(
     segments: Sequence[DirectedAudioSegment],
     *,
     has_music_bed: bool = False,
     music_input_index: Optional[int] = None,
+    clean_voice: bool = False,
+    target_lufs: Optional[float] = None,
 ) -> dict[str, Any]:
-    """Build deterministic FFmpeg filter_complex implementing real J/L cuts & music ducking."""
+    """Build deterministic FFmpeg filter_complex implementing real J/L cuts, voice cleaning & music ducking."""
     if not segments:
         raise ValueError("at least one audio segment is required")
 
@@ -78,6 +151,11 @@ def build_jl_cut_and_ducking_filtergraph(
     mix_labels: list[str] = []
     duck_windows: list[tuple[float, float, float]] = []
     cursor_s = 0.0
+    voice_clean = (
+        build_audio_cleaning_filter(target_lufs=None) + ","
+        if clean_voice
+        else ""
+    )
 
     for idx, seg in enumerate(segments):
         j_s = max(0.0, seg.audio_plan.j_cut_ms / 1000.0) if idx > 0 else 0.0
@@ -91,6 +169,7 @@ def build_jl_cut_and_ducking_filtergraph(
         lbl = f"a_seg_{idx}"
         filters.append(
             f"[{idx}:a]atrim=0:{seg.duration_s:.3f},asetpts=PTS-STARTPTS,"
+            f"{voice_clean}"
             f"afade=t=in:st=0:d={fade_in_s},afade=t=out:st={fade_out_start}:d={fade_out_s},"
             f"adelay={delay_ms}|{delay_ms}[{lbl}]"
         )
@@ -113,11 +192,12 @@ def build_jl_cut_and_ducking_filtergraph(
         )
         mix_labels.append("[a_music]")
 
+    post_mix = f",loudnorm=I={float(target_lufs):.1f}:TP=-1.5:LRA=11" if target_lufs is not None else ""
     if len(mix_labels) == 1:
-        filters.append(f"{mix_labels[0]}anull[a_out]")
+        filters.append(f"{mix_labels[0]}anull{post_mix}[a_out]")
     else:
         filters.append(
-            f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=longest:normalize=0[a_out]"
+            f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=longest:normalize=0{post_mix}[a_out]"
         )
 
     return {

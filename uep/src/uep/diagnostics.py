@@ -63,6 +63,54 @@ def _recipe(source: Path, camera: VirtualCamera, start_ns: int, end_ns: int, wid
 
 def probe_media(source_path: Path) -> dict:
     source_path = source_path.resolve()
+    with av.open(str(source_path)) as container:
+        if not container.streams.video:
+            raise ValueError(f"no video stream: {source_path}")
+        video = container.streams.video[0]
+        width = video.codec_context.width
+        height = video.codec_context.height
+        if width != height * 2:
+            is_still = (
+                video.codec_context.name == "mjpeg"
+                and video.frames == 0
+                and container.duration is None
+            )
+            duration_ns = (
+                round(Fraction(video.duration) * Fraction(video.time_base) * 1_000_000_000)
+                if video.duration is not None and video.time_base is not None
+                else (container.duration * 1000 if container.duration is not None else 0)
+            )
+            audio_stream = container.streams.audio[0] if container.streams.audio else None
+            return {
+                "schema": "uep.media-probe/1",
+                "status": "STILL_IMAGE" if is_still else "PLANAR",
+                "source": str(source_path),
+                "sha256": sha256_file(source_path),
+                "projection": "rectilinear",
+                "reference_frame": "delivery",
+                "sensor_status": "NOT_APPLICABLE",
+                "video": {
+                    "codec": video.codec_context.name,
+                    "pixel_format": video.codec_context.pix_fmt,
+                    "width": width,
+                    "height": height,
+                    "frame_rate": str(Fraction(video.average_rate)) if video.average_rate else "0",
+                    "frame_count": video.frames,
+                    "duration_ns": duration_ns,
+                    "first_pts_ticks": video.start_time,
+                    "time_base": str(video.time_base),
+                    "color_space": str(video.codec_context.colorspace),
+                    "color_range": str(video.codec_context.color_range),
+                    "color_primaries": str(video.codec_context.color_primaries),
+                    "color_transfer": str(video.codec_context.color_trc),
+                },
+                "audio": {
+                    "present": audio_stream is not None,
+                    "sample_rate": audio_stream.sample_rate if audio_stream else None,
+                    "channels": audio_stream.channels if audio_stream else None,
+                },
+                "note": "non-2:1 input is reported as planar/still, not as an equirectangular sphere",
+            }
     with EquirectangularSphericalStream(source_path) as stream:
         with av.open(str(source_path)) as container:
             video = container.streams.video[0]

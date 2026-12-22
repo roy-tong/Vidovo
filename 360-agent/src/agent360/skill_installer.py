@@ -5,6 +5,10 @@ from importlib import resources
 from pathlib import Path
 
 SKILL_RESOURCE = ("resources", "360-editing")
+MODERN_SKILL_RESOURCES: dict[str, tuple[str, ...]] = {
+    "vidovo": ("resources", "vidovo"),
+    "uep-interop": ("resources", "uep-interop"),
+}
 
 
 def _copy_resource_directory(source, destination: Path) -> None:
@@ -18,10 +22,11 @@ def _copy_resource_directory(source, destination: Path) -> None:
                 shutil.copy2(source_file, target)
 
 
-def skill_text() -> str:
+def skill_text(skill_name: str = "360-editing") -> str:
+    resource_tuple = MODERN_SKILL_RESOURCES.get(skill_name, SKILL_RESOURCE)
     return (
         resources.files("agent360")
-        .joinpath(*SKILL_RESOURCE, "SKILL.md")
+        .joinpath(*resource_tuple, "SKILL.md")
         .read_text(encoding="utf-8")
     )
 
@@ -31,3 +36,16 @@ def install_codex_skill(destination: Path) -> Path:
     target_directory = Path(destination) / "360-editing"
     _copy_resource_directory(source, target_directory)
     return target_directory / "SKILL.md"
+
+
+def install_all_skills(destination: Path, *, include_legacy: bool = False) -> dict[str, Path]:
+    """Install the modern `vidovo` and `uep-interop` skills into a host agent's skills directory."""
+    installed: dict[str, Path] = {}
+    for name, res_path in MODERN_SKILL_RESOURCES.items():
+        source = resources.files("agent360").joinpath(*res_path)
+        target_directory = Path(destination) / name
+        _copy_resource_directory(source, target_directory)
+        installed[name] = target_directory / "SKILL.md"
+    if include_legacy:
+        installed["360-editing"] = install_codex_skill(destination)
+    return installed
