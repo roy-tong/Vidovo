@@ -8,6 +8,7 @@ SKILL_RESOURCE = ("resources", "360-editing")
 MODERN_SKILL_RESOURCES: dict[str, tuple[str, ...]] = {
     "vidovo": ("resources", "vidovo"),
     "uep-interop": ("resources", "uep-interop"),
+    "editing-skills": ("resources", "editing-skills"),
 }
 
 
@@ -23,7 +24,14 @@ def _copy_resource_directory(source, destination: Path) -> None:
 
 
 def skill_text(skill_name: str = "360-editing") -> str:
-    resource_tuple = MODERN_SKILL_RESOURCES.get(skill_name, SKILL_RESOURCE)
+    if skill_name == "360-editing":
+        resource_tuple = SKILL_RESOURCE
+    elif skill_name in MODERN_SKILL_RESOURCES:
+        resource_tuple = MODERN_SKILL_RESOURCES[skill_name]
+    else:
+        raise KeyError(
+            f"Unknown Vidovo skill {skill_name!r} (available: {sorted([*MODERN_SKILL_RESOURCES, '360-editing'])})"
+        )
     return (
         resources.files("agent360")
         .joinpath(*resource_tuple, "SKILL.md")

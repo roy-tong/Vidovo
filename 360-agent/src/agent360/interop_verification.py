@@ -1,6 +1,6 @@
 """VID-03: Cross-platform NLE host detection, host receipt audit, and UEP format roundtrip verification.
 
-Schema: ``org.ovolab.vidovo.host-verification/1``.
+Schema: ``vidovo.host-verification/1``.
 Read-only host discovery; never fabricates desktop host receipts or hides missing hosts.
 """
 

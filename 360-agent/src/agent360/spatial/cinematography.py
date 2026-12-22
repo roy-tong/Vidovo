@@ -61,6 +61,9 @@ VIEWPOINT_GOAL_MODIFIERS: dict[str, dict[str, float]] = {
     "family_memory": {"composition": 1.25, "visibility": 1.2},
     "social_short": {"novelty": 1.4, "action_readability": 1.3},
     "pov_immersion": {"action_readability": 1.35, "environment_context": 1.25, "novelty": 1.2},
+    "highlight_reel": {"action_readability": 1.3, "novelty": 1.25, "composition": 1.15},
+    "event_record": {"visibility": 1.3, "environment_context": 1.2},
+    "cinematic": {"composition": 1.4, "quality": 1.35, "environment_context": 1.2},
 }
 
 MAX_EDITORIAL_HFOV_DEG = 120.0

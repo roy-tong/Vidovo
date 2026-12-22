@@ -23,6 +23,8 @@ from agent360.highlight.understanding import interpolate_direction, subject_kine
 from agent360.spatial.cinematography import (
     MAX_EDITORIAL_HFOV_DEG,
     MIN_EDITORIAL_HFOV_DEG,
+    VIEWPOINT_GOAL_MODIFIERS as GOAL_UTILITY_MODIFIERS,
+    VIEWPOINT_UTILITY_WEIGHTS,
     analyze_multi_subject_framing,
     assess_spherical_hazards,
     output_dimensions,
@@ -32,24 +34,6 @@ from agent360.spatial.cinematography import (
 )
 from agent360.spatial.graph import Observation, SpatialGraph
 
-VIEWPOINT_UTILITY_WEIGHTS = {
-    "visibility": 0.30,
-    "composition": 0.20,
-    "action_readability": 0.15,
-    "environment_context": 0.15,
-    "quality": 0.10,
-    "novelty": 0.10,
-}
-GOAL_UTILITY_MODIFIERS = {
-    "balanced": {},
-    "coverage": {"visibility": 1.15},
-    "curated": {"composition": 1.20, "quality": 1.20},
-    "travel_log": {"environment_context": 1.50, "composition": 1.15},
-    "sports_reel": {"action_readability": 1.45, "visibility": 1.15},
-    "family_memory": {"composition": 1.25, "visibility": 1.20},
-    "social_short": {"novelty": 1.35, "action_readability": 1.25},
-    "pov_immersion": {"action_readability": 1.30, "environment_context": 1.20},
-}
 VISIBILITY_SAMPLES = 512
 ANGLE_PREFERENCE = {
     "front": 0.92,

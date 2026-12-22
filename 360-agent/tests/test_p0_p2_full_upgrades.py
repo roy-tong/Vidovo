@@ -192,11 +192,12 @@ def test_p1_peek_triage_audio_clean_srt_covers_and_skills(tmp_path: Path) -> Non
     assert len(cleanup["pause_segments"]) == 1
     assert len(cleanup["false_starts"]) == 1
 
-    # Modern dual skills install
+    # Modern skills install (includes editing-skills bundle)
     installed = install_all_skills(tmp_path / "skills")
-    assert set(installed.keys()) == {"vidovo", "uep-interop"}
+    assert set(installed.keys()) == {"vidovo", "uep-interop", "editing-skills"}
     assert "peek_spatial_view" in skill_text("vidovo")
     assert "uep project convert" in skill_text("uep-interop")
+    assert len(skill_text("editing-skills")) > 100
 
 
 def test_p2_planar_deshake_dual_aspect_and_dirty_bench(tmp_path: Path) -> None:
