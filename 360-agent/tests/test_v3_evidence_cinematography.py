@@ -68,9 +68,23 @@ def test_multi_angle_observed_directions_control_road_and_reveal() -> None:
     by_key = {item["angle_key"]: item for item in report["options"]}
     assert by_key["road_pov"]["yaw_deg"] == -135.0
     assert by_key["road_pov"]["evidence_refs"] == ["road_obs"]
+    assert by_key["road_pov"]["evidence_status"] == "OBSERVED"
     assert by_key["third_person_env"]["yaw_deg"] == 45.0
     assert by_key["dynamic_reveal"]["end_yaw_deg"] == 110.0
+    assert by_key["dynamic_reveal"]["evidence_status"] == "OBSERVED"
     assert report["rejected_options"] == []
+
+
+def test_multi_angle_user_parameters_without_refs_are_not_observations() -> None:
+    report = build_multi_angle_option_report(
+        event_id="e1", source_range_ns=(0, 4_000_000_000),
+        base_yaw_deg=20.0, base_pitch_deg=3.0,
+        spatial_evidence={"road": {"yaw_deg": 45.0}, "reveal": {"end_yaw_deg": 75.0}},
+    )
+    by_key = {item["angle_key"]: item for item in report["options"]}
+    for key in ("road_pov", "dynamic_reveal"):
+        assert by_key[key]["evidence_status"] == "USER_DECLARED"
+        assert by_key[key]["evidence_refs"] == []
 
 
 def test_expression_proposals_require_pov_reveal_evidence_and_respect_static_events() -> None:

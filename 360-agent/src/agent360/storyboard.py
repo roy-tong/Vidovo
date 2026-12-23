@@ -470,13 +470,20 @@ def build_folovo_media_result(
             raise ValueError(f"take export {idx} requires path")
         resolved = Path(raw_path).expanduser()
         if not resolved.is_absolute() and root is not None:
-            resolved = (root / resolved).resolve()
+            resolved = root / resolved
+        resolved = resolved.resolve()
         if not resolved.is_file():
             raise FileNotFoundError(f"take export {idx} file does not exist: {resolved}")
 
         digest, size_bytes = _file_sha256(resolved)
         asset_id = str(item.get("asset_id") or f"vid-asset-{idx:02d}").strip()
-        stored_path = raw_path if root is not None and not Path(raw_path).is_absolute() else str(resolved)
+        if root is not None:
+            try:
+                stored_path = resolved.relative_to(root).as_posix()
+            except ValueError as exc:
+                raise ValueError(f"take export {idx} escapes base_dir: {raw_path}") from exc
+        else:
+            stored_path = str(resolved)
         entry: Dict[str, Any] = {
             "asset_id": asset_id,
             "path": stored_path,

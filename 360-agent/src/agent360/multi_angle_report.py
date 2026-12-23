@@ -231,8 +231,8 @@ def build_multi_angle_option_report(
                 "roll_deg": 0.0,
                 "hfov_deg": float(road_evidence.get("hfov_deg", 94.0)),
                 "allow_off_subject": True,
-                "evidence_status": "OBSERVED",
-                "evidence_refs": list(road_evidence.get("evidence_refs") or ["road_observation"]),
+                "evidence_status": "OBSERVED" if road_evidence.get("evidence_refs") else "USER_DECLARED",
+                "evidence_refs": list(road_evidence.get("evidence_refs") or []),
                 "keyframes": _kf_pair(road_yaw, road_pitch, float(road_evidence.get("hfov_deg", 94.0))),
             }
         )
@@ -280,7 +280,10 @@ def build_multi_angle_option_report(
             "roll_deg": 0.0,
             "hfov_deg": env_hfov,
             "allow_off_subject": True,
-            "evidence_status": "OBSERVED" if environment_evidence else "INFERRED",
+            "evidence_status": (
+                "OBSERVED" if environment_evidence.get("evidence_refs")
+                else "USER_DECLARED" if environment_evidence else "INFERRED"
+            ),
             "evidence_refs": list(environment_evidence.get("evidence_refs") or ([best.shot_id] if best else [])),
             "keyframes": _kf_pair(env_yaw, env_pitch, env_hfov),
         }
@@ -324,7 +327,10 @@ def build_multi_angle_option_report(
                     "hfov_deg": 68.0,
                     "end_hfov_deg": reveal_end_hfov,
                     "allow_off_subject": True,
-                    "evidence_status": "OBSERVED" if reveal_evidence else "INFERRED",
+                    "evidence_status": (
+                        "OBSERVED" if reveal_evidence.get("evidence_refs") or cinematic is not None
+                        else "USER_DECLARED" if reveal_evidence else "INFERRED"
+                    ),
                     "evidence_refs": list(reveal_evidence.get("evidence_refs") or ([cinematic.shot_id] if cinematic else [])),
                     "keyframes": _kf_pair(
                         reveal_start_yaw,
