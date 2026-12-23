@@ -474,6 +474,7 @@ def test_full_project_validation_runs_once_for_multiple_reused_shots(
     monkeypatch,
 ):
     import agent360.spatial.workflows as workflows
+    import agent360.spatial.workflow_checkpoints as workflow_checkpoints
     from test_edit_pipeline import _selected_project
 
     previous, _ = _selected_project(tmp_path)
@@ -496,14 +497,14 @@ def test_full_project_validation_runs_once_for_multiple_reused_shots(
         "shot_plans",
         previous.read_extension(NAMESPACE, "shot_plans"),
     )
-    validate = workflows.validate_project
+    validate = workflow_checkpoints.validate_project
     validation_calls = []
 
     def counted_validation(project, measured_shots=None):
         validation_calls.append(project.path)
         return validate(project, measured_shots=measured_shots)
 
-    monkeypatch.setattr(workflows, "validate_project", counted_validation)
+    monkeypatch.setattr(workflow_checkpoints, "validate_project", counted_validation)
     monkeypatch.setattr(
         workflows,
         "render_stream_shot",

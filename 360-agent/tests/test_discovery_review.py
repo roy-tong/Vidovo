@@ -133,7 +133,7 @@ def test_project_workflow_modification_deselects_and_preserves_other_plans(tmp_p
 
 
 def test_render_selected_shots_hashes_derived_source_once(tmp_path, monkeypatch):
-    from agent360.spatial import workflows
+    from agent360.spatial import workflow_checkpoints, workflows
 
     source = tmp_path / "sphere.mp4"
     source.write_bytes(b"derived-sphere")
@@ -228,7 +228,7 @@ def test_render_selected_shots_hashes_derived_source_once(tmp_path, monkeypatch)
         },
     )
     monkeypatch.setattr(
-        workflows,
+        workflow_checkpoints,
         "validate_project",
         lambda *args, **kwargs: {
             "gates": {

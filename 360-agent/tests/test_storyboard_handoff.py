@@ -203,6 +203,12 @@ def test_build_folovo_media_result_computes_real_sha256_and_fails_on_missing_fil
     )
     assert result["deliverables"][0]["sha256"] == expected
     assert result["deliverables"][0]["size_bytes"] == len(b"rendered vidovo take bytes")
+    assert result["deliverables"][0]["path"] == "renders/take-s01.mp4"
+    absolute = build_folovo_media_result(
+        job_id="vid-job-absolute", storyboard_handoff_id="folovo-demo-D1-storyboard",
+        base_dir=tmp_path, take_exports=[{"path": str(clip), "shot_id": "S01"}],
+    )
+    assert absolute["deliverables"][0]["path"] == "renders/take-s01.mp4"
     assert result["host_verified"] is False
     assert result["bindings"] == [
         {"asset_id": "A-S01", "target_kind": "slide", "target_id": "03", "shot_id": "S01", "claim_ids": ["C01"]}
