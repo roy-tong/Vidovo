@@ -16,7 +16,7 @@ from agent360.spatial import cinematography
 
 SRC_ROOT = Path(skill_installer.__file__).resolve().parent
 SIBLING_IMPORTS = {"askovo", "growovo", "verovo", "buyer_ledger", "verovo_healthcheck", "folovo", "resovo", "adovo"}
-FORBIDDEN_MARKERS = ("/Users/roytong", "/Users/tongxiarui", "05-工具中心", "03-个人与求职")
+FORBIDDEN_MARKERS = ("/Users/roytong", "/Users/tongxiarui", "05-工具中心", "03-个人与求职", "03-个人思考")
 
 
 class VidovoArchitectureInvariantsTest(unittest.TestCase):
