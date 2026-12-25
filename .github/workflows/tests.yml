@@ -39,5 +39,6 @@ jobs:
         run: cargo build --release --manifest-path uep/native/reproject/Cargo.toml
       - name: Install UEP and verify bitwise native parity
         run: |
-          python -m pip install numpy pytest 'ovo-lab>=1.1.1'
-          PYTHONPATH="$PWD/uep/src" UEP_NATIVE_LIBRARY="$PWD/uep/native/reproject/target/release/libuep_reproject_native.so"             python -m pytest uep/tests/test_reproject_native.py uep/tests/test_reproject.py uep/tests/test_reprojection_benchmark.py -q
+          python -m pip install --upgrade pip
+          python -m pip install -e './uep[test]' 'ovo-lab>=1.1.1'
+          PYTHONPATH="$PWD/uep/src" UEP_NATIVE_LIBRARY="$PWD/uep/native/reproject/target/release/libuep_reproject_native.so"             python -m pytest uep/tests/test_reproject_native.py uep/tests/test_reproject.py uep/tests/test_projection_v2.py -q
