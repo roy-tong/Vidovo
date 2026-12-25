@@ -1,3 +1,3 @@
 """AI Native Virtual Cinematography Agent."""
 
-__version__ = "1.25.1"
+__version__ = "1.25.2"
