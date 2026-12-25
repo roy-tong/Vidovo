@@ -22,8 +22,8 @@ telemetry = ["ovo-lab>=1.1.1"]
 test = ["pytest>=8,<9"]
 
 [project.scripts]
-360agent = "agent360.cli:app"
-vidovo = "agent360.cli:app"
+360agent = "agent360.fast_cli:main"
+vidovo = "agent360.fast_cli:main"
 
 [project.urls]
 Homepage = "https://github.com/roy-tong/Vidovo"
