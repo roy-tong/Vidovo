@@ -6,6 +6,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from uep.reproject_native import sample_bilinear_lut_u8
 from uep.spatial import normalize_quaternion, quaternion_to_matrix
 
 
@@ -303,6 +304,9 @@ def render_projection(
         projection,
         dist_key,
     )
+    native_out = sample_bilinear_lut_u8(image, lut)
+    if native_out is not None:
+        return native_out
     sampled = _sample_with_lut(image, lut)
     return np.clip(np.rint(sampled), 0, 255).astype(np.uint8)
 
