@@ -1,6 +1,6 @@
 [package]
 name = "uep-reproject-native"
-version = "1.25.2"
+version = "1.25.4"
 edition = "2021"
 description = "Optional pure-Rust bilinear sampling kernel for UEP projection"
 
