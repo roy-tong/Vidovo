@@ -42,7 +42,8 @@ jobs:
           python -m pip install --upgrade pip
           cargo build --release --manifest-path uep/native/reproject/Cargo.toml
           python -m pip install -e './uep[test]' -e './360-agent[test]'
-          python -m pytest uep/tests 360-agent/tests
+          python -m pytest uep/tests
+          python -m pytest 360-agent/tests
           PYTHONPATH="$PWD/uep/src" UEP_NATIVE_LIBRARY="$PWD/uep/native/reproject/target/release/libuep_reproject_native.so" python -m pytest uep/tests/test_reproject_native.py -q
       - name: Build sdist and pure vidovo distribution
         run: |
