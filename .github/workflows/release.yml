@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -69,7 +73,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, label: linux-x86_64 }
-          - { os: macos-13, label: macos-x86_64 }
+          - { os: macos-15-intel, label: macos-x86_64 }
           - { os: macos-latest, label: macos-arm64 }
           - { os: windows-latest, label: windows-x86_64 }
     runs-on: ${{ matrix.os }}
@@ -88,8 +92,8 @@ jobs:
       - name: Verify installed wheel loads bundled native library
         run: |
           python -m venv /tmp/uep-native-smoke
-          /tmp/uep-native-smoke/bin/python -m pip install dist/uep/uep-*.whl
-          /tmp/uep-native-smoke/bin/python -c "from uep.reproject_native import native_available; assert native_available(), 'bundled native library unavailable'"
+          python -c "import glob,subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/uep/uep-*.whl')[0]])"
+          python -c "from uep.reproject_native import native_available; assert native_available(), 'bundled native library unavailable'"
       - uses: actions/upload-artifact@v4
         with:
           name: uep-wheel-${{ matrix.label }}
