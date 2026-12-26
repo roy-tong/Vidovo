@@ -62,6 +62,7 @@ Run the two pytest roots separately: they contain same-named modules. Python 3.1
 - `vidovo edit --discovery-only` stops after candidate discovery and does not render; `--reframe-only` exports individual clips and skips the highlight reel; `--highlight-document` uses a reviewed highlight document to drive candidate selection. A highlight document is a planning/review artifact until the render adapter is verified.
 - `vidovo formats --json` reports the input format matrix with `SUPPORTED`, `PARTIAL`, `BLOCKED_BACKEND` and `UNSUPPORTED`; a missing local backend is not a support claim. `vidovo qc` checks stream facts only; editorial, platform and host gates remain separate.
 - `uep` and `vidovo` share the product version. A release tag must point to `main`, and both package versions must match the tag.
+- Platform `uep` wheels bundle `uep/native/reproject` and use architecture-specific tags (`arm64`/`x86_64` on macOS). CI verifies native parity and clean wheel loading before publishing `uep` to PyPI. `UEP_SKIP_RUST_BUILD=1` is only for explicit pure-Python builds.
 - Trusted publishing uses GitHub OIDC; no API token is stored. Pending publishers must name `roy-tong/Vidovo`, workflow `release.yml`, and environments `pypi-uep` / `pypi-vidovo`.
 - Release notes live in `docs/release-vX.Y.Z.md`; update the root README version line when the product version changes.
 

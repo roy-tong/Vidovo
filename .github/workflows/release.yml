@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag, for example v1.5.2"
+        description: "Existing release tag, for example v1.25.5"
         required: true
-        default: "v1.5.2"
+        default: "v1.25.5"
 
 permissions:
   contents: read
@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Require tag on main and matching package versions
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
@@ -36,22 +37,23 @@ jobs:
           test "$TAG" = "v$UEP_VER"
           test "$UEP_VER" = "$VID_VER"
           echo "release guard: $TAG -> $TARGET on origin/main, version $UEP_VER"
-      - name: Install and run both test suites
+      - name: Install, test and verify native parity
         run: |
           python -m pip install --upgrade pip
+          cargo build --release --manifest-path uep/native/reproject/Cargo.toml
           python -m pip install -e './uep[test]' -e './360-agent[test]'
-          python -m pytest uep/tests
-          python -m pytest 360-agent/tests
-      - name: Build and inspect both distributions
+          python -m pytest uep/tests 360-agent/tests
+          PYTHONPATH="$PWD/uep/src" UEP_NATIVE_LIBRARY="$PWD/uep/native/reproject/target/release/libuep_reproject_native.so" python -m pytest uep/tests/test_reproject_native.py -q
+      - name: Build sdist and pure vidovo distribution
         run: |
           python -m pip install --upgrade build twine
-          python -m build uep --outdir dist/uep
+          UEP_SKIP_RUST_BUILD=1 python -m build uep --sdist --outdir dist/uep-sdist
           python -m build 360-agent --outdir dist/vidovo
-          python -m twine check dist/uep/* dist/vidovo/*
+          python -m twine check dist/uep-sdist/* dist/vidovo/*
       - uses: actions/upload-artifact@v4
         with:
-          name: uep-dist
-          path: dist/uep/*
+          name: uep-sdist
+          path: dist/uep-sdist/*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -59,18 +61,49 @@ jobs:
           path: dist/vidovo/*
           if-no-files-found: error
 
-  github-release:
+  uep-wheels:
     needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, label: linux-x86_64 }
+          - { os: macos-13, label: macos-x86_64 }
+          - { os: macos-latest, label: macos-arm64 }
+          - { os: windows-latest, label: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build platform UEP wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build uep --wheel --outdir dist/uep
+      - name: Verify installed wheel loads bundled native library
+        run: |
+          python -m venv /tmp/uep-native-smoke
+          /tmp/uep-native-smoke/bin/python -m pip install dist/uep/uep-*.whl
+          /tmp/uep-native-smoke/bin/python -c "from uep.reproject_native import native_available; assert native_available(), 'bundled native library unavailable'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uep-wheel-${{ matrix.label }}
+          path: dist/uep/*.whl
+          if-no-files-found: error
+
+  github-release:
+    needs: uep-wheels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: "*-dist"
+          pattern: "*"
           merge-multiple: true
           path: dist
       - name: Create or update the GitHub release
@@ -85,7 +118,7 @@ jobs:
           fi
 
   publish-uep:
-    needs: verify
+    needs: uep-wheels
     runs-on: ubuntu-latest
     environment: pypi-uep
     permissions:
@@ -93,7 +126,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: uep-dist
+          pattern: "uep-*"
+          merge-multiple: true
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:

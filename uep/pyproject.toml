@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=70.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "uep"
-version = "1.25.4"
+version = "1.25.5"
 description = "Universal Editing Protocol runtime"
 readme = "README.md"
 license = { text = "MIT" }
@@ -39,3 +39,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.setuptools.package-data]
+uep = ["_native/*"]

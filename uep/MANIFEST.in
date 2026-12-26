@@ -1,0 +1,2 @@
+recursive-include native/reproject *.rs *.toml *.lock *.md
+global-exclude __pycache__ *.py[cod] target
