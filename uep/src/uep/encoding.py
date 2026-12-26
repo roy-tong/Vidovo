@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-import imageio_ffmpeg
+from uep.ffmpeg_locator import get_ffmpeg_exe
 
 
 SUPPORTED_VIDEO_CODECS = frozenset({"h264_videotoolbox", "libx264"})
@@ -35,7 +35,7 @@ def video_encoder_arguments(codec: str, preset: Optional[str] = None) -> List[st
 
 
 def ffmpeg_identity() -> dict[str, str]:
-    executable = Path(imageio_ffmpeg.get_ffmpeg_exe()).resolve()
+    executable = Path(get_ffmpeg_exe()).resolve()
     version_output = subprocess.run(
         [str(executable), "-version"], check=True, capture_output=True, text=True
     ).stdout

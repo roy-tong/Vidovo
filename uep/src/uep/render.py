@@ -5,11 +5,11 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 
 from uep.encoding import ffmpeg_identity, video_encoder_arguments
+from uep.ffmpeg_locator import get_ffmpeg_exe
 from uep.project import RenderRecipe, sha256_file
 from uep.reproject import estimate_effective_horizontal_samples, render_perspective
 from uep.spatial import VirtualCamera
@@ -27,7 +27,7 @@ class RenderResult:
 
 
 def _ffmpeg_version() -> str:
-    executable = imageio_ffmpeg.get_ffmpeg_exe()
+    executable = get_ffmpeg_exe()
     output = subprocess.run(
         [executable, "-version"], check=True, capture_output=True, text=True
     ).stdout
@@ -75,7 +75,7 @@ def render_shot(
     start_ns, _ = recipe.rendered_range_ns
     rate = f"{recipe.frame_rate_num}/{recipe.frame_rate_den}"
     command = [
-        imageio_ffmpeg.get_ffmpeg_exe(),
+        get_ffmpeg_exe(),
         "-hide_banner",
         "-loglevel",
         "error",
