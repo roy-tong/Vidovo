@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vidovo"
-version = "1.25.5"
+version = "1.25.6"
 description = "AI spatial cinematography and editing runtime with UEP, Spatial Graph, MCP and NLE interoperability"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
-  "uep>=1.25.5,<2",
+  "uep>=1.25.6,<2",
   "ovo-lab>=1.8.0",
   "mcp>=1.12.1,<2",
   "pydantic>=2.10,<3",

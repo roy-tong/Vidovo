@@ -6,7 +6,7 @@
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [Vidovo 产品页](https://roy-tong.github.io/ovo/vidovo/) · [X @elliwoodtong](https://x.com/elliwoodtong) · [OVO Discord](https://discord.gg/UqrM8MCXb) · [MIT License](LICENSE)
 
-> **OVO Lab 开源双旗舰之一（工程候选 `v1.25.5`）：** 已通 CapCut 9.9.0 真机闭环与真实 360 原片实测；真实 VLM、双人 Gold Set 与 Premiere/Resolve 真机宿主验收仍在进行，暂不进入专业服务委托列表。
+> **OVO Lab 开源双旗舰之一（工程候选 `v1.25.6`）：** 已通 CapCut 9.9.0 真机闭环与真实 360 原片实测；真实 VLM、双人 Gold Set 与 Premiere/Resolve 真机宿主验收仍在进行，暂不进入专业服务委托列表。
 
 ---
 
