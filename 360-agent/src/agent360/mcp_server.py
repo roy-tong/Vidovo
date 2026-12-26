@@ -725,6 +725,45 @@ def apply_mcp_profile_filter(server=mcp, profile: Optional[str] = None) -> None:
 apply_mcp_profile_filter(mcp)
 
 
+def install_strict_parameter_errors(server=mcp) -> None:
+    """Expose schema/Pydantic argument errors as JSON-RPC -32602 without input dumps."""
+    import jsonschema
+    from mcp import types
+    from mcp.shared.exceptions import McpError
+
+    low = server._mcp_server
+    original = low.request_handlers[types.CallToolRequest]
+
+    async def strict_call_tool(request):
+        name = request.params.name
+        arguments = request.params.arguments or {}
+        tool = server._tool_manager.get_tool(name)
+        if tool is None:
+            raise McpError(types.ErrorData(code=-32602, message="Unknown MCP tool", data={"tool": name}))
+        try:
+            jsonschema.validate(instance=arguments, schema=tool.parameters)
+        except jsonschema.ValidationError as exc:
+            path = ".".join(str(p) for p in exc.absolute_path)
+            raise McpError(types.ErrorData(
+                code=-32602,
+                message="Invalid tool parameters",
+                data={"tool": name, "field": path or "arguments", "validator": str(exc.validator)},
+            ))
+        result = await original(request)
+        body = getattr(result, "root", result)
+        texts = [getattr(c, "text", "") for c in (getattr(body, "content", None) or [])]
+        if getattr(body, "isError", False) and any("validation error" in t.lower() for t in texts):
+            raise McpError(types.ErrorData(
+                code=-32602, message="Invalid tool parameters", data={"tool": name, "field": "arguments"}
+            ))
+        return result
+
+    low.request_handlers[types.CallToolRequest] = strict_call_tool
+
+
+install_strict_parameter_errors(mcp)
+
+
 def run() -> None:
     try:
         from agent360 import telemetry as _telemetry
