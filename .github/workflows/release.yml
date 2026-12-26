@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -68,8 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, label: linux-x86_64 }
-          - { os: macos-13, label: macos-x86_64 }
+          - { os: macos-15-intel, label: macos-x86_64 }
           - { os: macos-latest, label: macos-arm64 }
           - { os: windows-latest, label: windows-x86_64 }
     runs-on: ${{ matrix.os }}
@@ -88,20 +91,45 @@ jobs:
       - name: Verify installed wheel loads bundled native library
         run: |
           python -m venv /tmp/uep-native-smoke
-          /tmp/uep-native-smoke/bin/python -m pip install dist/uep/uep-*.whl
-          /tmp/uep-native-smoke/bin/python -c "from uep.reproject_native import native_available; assert native_available(), 'bundled native library unavailable'"
+          python -c "import glob,subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install',glob.glob('dist/uep/uep-*.whl')[0]])"
+          python -c "from uep.reproject_native import native_available; assert native_available(), 'bundled native library unavailable'"
       - uses: actions/upload-artifact@v4
         with:
           name: uep-wheel-${{ matrix.label }}
           path: dist/uep/*.whl
           if-no-files-found: error
 
+
+  linux-uep-wheel:
+    needs: verify
+    runs-on: ubuntu-latest
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build manylinux wheel and normalize embedded tag
+        run: |
+          /opt/python/cp312-cp312/bin/python -m pip install build
+          /opt/python/cp312-cp312/bin/python -m build uep --wheel --outdir dist/uep
+          /opt/python/cp312-cp312/bin/python -c "import glob,zipfile,os,tempfile,shutil; p=glob.glob('dist/uep/uep-*.whl')[0]; q=p.replace('linux_x86_64','manylinux_2_28_x86_64'); tmp=p+'.tmp'; zin=zipfile.ZipFile(p); zout=zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED); [(zout.writestr(i, zin.read(i).replace(b'py3-none-linux_x86_64',b'py3-none-manylinux_2_28_x86_64') if i.filename.endswith('WHEEL') else zin.read(i))) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp,q); os.remove(p)"
+          /opt/python/cp312-cp312/bin/python -m venv /tmp/uep-native-smoke
+          /tmp/uep-native-smoke/bin/python -m pip install dist/uep/uep-*.whl
+          /tmp/uep-native-smoke/bin/python -c "from uep.reproject_native import native_available; assert native_available()"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uep-wheel-linux-manylinux
+          path: dist/uep/*.whl
+          if-no-files-found: error
+
   github-release:
-    needs: uep-wheels
+    needs: [uep-wheels, linux-uep-wheel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           pattern: "*"
@@ -119,7 +147,7 @@ jobs:
           fi
 
   publish-uep:
-    needs: uep-wheels
+    needs: [uep-wheels, linux-uep-wheel]
     runs-on: ubuntu-latest
     environment: pypi-uep
     permissions:
