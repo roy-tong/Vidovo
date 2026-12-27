@@ -26,14 +26,20 @@ Instead of dumping tutorial transcripts into unstructured RAG, Vidovo organizes 
 | `CREATIVE_STRATEGY` | 2 | Expressive directorial techniques invoked when context fits |
 | `SOFT_PREFERENCE` | 1 | Default craft heuristics |
 
-## Runtime Usage
+## Pure-Rust Runtime Usage (`vidovo mcp` / `ovo vidovo`)
 
-```python
-from agent360.editing_skills import EditingSkillRegistry
+```bash
+# Retrieve situational editing & cinematography strategies via whitened bilingual neural index:
+ovo experience search "全景镜头跨越反本初子午线接缝闪烁且主体移动快" --product vidovo --limit 6
 
-registry = EditingSkillRegistry.load_default()
-decision = registry.evaluate_rule_applicability(
-    "sequencing/continuity",
-    active_context_tags=["stylized_contrast"],
-)
+# Execute deterministic cut planning, hardware VideoToolbox MP4 rendering, and NLE readback:
+vidovo plan-cut --input segments.json
+vidovo render-mp4 --input src360.mp4 --out reel_1080p.mp4 --keyframes trajectory.json --width 1920 --height 1080
+vidovo export-nle --input timeline.json --format fcpxml --out timeline.fcpxml
+vidovo verify-nle --input timeline.fcpxml --reject bad_seg_01
 ```
+
+
+## AI-Native Strategy & Execution Loop (v4 Rust Core)
+
+For multi-step editing workflows connected to `vidovo mcp` / `ovo mcp`, use the Host-AI decision loop: `ovo_session_open` (with host-generated `expanded_queries` & `exclusions`) → `ovo_experience_catalog` when needed → `ovo_session_check` / `ovo_session_commit` (with `strategy_ids` & `depends_on` on action nodes) → `ovo_session_observe` on constraint or footage updates.

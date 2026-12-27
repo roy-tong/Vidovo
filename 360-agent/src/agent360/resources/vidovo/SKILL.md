@@ -3,9 +3,15 @@ name: vidovo
 description: Open-source 3D spatial cinematography engine and verifiable video CLI/MCP (`vidovo` + `uep`). Use when editing 360° footage (Insta360 `.insv`, DJI `.OSV`, GoPro `.360`, ERP), drone/action-cam clips, or mixed flat+360° reels with Claude Code, Codex, OpenClaw, or Cursor — without uploading raw footage or configuring nested LLM API keys.
 ---
 
-# Vidovo — Spatial Cinematography Engine for AI Agents
+# Vidovo — Spatial Cinematography Engine for AI Agents (Pure-Rust Native Core)
 
-Vidovo does **not** replace your reasoning. You (the host agent) are the director; Vidovo provides deterministic **3D spatial eyes**, **dirty-footage triage**, **virtual camera physics**, **immutable Take/Clip transactions**, and **fail-closed pixel/audio verification**.
+Vidovo does **not** replace your reasoning. You (the host agent) are the director; Vidovo's pure-Rust native binary (`ovo vidovo` / `vidovo` / `uep` / `360agent`) and `vidovo mcp` server provide deterministic **3D spatial geometry (SO(3) SLERP)**, **AVFoundation/VideoToolbox hardware MP4 decode/encode**, **segmented SHA-256 checkpoint resume**, and **multi-host NLE export & independent readback verification** (zero Python / zero external `ffmpeg` required).
+
+## Primary AI-Native Cinematography & Typed Execution Loop (`vidovo mcp` / `ovo vidovo`)
+
+1. **Situational Framing Strategy Retrieval:** Reformulate creative framing goals, motion constraints, and rejected segments into `structured_intent` or 3–6 `expanded_queries` (**`ovo_strategy_search`** with `product: "vidovo"` / `ovo_session_open` / `ovo_experience_catalog`).
+2. **Verify, Commit & Execute Typed DAG (`ovo_session_check` → `ovo_session_commit` → `ovo_session_execute`):** Probe source assets (`ovo_vidovo_probe_mp4`), validate reject-filtered & HFOV-bounded cut plans (`ovo_vidovo_plan_cut`, `ovo_vidovo_project`), hardware-render rectilinear MP4s (`ovo_vidovo_render_mp4` or segmented `ovo_vidovo_media_op` `render_segmented` with `--resume`), and export/verify FCPXML, Premiere XMEML, or CapCut timelines (`ovo_vidovo_export_nle` → `ovo_vidovo_verify_nle`).
+3. **Selective Revision & Lesson Ingestion (`ovo_session_observe` / `ovo_experience_ingest`):** When new rejected clips or camera constraints arrive, invalidate only impacted segments while preserving verified shots. Ingest cinematography lessons in natural language via `ovo_experience_ingest`.
 
 ## Recommended Agent-Native Workflow (Zero Nested LLM Key)
 
@@ -29,3 +35,12 @@ Vidovo does **not** replace your reasoning. You (the host agent) are the directo
 - Never upload original footage; all spatial projection, triage, audio cleaning, and rendering run locally.
 - Never label an unverified direction as `"Road POV"` unless observed in `peek_spatial_view` or explicit spatial evidence.
 - A generated MP4 or NLE project is a technical artifact, not human editorial acceptance or proprietary host certification.
+
+
+## AI-Native Strategy & Execution Loop (v4 Rust Core)
+
+When planning multi-shot edits or spatial reframing workflows via `ovo` CLI or MCP (`vidovo mcp` / `ovo mcp`):
+
+1. **Host Intent & Constraints:** Extract creative goals, rejected segments, HFOV/framing limits, and prohibitions into `facts`, 3–6 `expanded_queries`, and authoritative `exclusions`; open a decision session with `ovo_session_open` (or inspect `ovo_experience_catalog`).
+2. **Deterministic Geometry & Plan Gates:** Check and commit plans via `ovo_session_check` → `ovo_session_commit` (linking `strategy_ids` and `depends_on`), using `ovo_vidovo_plan_cut` and `ovo_vidovo_project` for reject-list enforcement and SO(3)/HFOV validation before rendering.
+3. **Selective Revision:** When new reject clips, camera constraints, or user overrides arrive, invoke `ovo_session_observe` to invalidate only impacted segments while preserving validated shots.

@@ -3,9 +3,15 @@ name: 360-editing
 description: Analyze DJI OSV and Insta360 INSV footage with a local 360 Editing Agent. Use when the user asks to find highlights, choose viewpoints, plan camera motion, render clips, or create a highlight reel from 360 footage.
 ---
 
-# OVO Lab · Vidovo
+# OVO Lab · Vidovo (Pure-Rust 360° Editing & Hardware Render Core)
 
-Use the local Vidovo MCP tools instead of processing video frames yourself. The runtime performs media parsing, spherical analysis, tracking, camera planning, rendering and validation.
+Use the pure-Rust `vidovo mcp` (`ovo vidovo`) tools instead of processing video frames yourself or invoking Python wrappers.
+
+## Primary AI-Native Strategy & Hardware Media Loop (`vidovo mcp` / `ovo vidovo`)
+
+1. **Retrieve Cinematography Strategies (`ovo_strategy_search` / `ovo_session_open`):** Pass `product: "vidovo"` with `structured_intent` or 3–6 `expanded_queries` + `exclusions` to recall situational 360° framing, antimeridian seam handling, horizon leveling, and checkpoint-recovery strategies.
+2. **Plan, Commit & Execute (`ovo_session_check` → `ovo_session_commit` → `ovo_session_execute`):** Probe raw footage (`ovo_vidovo_probe_mp4`), build bounded cut plans (`ovo_vidovo_plan_cut`), project SO(3) camera poses (`ovo_vidovo_project`), execute VideoToolbox hardware 360°→1080p MP4 rendering (`ovo_vidovo_render_mp4` or `ovo_vidovo_media_op` `render_segmented` with SHA-256 resume), and verify NLE exports (`ovo_vidovo_export_nle` / `ovo_vidovo_verify_nle`).
+3. **Dynamic Observation (`ovo_session_observe`):** Propagate mid-edit reject lists or aspect-ratio changes selectively without re-rendering unaffected locked segments.
 
 ## Workflow
 
@@ -66,3 +72,8 @@ User: "Find all highlights in ~/Movies/SkiTrip and make a three-minute reel."
 ```
 
 Call `submit_edit_job`, then `get_job`, then read `highlight_reel` and `review`.
+
+
+## AI-Native Strategy & Execution Loop (v4 Rust Core)
+
+When directing 360 editing via `vidovo mcp` / `ovo mcp`, let the Host AI reformulate creative constraints into `expanded_queries` + `exclusions` (`ovo_session_open` / `ovo_experience_catalog`), validate cut/framing plans with `ovo_session_check` → `ovo_session_commit` (`strategy_ids` + `depends_on`) and `ovo_vidovo_plan_cut` / `ovo_vidovo_project`, and propagate mid-edit constraint changes through `ovo_session_observe`.

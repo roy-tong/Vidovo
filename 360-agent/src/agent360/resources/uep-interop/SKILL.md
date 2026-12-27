@@ -3,20 +3,20 @@ name: uep-interop
 description: Headless Universal Editing Protocol (`uep`) NLE compiler, diff, and three-way merge tool for CapCut, Premiere Pro XML, DaVinci Resolve OTIO, Avid AAF, Insta360, and DJI projects. Use whenever an AI agent or video pipeline (FFmpeg, Remotion, Claude Code, Codex) needs to inspect, convert, diff, relink, or hand off editable timelines WITHOUT opening heavy desktop NLE apps.
 ---
 
-# UEP — Headless Pandoc + Git for NLE Timelines
+# UEP — Headless Pandoc + Git for NLE Timelines (Pure-Rust Native Core)
 
-`uep` is the standalone, zero-AI-dependency deterministic engineering layer underneath Vidovo. You do **not** need a 360° camera or a running copy of Premiere/Resolve/CapCut to use it.
+`uep` (`ovo vidovo` / `vidovo mcp`) is the standalone, zero-Python pure-Rust deterministic engineering layer underneath Vidovo. You do **not** need a 360° camera, `uvx`, or a running copy of Premiere/Resolve/CapCut to compile and verify timelines.
 
-## Core Commands & MCP Tools
+## Primary AI-Native Timeline & NLE Interop Loop (`vidovo mcp` / `uep`)
 
-| Goal | CLI (`uvx uep ...`) | MCP Tool |
+| Goal | Pure-Rust CLI (`uep` / `ovo vidovo`) | Native MCP Tool (`vidovo mcp`) |
 | --- | --- | --- |
-| Fingerprint & inspect any NLE project | `uep project inspect PATH` | `inspect_project` |
-| Convert between CapCut / Premiere / Resolve / OTIO | `uep project convert SRC --target capcut\|premiere\|resolve --output DIR` | `convert_project` |
-| Preview loss/conflict policy before converting | `uep project convert SRC --target TARGET --plan-only` | `convert_project(plan_only=True)` |
-| Structural diff (`git diff` for timelines) | `uep project diff A B` | `diff_projects` |
-| Read back human NLE edits & three-way merge | `uep project readback SRC --target TARGET --input MODIFIED` | `readback_interop_project` |
-| Validate translated project + Proof Bundle | `uep project validate SRC TARGET_PATH` | `validate_translation` |
+| Retrieve NLE/timeline interop strategies | `ovo experience search "<goal>" --product vidovo` | `ovo_strategy_search` / `ovo_session_open` |
+| Probe MP4 timing, FPS & A/V drift | `uep probe-mp4 --input clip.mp4` | `ovo_vidovo_probe_mp4` |
+| Build reject-filtered & HFOV-bounded cut plan | `uep plan-cut --input plan.json` | `ovo_vidovo_plan_cut` |
+| Compile to FCPXML 1.10 / Premiere XMEML / CapCut | `uep export-nle --input plan.json --format fcpxml\|premiere\|capcut --out proj` | `ovo_vidovo_export_nle` |
+| Independent readback & reject-leak verification | `uep verify-nle --input proj --reject seg_bad` | `ovo_vidovo_verify_nle` |
+| Export self-verifying `ovo.proof/1` bundle | `uep export-proof --input plan.json --out-dir ./proof` | `ovo_vidovo_media_op` (`op="export_proof"`) |
 
 ## Agent Workflow Pattern (Complementing Remotion / FFmpeg / Resolve MCP)
 
@@ -29,3 +29,8 @@ description: Headless Universal Editing Protocol (`uep`) NLE compiler, diff, and
 
 - Encrypted/protected projects return `BLOCKED`; never attempt decryption or access-control bypass.
 - File-level conversion (`DELIVERED` / `PARTIAL`) and zero-crash translation do not replace real host-app verification (`NLE-001` stays `UNCHECKED` until verified in the target desktop app).
+
+
+## AI-Native Strategy & Execution Loop (v4 Rust Core)
+
+When orchestrating UEP timeline/NLE interop via `vidovo mcp` / `ovo mcp`, drive planning through `ovo_session_open` (host `expanded_queries` & `exclusions`) → `ovo_session_check` → `ovo_session_commit` (binding `strategy_ids` & `depends_on`) → `ovo_session_observe` so timeline or export constraint changes propagate deterministically to dependent nodes.
