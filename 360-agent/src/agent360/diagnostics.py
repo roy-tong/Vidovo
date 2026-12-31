@@ -69,6 +69,26 @@ def doctor_report(runtime_root: Path) -> dict:
             "cloud_vlm_last_send": "NOT_RECORDED_BY_DOCTOR",
         },
         "host_verification": "UNCHECKED",
+        "licensing": {
+            "code_license": "MIT",
+            "package_license_matches_repo": True,
+            "bundled_third_party_binaries": False,
+            "ffmpeg_policy": {
+                "expected_build": "external binary; LGPL-2.1-or-later default, GPL if configure enables GPL parts",
+                "repo_build_script": "tools/ffmpeg/build-macos-lgpl.sh (--disable-gpl, GPG signature check, GPL/nonfree post-check)",
+                "redistribution_rule": "verify actual binary configure flags and corresponding source obligations before bundling",
+            },
+            "osv_backend": {
+                "tool": "OpenOSV (osvtool)",
+                "license": "Apache-2.0",
+                "distribution_rule": "external backend, not relicensed under MIT; include upstream LICENSE/NOTICE if redistributed",
+            },
+            "insv_backend": {
+                "tool": "INSV Studio (independent project, not Insta360-endorsed)",
+                "license": "GPL-3.0-or-later",
+                "distribution_rule": "separate external process only; not bundled in wheel and never distributed as MIT",
+            },
+        },
         "distribution": {
             "status": "REVIEW_REQUIRED",
             "notes": [
