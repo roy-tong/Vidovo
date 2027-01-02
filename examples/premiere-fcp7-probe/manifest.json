@@ -1,0 +1,131 @@
+{
+  "schema": "vidovo.premiere-fcp7-probe/1",
+  "package_name": "vidovo-premiere-fcp7-probe",
+  "generator": "examples/premiere-fcp7-probe/build_probe.py",
+  "xml_file": "sequence.xml",
+  "xml_sha256": "01c061d0f2c6f3d191741e1672a901c127f9f6bf306d670d6fe24f00f8321346",
+  "canonical_xml_sha256": "01c061d0f2c6f3d191741e1672a901c127f9f6bf306d670d6fe24f00f8321346",
+  "canonical_xml_note": "Checked-in canonical sequence.xml and manifest.json written by --export-template.",
+  "premiere_gui_roundtrip": "UNCHECKED",
+  "davinci_resolve_gui_roundtrip": "UNCHECKED",
+  "capcut_reference": {
+    "host": "CapCut 9.9.0 on macOS (separate project, not this probe)",
+    "result": "PASS 7/7 on a 24-frame minimal project; host status of this Premiere probe remains UNCHECKED"
+  },
+  "timeline": {
+    "name": "Vidovo_Premiere_FCP7_Probe",
+    "sequence_id": "sequence-1",
+    "xmeml_version": "4",
+    "width": 320,
+    "height": 180,
+    "frame_rate_num": 30,
+    "frame_rate_den": 1,
+    "timebase": 30,
+    "ntsc": "FALSE",
+    "duration_frames": 102,
+    "duration_seconds": 3.4
+  },
+  "handle_definition": "FCP7 XML has no <handle> tag: handles are spare source media inside the linked <file> before <in> and after <out>. With media timecode starting at frame 0, handle_before_frames = source_in_frames and handle_after_frames = media_duration_frames - source_out_frames. For E1 360 baking UEP clamps pre-roll with min(handle_ns, start_ns) (spatial_delivery.py) so a cut at recording start gets 0 pre-roll frames, same as shot_alpha here.",
+  "expected_cut_order": [
+    "shot_alpha",
+    "shot_beta",
+    "shot_gamma"
+  ],
+  "clips": [
+    {
+      "name": "shot_alpha",
+      "track": "V1",
+      "clipitem_id": "clipitem-1",
+      "media_file": "probe_alpha.mp4",
+      "pathurl": "file:///probe-media/probe_alpha.mp4",
+      "timeline_start_frames": 0,
+      "timeline_end_frames": 30,
+      "source_in_frames": 0,
+      "source_out_frames": 30,
+      "source_in_seconds": 0.0,
+      "source_out_seconds": 1.0,
+      "duration_frames": 30,
+      "duration_seconds": 1.0,
+      "media_duration_frames": 90,
+      "handle_before_frames": 0,
+      "handle_after_frames": 60,
+      "handle_before_seconds": 0.0,
+      "handle_after_seconds": 2.0
+    },
+    {
+      "name": "shot_beta",
+      "track": "V1",
+      "clipitem_id": "clipitem-2",
+      "media_file": "probe_beta.mp4",
+      "pathurl": "file:///probe-media/probe_beta.mp4",
+      "timeline_start_frames": 30,
+      "timeline_end_frames": 66,
+      "source_in_frames": 15,
+      "source_out_frames": 51,
+      "source_in_seconds": 0.5,
+      "source_out_seconds": 1.7,
+      "duration_frames": 36,
+      "duration_seconds": 1.2,
+      "media_duration_frames": 90,
+      "handle_before_frames": 15,
+      "handle_after_frames": 39,
+      "handle_before_seconds": 0.5,
+      "handle_after_seconds": 1.3
+    },
+    {
+      "name": "shot_gamma",
+      "track": "V1",
+      "clipitem_id": "clipitem-3",
+      "media_file": "probe_gamma.mp4",
+      "pathurl": "file:///probe-media/probe_gamma.mp4",
+      "timeline_start_frames": 66,
+      "timeline_end_frames": 102,
+      "source_in_frames": 24,
+      "source_out_frames": 60,
+      "source_in_seconds": 0.8,
+      "source_out_seconds": 2.0,
+      "duration_frames": 36,
+      "duration_seconds": 1.2,
+      "media_duration_frames": 90,
+      "handle_before_frames": 24,
+      "handle_after_frames": 30,
+      "handle_before_seconds": 0.8,
+      "handle_after_seconds": 1.0
+    }
+  ],
+  "audio_clip": {
+    "name": "music_bed",
+    "track": "A1",
+    "clipitem_id": "clipitem-4",
+    "media_file": "probe_bed.m4a",
+    "pathurl": "file:///probe-media/probe_bed.m4a",
+    "timeline_start_frames": 0,
+    "timeline_end_frames": 102,
+    "source_in_frames": 0,
+    "source_out_frames": 102,
+    "source_in_seconds": 0.0,
+    "source_out_seconds": 3.4,
+    "duration_frames": 102,
+    "duration_seconds": 3.4,
+    "media_duration_frames": 102,
+    "handle_before_frames": 0,
+    "handle_after_frames": 0
+  },
+  "media_files": [
+    "probe_alpha.mp4",
+    "probe_beta.mp4",
+    "probe_gamma.mp4",
+    "probe_bed.m4a"
+  ],
+  "writer_behavior_verified": {
+    "chain": "PremiereAdapter -> FCP7XMLAdapter (standard.py) -> OTIO fcp_xml (otio-fcp-adapter)",
+    "xmeml_version": "4 (hardcoded by otio-fcp-adapter write_to_string, even though FCP7XMLAdapter.version metadata is '5')",
+    "pathurl": "ExternalReference.target_url verbatim = representation.uri with apostrophes percent-encoded; an absolute file:// URI baked at generation time",
+    "rate": "<timebase> = int(math.ceil(fps)), <ntsc> = 'FALSE' if ceil(fps) == fps else 'TRUE' (30000/1001 -> 30/TRUE, 30/1 -> 30/FALSE)",
+    "clipitem_quirks": [
+      "two identical <rate> children inside each <clipitem> (OTIO _build_clip_item and _build_item_timings both append one)",
+      "<video><format/> emitted empty by OTIO for Resolve compatibility (its issue 839 comment)",
+      "<enabled> omitted on clipitem (Premiere defaults to enabled; UEP parser also reads missing enabled as enabled)"
+    ]
+  }
+}
